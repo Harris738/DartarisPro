@@ -18,16 +18,16 @@ let selectedOutMode = "double"; // "double" oder "single"
 
 // --- DARTBOT KONFIGURATION (Stufe 1 bis 10) ---
 const DARTBOT_LEVELS = {
-  1: { avg: 25, spread: 14, label: "Einsteiger", checkoutChance: 0.14 },
-  2: { avg: 32, spread: 15, label: "Anfänger", checkoutChance: 0.18 },
-  3: { avg: 40, spread: 16, label: "Freizeitspieler", checkoutChance: 0.24 },
-  4: { avg: 48, spread: 17, label: "Hobbyspieler", checkoutChance: 0.3 },
-  5: { avg: 55, spread: 18, label: "Fortgeschritten", checkoutChance: 0.36 },
-  6: { avg: 63, spread: 18, label: "Liga-Spieler", checkoutChance: 0.42 },
-  7: { avg: 72, spread: 19, label: "Starker Spieler", checkoutChance: 0.48 },
-  8: { avg: 82, spread: 20, label: "Halb-Profi", checkoutChance: 0.56 },
-  9: { avg: 93, spread: 20, label: "Profi", checkoutChance: 0.64 },
-  10: { avg: 105, spread: 22, label: "Weltklasse", checkoutChance: 0.72 },
+  1: { avg: 25, spread: 14, label: "Einsteiger", checkoutChance: 0.06 },
+  2: { avg: 32, spread: 15, label: "Anfänger", checkoutChance: 0.09 },
+  3: { avg: 40, spread: 16, label: "Freizeitspieler", checkoutChance: 0.14 },
+  4: { avg: 48, spread: 17, label: "Hobbyspieler", checkoutChance: 0.19 },
+  5: { avg: 55, spread: 18, label: "Fortgeschritten", checkoutChance: 0.25 },
+  6: { avg: 63, spread: 18, label: "Liga-Spieler", checkoutChance: 0.31 },
+  7: { avg: 72, spread: 19, label: "Starker Spieler", checkoutChance: 0.37 },
+  8: { avg: 82, spread: 20, label: "Halb-Profi", checkoutChance: 0.43 },
+  9: { avg: 93, spread: 20, label: "Profi", checkoutChance: 0.5 },
+  10: { avg: 105, spread: 22, label: "Weltklasse", checkoutChance: 0.58 },
 };
 
 let dartBotEnabled = false;
