@@ -16,7 +16,7 @@ let selectedLengthUnit = "legs"; // "legs" oder "sets"
 let selectedLegsCount = 3;
 let selectedOutMode = "double"; // "double" oder "single"
 
-// --- DARTBOT KONFIGURATION (Stufe 1 bis 10, realistisch kalibriert) ---
+// --- DARTBOT KONFIGURATION (Stufe 1 bis 10) ---
 const DARTBOT_LEVELS = {
   1: { avg: 25, spread: 12, label: "Einsteiger", checkoutChance: 0.06 },
   2: { avg: 32, spread: 13, label: "Anfänger", checkoutChance: 0.09 },
@@ -735,7 +735,7 @@ function updateActiveUI(autoScheduleBot = true) {
   }
 }
 
-// --- DARTBOT WURFLOGIK (MENSCHLICH & KALIBRIERT) ---
+// --- DARTBOT WURFLOGIK (MENSCHLICH + DYNAMISCHER AVERAGE-REGLER) ---
 function scheduleBotTurnIfNeeded() {
   clearBotTimeout();
   if (matchEnded || !dartGame || !dartGame.players) return;
@@ -757,111 +757,99 @@ function scheduleBotTurnIfNeeded() {
   }
 }
 
-// Kalibrierte menschliche 3-Dart-Scores für Stufen 1–10
-// (auf den jeweiligen Ziel-Average abgestimmt, damit z. B. Stufe 5 bei ~55 Avg liegt)
-const HUMAN_SCORING_POOL = [
-  { score: 26, w: [18, 17, 15, 13, 10, 6, 3, 1, 0.4, 0.1] },
-  { score: 30, w: [14, 13, 11, 9, 7, 4, 2, 0.6, 0.2, 0.1] },
-  { score: 41, w: [10, 12, 15, 16, 16, 12, 8, 4, 2, 0.8] },
-  { score: 43, w: [7, 9, 11, 12, 12, 8, 5, 2, 1, 0.4] },
-  { score: 45, w: [8, 11, 14, 16, 17, 14, 10, 5, 2, 1] },
-  { score: 55, w: [2, 3, 5, 7, 9, 8, 6, 3, 1.5, 0.6] },
-  { score: 57, w: [1, 2, 4, 6, 8, 8, 6, 3.5, 1.5, 0.6] },
-  { score: 60, w: [2, 4, 7, 11, 15, 20, 22, 19, 14, 10] },
-  { score: 66, w: [0.5, 1, 2, 3, 4, 6, 5, 4, 2, 1] },
-  { score: 78, w: [0.2, 0.5, 1, 2, 3, 5, 6, 5, 3, 1.5] },
-  { score: 81, w: [0.2, 0.5, 1, 2, 4, 8, 11, 12, 10, 7] },
-  { score: 83, w: [0.1, 0.3, 0.7, 1.5, 2.5, 6, 8, 8, 6, 4] },
-  { score: 85, w: [0.2, 0.5, 1, 2, 4, 9, 13, 16, 15, 12] },
-  { score: 95, w: [0, 0.2, 0.5, 1, 2, 5, 9, 12, 12, 10] },
-  { score: 96, w: [0, 0.1, 0.3, 0.6, 1, 3, 6, 8, 9, 8] },
-  { score: 99, w: [0, 0, 0.2, 0.4, 0.8, 2, 4, 5, 6, 6] },
-  { score: 100, w: [0.1, 0.2, 0.5, 1, 2, 6, 12, 19, 24, 26] },
-  { score: 121, w: [0, 0, 0.1, 0.3, 0.6, 2, 5, 8, 12, 14] },
-  { score: 125, w: [0, 0, 0.1, 0.2, 0.4, 1.5, 4, 7, 11, 13] },
-  { score: 140, w: [0, 0, 0.1, 0.2, 0.4, 1.5, 4.5, 9, 15, 22] },
-  { score: 180, w: [0, 0, 0, 0.05, 0.1, 0.4, 1, 2.2, 4.5, 8.5] },
+// Typische menschliche 3-Dart-Scores
+const HUMAN_SCORES = [
+  7, 11, 15, 18, 20, 22, 24, 26, 28, 30, 34, 36, 41, 43, 45, 55, 57, 60, 66, 78,
+  81, 83, 85, 95, 96, 99, 100, 121, 125, 140, 180,
 ];
 
-// Niedrige Treffer / Ausreißer für realistische Schwankungen
-const LOW_HUMAN_SCORES = [
-  3, 5, 7, 9, 11, 12, 15, 18, 20, 21, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40,
-];
+// Wählt einen echten Dart-Score passend zum dynamischen Zielwert (rubberbanded)
+function pickRealisticScoreForTarget(targetAvg, spread) {
+  // Gewichtet per Glockenkurve um targetAvg herum -> trifft den Ziel-Average zuverlässig
+  const r = (Math.random() + Math.random() + Math.random()) / 3;
+  const desired = targetAvg + (r - 0.5) * 2.5 * spread;
 
-function pickWeightedHumanScore(level) {
-  const idx = Math.max(0, Math.min(9, level - 1));
+  let bestScore = 45;
+  let bestDist = Infinity;
 
-  // Realistische Ausreißer nach unten (auch auf Stufe 5 & 6 noch möglich)
-  const missChance = Math.max(0.02, (7 - level) * 0.075);
-  if (Math.random() < missChance) {
-    return LOW_HUMAN_SCORES[
-      Math.floor(Math.random() * LOW_HUMAN_SCORES.length)
-    ];
+  for (const s of HUMAN_SCORES) {
+    const dist = Math.abs(s - desired);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestScore = s;
+    }
   }
 
-  let totalWeight = 0;
-  for (const item of HUMAN_SCORING_POOL) {
-    totalWeight += item.w[idx];
-  }
-
-  let r = Math.random() * totalWeight;
-  for (const item of HUMAN_SCORING_POOL) {
-    r -= item.w[idx];
-    if (r <= 0) return item.score;
-  }
-
-  return 45;
+  return bestScore;
 }
 
 // Bevorzugte Restzahlen beim Stellen (Lieblingsdoppel der Spieler)
 const FAVORITE_LEAVES = [32, 40, 36, 24, 16, 20, 12, 8];
 
-function generateBotScore(remaining, level) {
+function generateBotScore(bot) {
+  const level = bot.botLevel;
+  const remaining = bot.score;
   const cfg = DARTBOT_LEVELS[level] || DARTBOT_LEVELS[5];
   const isSingleOut = dartGame.outMode === "single";
+
+  // Dynamischer Average-Ausgleich: liegt der Bot im Leg unter/über Ziel, korrigiert er sanft
+  const currentAvg = bot.throws > 0 ? bot.totalPoints / bot.throws : cfg.avg;
+  const drift = cfg.avg - currentAvg;
+  const dynamicTarget = Math.max(18, Math.min(130, cfg.avg + drift * 0.55));
 
   const canCheckout = isSingleOut
     ? remaining <= 180
     : remaining <= 170 && !bogeys.includes(remaining);
 
-  // 1. CHECKOUT-VERSUCH (wenn auf finishbarem Score)
+  // 1. CHECKOUT-VERSUCH (inkl. Schutz gegen endloses Doppel-1-Hängen)
   if (canCheckout) {
+    const missStreak = bot.botMissStreak || 0;
     let checkoutProb = 0;
 
     if (isSingleOut) {
       if (remaining <= 60)
-        checkoutProb = Math.min(0.92, cfg.checkoutChance + 0.25);
+        checkoutProb = Math.min(0.95, cfg.checkoutChance + 0.25);
       else if (remaining <= 100) checkoutProb = cfg.checkoutChance;
       else if (remaining <= 140) checkoutProb = cfg.checkoutChance * 0.45;
     } else {
-      // Double Out: realistische Aufnahme-Chancen ohne übertriebenen Bonus
       if (FAVORITE_LEAVES.includes(remaining)) {
-        checkoutProb = Math.min(0.75, cfg.checkoutChance + 0.05);
+        checkoutProb = Math.min(0.8, cfg.checkoutChance + 0.08);
       } else if (remaining <= 40 && remaining % 2 === 0) {
-        checkoutProb = Math.min(0.7, cfg.checkoutChance);
+        checkoutProb = Math.min(0.75, cfg.checkoutChance + 0.04);
       } else if (remaining <= 60) {
-        checkoutProb = cfg.checkoutChance * 0.72;
+        checkoutProb = cfg.checkoutChance * 0.78;
       } else if (remaining <= 100) {
-        checkoutProb = cfg.checkoutChance * 0.42;
+        checkoutProb = cfg.checkoutChance * 0.45;
       } else if (remaining <= 130) {
-        checkoutProb = cfg.checkoutChance * 0.16;
+        checkoutProb = cfg.checkoutChance * 0.18;
       } else {
-        checkoutProb = cfg.checkoutChance * 0.05;
+        checkoutProb = cfg.checkoutChance * 0.06;
+      }
+
+      // Pity-Timer: Nach 2+ verpassten Aufnahmen steigt die Chance spürbar,
+      // damit der Bot nicht 7 Runden lang auf Doppel 1 klebt
+      if (missStreak >= 2) {
+        checkoutProb = Math.min(0.92, checkoutProb + (missStreak - 1) * 0.22);
       }
     }
 
     if (checkoutProb > 0 && Math.random() < checkoutProb) {
+      bot.botMissStreak = 0;
       const dartOptions = remaining <= 20 ? [1, 2] : [1, 2, 3];
       const checkoutDarts =
         dartOptions[Math.floor(Math.random() * dartOptions.length)];
       return { score: remaining, checkoutDarts };
     }
+
+    if (!isSingleOut && remaining <= 40 && remaining % 2 === 0) {
+      bot.botMissStreak = missStreak + 1;
+    }
   }
 
-  // 2. SETUP-PHASE: Auf ein schönes Doppel stellen (nur mit realistischer Wahrscheinlichkeit & Deckel)
+  // 2. SETUP-PHASE: Auf ein schönes Doppel stellen (wenn <= 120)
   if (!isSingleOut && remaining <= 120 && remaining > 40) {
-    const setupIQ = Math.min(0.78, 0.1 + level * 0.06);
-    const maxRealisticSetup = cfg.avg + 15; // z. B. Stufe 5 stellt nicht einfach per Traumwurf 98
+    const setupIQ = Math.min(0.82, 0.15 + level * 0.065);
+    const maxRealisticSetup = cfg.avg + 18;
 
     if (Math.random() < setupIQ) {
       for (const target of FAVORITE_LEAVES) {
@@ -879,15 +867,15 @@ function generateBotScore(remaining, level) {
 
   // 3. TYPISCHES DOPPEL HALBIEREN (wenn auf <= 40 und nicht gecheckt)
   if (!isSingleOut && remaining <= 40 && remaining % 2 === 0) {
-    const halvingChance = 0.22 + level * 0.05;
+    const halvingChance = 0.25 + level * 0.05;
     if (remaining >= 4 && Math.random() < halvingChance) {
       return { score: remaining / 2, checkoutDarts: null };
     }
     return { score: 0, checkoutDarts: null };
   }
 
-  // 4. NORMALE SCORING-PHASE (menschliche Würfe)
-  let scored = pickWeightedHumanScore(level);
+  // 4. NORMALE SCORING-PHASE (echte Scores + Ziel-Average-Regler)
+  let scored = pickRealisticScoreForTarget(dynamicTarget, cfg.spread);
   const minLeft = isSingleOut ? 0 : 2;
 
   if (remaining - scored < minLeft) {
@@ -918,10 +906,7 @@ function executeBotTurn() {
   const bot = dartGame.players[dartGame.activePlayerIndex];
   if (!bot || !bot.isBot) return;
 
-  const { score: val, checkoutDarts } = generateBotScore(
-    bot.score,
-    bot.botLevel,
-  );
+  const { score: val, checkoutDarts } = generateBotScore(bot);
 
   if (bot.throws < 3) {
     bot.first9Total = (bot.first9Total || 0) + val;
@@ -1013,6 +998,7 @@ window.startDartGame = () => {
       isBot: true,
       botLevel: dartBotLevel,
       targetAvg: cfg.avg,
+      botMissStreak: 0,
       score: s,
       legs: 0,
       sets: 0,
@@ -1038,11 +1024,11 @@ window.startDartGame = () => {
   dartGame = {
     players: players,
     activePlayerIndex: 0,
-    legStarterIndex: 0, // Merkt sich, wer im aktuellen Leg angeworfen hat
+    legStarterIndex: 0,
     startScore: s,
     outMode: selectedOutMode,
     lengthMode: selectedLengthMode,
-    lengthUnit: selectedLengthUnit, // "legs" oder "sets"
+    lengthUnit: selectedLengthUnit,
     targetLegs: selectedLegsCount,
     legsToWin: legsToWin,
     setsToWin: setsToWin,
@@ -1251,7 +1237,6 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
   let matchWon = false;
 
   if (isSetMode) {
-    // 3 Legs = 1 Satz gewonnen (Darts-WM-Regel)
     if (currentPlayer.legs >= (dartGame.legsPerSet || LEGS_PER_SET)) {
       setWon = true;
       currentPlayer.sets = (currentPlayer.sets || 0) + 1;
@@ -1362,6 +1347,7 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
     p.throws = 0;
     p.first9Total = 0;
     p.first9Throws = 0;
+    if (p.isBot) p.botMissStreak = 0;
   });
 
   // Anwurf wechselt immer reihum (unabhängig davon, wer das Leg gewonnen hat)
