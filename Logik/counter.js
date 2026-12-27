@@ -16,18 +16,18 @@ let selectedLengthUnit = "legs"; // "legs" oder "sets"
 let selectedLegsCount = 3;
 let selectedOutMode = "double"; // "double" oder "single"
 
-// --- DARTBOT KONFIGURATION (Stufe 1 bis 10) ---
+// --- DARTBOT KONFIGURATION (Stufe 1 bis 10, realistisch kalibriert) ---
 const DARTBOT_LEVELS = {
-  1: { avg: 25, spread: 14, label: "Einsteiger", checkoutChance: 0.06 },
-  2: { avg: 32, spread: 15, label: "Anfänger", checkoutChance: 0.09 },
-  3: { avg: 40, spread: 16, label: "Freizeitspieler", checkoutChance: 0.14 },
-  4: { avg: 48, spread: 17, label: "Hobbyspieler", checkoutChance: 0.19 },
-  5: { avg: 55, spread: 18, label: "Fortgeschritten", checkoutChance: 0.25 },
-  6: { avg: 63, spread: 18, label: "Liga-Spieler", checkoutChance: 0.31 },
-  7: { avg: 72, spread: 19, label: "Starker Spieler", checkoutChance: 0.37 },
-  8: { avg: 82, spread: 20, label: "Halb-Profi", checkoutChance: 0.43 },
-  9: { avg: 93, spread: 20, label: "Profi", checkoutChance: 0.5 },
-  10: { avg: 105, spread: 22, label: "Weltklasse", checkoutChance: 0.58 },
+  1: { avg: 25, spread: 12, label: "Einsteiger", checkoutChance: 0.06 },
+  2: { avg: 32, spread: 13, label: "Anfänger", checkoutChance: 0.09 },
+  3: { avg: 40, spread: 14, label: "Freizeitspieler", checkoutChance: 0.14 },
+  4: { avg: 48, spread: 14, label: "Hobbyspieler", checkoutChance: 0.19 },
+  5: { avg: 55, spread: 15, label: "Fortgeschritten", checkoutChance: 0.25 },
+  6: { avg: 63, spread: 15, label: "Liga-Spieler", checkoutChance: 0.31 },
+  7: { avg: 72, spread: 16, label: "Starker Spieler", checkoutChance: 0.37 },
+  8: { avg: 82, spread: 16, label: "Halb-Profi", checkoutChance: 0.43 },
+  9: { avg: 93, spread: 16, label: "Profi", checkoutChance: 0.5 },
+  10: { avg: 105, spread: 17, label: "Weltklasse", checkoutChance: 0.58 },
 };
 
 let dartBotEnabled = false;
@@ -735,7 +735,7 @@ function updateActiveUI(autoScheduleBot = true) {
   }
 }
 
-// --- DARTBOT WURFLOGIK (MENSCHLICHES SCORING & STELLEN) ---
+// --- DARTBOT WURFLOGIK (MENSCHLICH & KALIBRIERT) ---
 function scheduleBotTurnIfNeeded() {
   clearBotTimeout();
   if (matchEnded || !dartGame || !dartGame.players) return;
@@ -757,32 +757,33 @@ function scheduleBotTurnIfNeeded() {
   }
 }
 
-// Typische menschliche 3-Dart-Scores beim Werfen auf T20 / T19 / T18
+// Kalibrierte menschliche 3-Dart-Scores für Stufen 1–10
+// (auf den jeweiligen Ziel-Average abgestimmt, damit z. B. Stufe 5 bei ~55 Avg liegt)
 const HUMAN_SCORING_POOL = [
-  { score: 26, w: [10, 12, 11, 8, 6, 4, 2, 1, 0.4, 0.1] },
-  { score: 30, w: [8, 9, 7, 5, 3, 2, 1, 0.5, 0.2, 0.1] },
-  { score: 41, w: [7, 10, 13, 14, 13, 10, 7, 4, 2, 1] },
-  { score: 43, w: [5, 7, 9, 9, 8, 6, 4, 2, 1, 0.5] },
-  { score: 45, w: [6, 9, 12, 14, 15, 13, 10, 6, 3, 1] },
-  { score: 55, w: [2, 3, 5, 7, 8, 7, 5, 3, 2, 1] },
-  { score: 57, w: [1, 2, 4, 6, 7, 8, 6, 4, 2, 1] },
-  { score: 60, w: [3, 6, 10, 14, 18, 20, 20, 18, 15, 12] },
-  { score: 66, w: [1, 2, 3, 5, 6, 6, 5, 4, 2, 1] },
-  { score: 78, w: [0.5, 1, 2, 3, 5, 6, 6, 5, 3, 2] },
-  { score: 81, w: [0.5, 1, 2, 4, 6, 9, 11, 12, 10, 7] },
-  { score: 83, w: [0.3, 0.6, 1, 2, 4, 6, 8, 8, 7, 5] },
-  { score: 85, w: [0.5, 1, 2, 4, 7, 11, 14, 16, 15, 12] },
-  { score: 95, w: [0.2, 0.5, 1, 2, 4, 7, 10, 12, 12, 10] },
-  { score: 96, w: [0.1, 0.3, 0.6, 1, 2, 4, 6, 8, 9, 8] },
-  { score: 99, w: [0.1, 0.2, 0.5, 1, 2, 3, 4, 5, 6, 6] },
-  { score: 100, w: [0.3, 0.7, 1.5, 3, 6, 10, 15, 20, 24, 25] },
-  { score: 121, w: [0.1, 0.2, 0.4, 1, 2, 4, 6, 9, 12, 14] },
-  { score: 125, w: [0.1, 0.2, 0.4, 0.8, 1.5, 3, 5, 8, 11, 13] },
-  { score: 140, w: [0.1, 0.2, 0.4, 0.8, 1.5, 3, 6, 10, 16, 22] },
-  { score: 180, w: [0, 0, 0.05, 0.1, 0.3, 0.6, 1.2, 2.5, 5, 9] },
+  { score: 26, w: [18, 17, 15, 13, 10, 6, 3, 1, 0.4, 0.1] },
+  { score: 30, w: [14, 13, 11, 9, 7, 4, 2, 0.6, 0.2, 0.1] },
+  { score: 41, w: [10, 12, 15, 16, 16, 12, 8, 4, 2, 0.8] },
+  { score: 43, w: [7, 9, 11, 12, 12, 8, 5, 2, 1, 0.4] },
+  { score: 45, w: [8, 11, 14, 16, 17, 14, 10, 5, 2, 1] },
+  { score: 55, w: [2, 3, 5, 7, 9, 8, 6, 3, 1.5, 0.6] },
+  { score: 57, w: [1, 2, 4, 6, 8, 8, 6, 3.5, 1.5, 0.6] },
+  { score: 60, w: [2, 4, 7, 11, 15, 20, 22, 19, 14, 10] },
+  { score: 66, w: [0.5, 1, 2, 3, 4, 6, 5, 4, 2, 1] },
+  { score: 78, w: [0.2, 0.5, 1, 2, 3, 5, 6, 5, 3, 1.5] },
+  { score: 81, w: [0.2, 0.5, 1, 2, 4, 8, 11, 12, 10, 7] },
+  { score: 83, w: [0.1, 0.3, 0.7, 1.5, 2.5, 6, 8, 8, 6, 4] },
+  { score: 85, w: [0.2, 0.5, 1, 2, 4, 9, 13, 16, 15, 12] },
+  { score: 95, w: [0, 0.2, 0.5, 1, 2, 5, 9, 12, 12, 10] },
+  { score: 96, w: [0, 0.1, 0.3, 0.6, 1, 3, 6, 8, 9, 8] },
+  { score: 99, w: [0, 0, 0.2, 0.4, 0.8, 2, 4, 5, 6, 6] },
+  { score: 100, w: [0.1, 0.2, 0.5, 1, 2, 6, 12, 19, 24, 26] },
+  { score: 121, w: [0, 0, 0.1, 0.3, 0.6, 2, 5, 8, 12, 14] },
+  { score: 125, w: [0, 0, 0.1, 0.2, 0.4, 1.5, 4, 7, 11, 13] },
+  { score: 140, w: [0, 0, 0.1, 0.2, 0.4, 1.5, 4.5, 9, 15, 22] },
+  { score: 180, w: [0, 0, 0, 0.05, 0.1, 0.4, 1, 2.2, 4.5, 8.5] },
 ];
 
-// Niedrige Treffer / Ausreißer für realistische Abweichungen auf unteren Stufen
+// Niedrige Treffer / Ausreißer für realistische Schwankungen
 const LOW_HUMAN_SCORES = [
   3, 5, 7, 9, 11, 12, 15, 18, 20, 21, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40,
 ];
@@ -790,8 +791,8 @@ const LOW_HUMAN_SCORES = [
 function pickWeightedHumanScore(level) {
   const idx = Math.max(0, Math.min(9, level - 1));
 
-  // Auf niedrigen Stufen (1–4) öfter mal echte Ausreißer nach unten einstreuen
-  const missChance = Math.max(0, (5 - level) * 0.12);
+  // Realistische Ausreißer nach unten (auch auf Stufe 5 & 6 noch möglich)
+  const missChance = Math.max(0.02, (7 - level) * 0.075);
   if (Math.random() < missChance) {
     return LOW_HUMAN_SCORES[
       Math.floor(Math.random() * LOW_HUMAN_SCORES.length)
@@ -809,7 +810,7 @@ function pickWeightedHumanScore(level) {
     if (r <= 0) return item.score;
   }
 
-  return 60;
+  return 45;
 }
 
 // Bevorzugte Restzahlen beim Stellen (Lieblingsdoppel der Spieler)
@@ -829,23 +830,23 @@ function generateBotScore(remaining, level) {
 
     if (isSingleOut) {
       if (remaining <= 60)
-        checkoutProb = Math.min(0.95, cfg.checkoutChance + 0.25);
+        checkoutProb = Math.min(0.92, cfg.checkoutChance + 0.25);
       else if (remaining <= 100) checkoutProb = cfg.checkoutChance;
-      else if (remaining <= 140) checkoutProb = cfg.checkoutChance * 0.5;
+      else if (remaining <= 140) checkoutProb = cfg.checkoutChance * 0.45;
     } else {
-      // Double Out: typische Doppel deutlich besser als High-Finishes
+      // Double Out: realistische Aufnahme-Chancen ohne übertriebenen Bonus
       if (FAVORITE_LEAVES.includes(remaining)) {
-        checkoutProb = Math.min(0.88, cfg.checkoutChance + 0.14);
+        checkoutProb = Math.min(0.75, cfg.checkoutChance + 0.05);
       } else if (remaining <= 40 && remaining % 2 === 0) {
-        checkoutProb = Math.min(0.82, cfg.checkoutChance + 0.08);
+        checkoutProb = Math.min(0.7, cfg.checkoutChance);
       } else if (remaining <= 60) {
-        checkoutProb = cfg.checkoutChance * 0.85;
+        checkoutProb = cfg.checkoutChance * 0.72;
       } else if (remaining <= 100) {
-        checkoutProb = cfg.checkoutChance * 0.55;
+        checkoutProb = cfg.checkoutChance * 0.42;
       } else if (remaining <= 130) {
-        checkoutProb = cfg.checkoutChance * 0.25;
+        checkoutProb = cfg.checkoutChance * 0.16;
       } else {
-        checkoutProb = cfg.checkoutChance * 0.1;
+        checkoutProb = cfg.checkoutChance * 0.05;
       }
     }
 
@@ -857,22 +858,20 @@ function generateBotScore(remaining, level) {
     }
   }
 
-  // 2. SETUP-PHASE: Auf ein schönes Doppel stellen (bei Double Out, wenn <= 170)
-  if (!isSingleOut && remaining <= 170 && remaining > 40) {
-    const setupIQ = Math.min(0.92, 0.2 + level * 0.08); // Je höher das Level, desto sauberer das Stellen
+  // 2. SETUP-PHASE: Auf ein schönes Doppel stellen (nur mit realistischer Wahrscheinlichkeit & Deckel)
+  if (!isSingleOut && remaining <= 120 && remaining > 40) {
+    const setupIQ = Math.min(0.78, 0.1 + level * 0.06);
+    const maxRealisticSetup = cfg.avg + 15; // z. B. Stufe 5 stellt nicht einfach per Traumwurf 98
 
     if (Math.random() < setupIQ) {
       for (const target of FAVORITE_LEAVES) {
         const needed = remaining - target;
         if (
           needed >= 1 &&
-          needed <= 100 &&
+          needed <= maxRealisticSetup &&
           !bogeys.includes(remaining - needed)
         ) {
-          // Realistisches Verwerfen beim Stellen auf niedrigen Stufen
-          if (Math.random() < setupIQ || needed <= 20) {
-            return { score: needed, checkoutDarts: null };
-          }
+          return { score: needed, checkoutDarts: null };
         }
       }
     }
@@ -880,19 +879,17 @@ function generateBotScore(remaining, level) {
 
   // 3. TYPISCHES DOPPEL HALBIEREN (wenn auf <= 40 und nicht gecheckt)
   if (!isSingleOut && remaining <= 40 && remaining % 2 === 0) {
-    const halvingChance = 0.25 + level * 0.06;
+    const halvingChance = 0.22 + level * 0.05;
     if (remaining >= 4 && Math.random() < halvingChance) {
-      // z. B. 32 -> 16 (Rest 16), 24 -> 12 (Rest 12), 40 -> 20 (Rest 20)
       return { score: remaining / 2, checkoutDarts: null };
     }
-    return { score: 0, checkoutDarts: null }; // Auf Doppel verpasst
+    return { score: 0, checkoutDarts: null };
   }
 
   // 4. NORMALE SCORING-PHASE (menschliche Würfe)
   let scored = pickWeightedHumanScore(level);
   const minLeft = isSingleOut ? 0 : 2;
 
-  // Wenn der Score zu hoch wäre oder eine Bogey-Zahl erzeugt, korrigieren
   if (remaining - scored < minLeft) {
     if (remaining <= 40) {
       scored = remaining > 2 ? Math.floor(remaining / 2) : 0;
