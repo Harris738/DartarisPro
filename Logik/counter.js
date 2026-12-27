@@ -920,6 +920,7 @@ window.startDartGame = () => {
   dartGame = {
     players: players,
     activePlayerIndex: 0,
+    legStarterIndex: 0, // Merkt sich, wer im aktuellen Leg angeworfen hat
     startScore: s,
     outMode: selectedOutMode,
     lengthMode: selectedLengthMode,
@@ -1245,8 +1246,10 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
     p.first9Throws = 0;
   });
 
-  dartGame.activePlayerIndex =
-    (dartGame.activePlayerIndex + 1) % dartGame.players.length;
+  // Anwurf wechselt immer reihum (unabhängig davon, wer das Leg gewonnen hat)
+  dartGame.legStarterIndex =
+    ((dartGame.legStarterIndex || 0) + 1) % dartGame.players.length;
+  dartGame.activePlayerIndex = dartGame.legStarterIndex;
 
   updateActiveUI(false);
   enqueueCaller(
