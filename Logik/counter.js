@@ -735,7 +735,7 @@ function updateActiveUI(autoScheduleBot = true) {
   }
 }
 
-// --- DARTBOT WURFLOGIK ---
+// --- DARTBOT WURFLOGIK (MENSCHLICHES SCORING & STELLEN) ---
 function scheduleBotTurnIfNeeded() {
   clearBotTimeout();
   if (matchEnded || !dartGame || !dartGame.players) return;
@@ -757,6 +757,64 @@ function scheduleBotTurnIfNeeded() {
   }
 }
 
+// Typische menschliche 3-Dart-Scores beim Werfen auf T20 / T19 / T18
+const HUMAN_SCORING_POOL = [
+  { score: 26, w: [10, 12, 11, 8, 6, 4, 2, 1, 0.4, 0.1] },
+  { score: 30, w: [8, 9, 7, 5, 3, 2, 1, 0.5, 0.2, 0.1] },
+  { score: 41, w: [7, 10, 13, 14, 13, 10, 7, 4, 2, 1] },
+  { score: 43, w: [5, 7, 9, 9, 8, 6, 4, 2, 1, 0.5] },
+  { score: 45, w: [6, 9, 12, 14, 15, 13, 10, 6, 3, 1] },
+  { score: 55, w: [2, 3, 5, 7, 8, 7, 5, 3, 2, 1] },
+  { score: 57, w: [1, 2, 4, 6, 7, 8, 6, 4, 2, 1] },
+  { score: 60, w: [3, 6, 10, 14, 18, 20, 20, 18, 15, 12] },
+  { score: 66, w: [1, 2, 3, 5, 6, 6, 5, 4, 2, 1] },
+  { score: 78, w: [0.5, 1, 2, 3, 5, 6, 6, 5, 3, 2] },
+  { score: 81, w: [0.5, 1, 2, 4, 6, 9, 11, 12, 10, 7] },
+  { score: 83, w: [0.3, 0.6, 1, 2, 4, 6, 8, 8, 7, 5] },
+  { score: 85, w: [0.5, 1, 2, 4, 7, 11, 14, 16, 15, 12] },
+  { score: 95, w: [0.2, 0.5, 1, 2, 4, 7, 10, 12, 12, 10] },
+  { score: 96, w: [0.1, 0.3, 0.6, 1, 2, 4, 6, 8, 9, 8] },
+  { score: 99, w: [0.1, 0.2, 0.5, 1, 2, 3, 4, 5, 6, 6] },
+  { score: 100, w: [0.3, 0.7, 1.5, 3, 6, 10, 15, 20, 24, 25] },
+  { score: 121, w: [0.1, 0.2, 0.4, 1, 2, 4, 6, 9, 12, 14] },
+  { score: 125, w: [0.1, 0.2, 0.4, 0.8, 1.5, 3, 5, 8, 11, 13] },
+  { score: 140, w: [0.1, 0.2, 0.4, 0.8, 1.5, 3, 6, 10, 16, 22] },
+  { score: 180, w: [0, 0, 0.05, 0.1, 0.3, 0.6, 1.2, 2.5, 5, 9] },
+];
+
+// Niedrige Treffer / Ausreißer für realistische Abweichungen auf unteren Stufen
+const LOW_HUMAN_SCORES = [
+  3, 5, 7, 9, 11, 12, 15, 18, 20, 21, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40,
+];
+
+function pickWeightedHumanScore(level) {
+  const idx = Math.max(0, Math.min(9, level - 1));
+
+  // Auf niedrigen Stufen (1–4) öfter mal echte Ausreißer nach unten einstreuen
+  const missChance = Math.max(0, (5 - level) * 0.12);
+  if (Math.random() < missChance) {
+    return LOW_HUMAN_SCORES[
+      Math.floor(Math.random() * LOW_HUMAN_SCORES.length)
+    ];
+  }
+
+  let totalWeight = 0;
+  for (const item of HUMAN_SCORING_POOL) {
+    totalWeight += item.w[idx];
+  }
+
+  let r = Math.random() * totalWeight;
+  for (const item of HUMAN_SCORING_POOL) {
+    r -= item.w[idx];
+    if (r <= 0) return item.score;
+  }
+
+  return 60;
+}
+
+// Bevorzugte Restzahlen beim Stellen (Lieblingsdoppel der Spieler)
+const FAVORITE_LEAVES = [32, 40, 36, 24, 16, 20, 12, 8];
+
 function generateBotScore(remaining, level) {
   const cfg = DARTBOT_LEVELS[level] || DARTBOT_LEVELS[5];
   const isSingleOut = dartGame.outMode === "single";
@@ -765,10 +823,33 @@ function generateBotScore(remaining, level) {
     ? remaining <= 180
     : remaining <= 170 && !bogeys.includes(remaining);
 
-  if (canCheckout && remaining <= 100) {
-    const bonus = remaining <= 40 ? 0.14 : remaining <= 60 ? 0.06 : 0;
-    const chance = Math.min(0.9, cfg.checkoutChance + bonus);
-    if (Math.random() < chance) {
+  // 1. CHECKOUT-VERSUCH (wenn auf finishbarem Score)
+  if (canCheckout) {
+    let checkoutProb = 0;
+
+    if (isSingleOut) {
+      if (remaining <= 60)
+        checkoutProb = Math.min(0.95, cfg.checkoutChance + 0.25);
+      else if (remaining <= 100) checkoutProb = cfg.checkoutChance;
+      else if (remaining <= 140) checkoutProb = cfg.checkoutChance * 0.5;
+    } else {
+      // Double Out: typische Doppel deutlich besser als High-Finishes
+      if (FAVORITE_LEAVES.includes(remaining)) {
+        checkoutProb = Math.min(0.88, cfg.checkoutChance + 0.14);
+      } else if (remaining <= 40 && remaining % 2 === 0) {
+        checkoutProb = Math.min(0.82, cfg.checkoutChance + 0.08);
+      } else if (remaining <= 60) {
+        checkoutProb = cfg.checkoutChance * 0.85;
+      } else if (remaining <= 100) {
+        checkoutProb = cfg.checkoutChance * 0.55;
+      } else if (remaining <= 130) {
+        checkoutProb = cfg.checkoutChance * 0.25;
+      } else {
+        checkoutProb = cfg.checkoutChance * 0.1;
+      }
+    }
+
+    if (checkoutProb > 0 && Math.random() < checkoutProb) {
       const dartOptions = remaining <= 20 ? [1, 2] : [1, 2, 3];
       const checkoutDarts =
         dartOptions[Math.floor(Math.random() * dartOptions.length)];
@@ -776,15 +857,55 @@ function generateBotScore(remaining, level) {
     }
   }
 
-  const r = (Math.random() + Math.random() + Math.random()) / 3;
-  let scored = Math.round(cfg.avg + (r - 0.5) * 2.4 * cfg.spread);
-  scored = Math.max(0, Math.min(180, scored));
+  // 2. SETUP-PHASE: Auf ein schönes Doppel stellen (bei Double Out, wenn <= 170)
+  if (!isSingleOut && remaining <= 170 && remaining > 40) {
+    const setupIQ = Math.min(0.92, 0.2 + level * 0.08); // Je höher das Level, desto sauberer das Stellen
 
+    if (Math.random() < setupIQ) {
+      for (const target of FAVORITE_LEAVES) {
+        const needed = remaining - target;
+        if (
+          needed >= 1 &&
+          needed <= 100 &&
+          !bogeys.includes(remaining - needed)
+        ) {
+          // Realistisches Verwerfen beim Stellen auf niedrigen Stufen
+          if (Math.random() < setupIQ || needed <= 20) {
+            return { score: needed, checkoutDarts: null };
+          }
+        }
+      }
+    }
+  }
+
+  // 3. TYPISCHES DOPPEL HALBIEREN (wenn auf <= 40 und nicht gecheckt)
+  if (!isSingleOut && remaining <= 40 && remaining % 2 === 0) {
+    const halvingChance = 0.25 + level * 0.06;
+    if (remaining >= 4 && Math.random() < halvingChance) {
+      // z. B. 32 -> 16 (Rest 16), 24 -> 12 (Rest 12), 40 -> 20 (Rest 20)
+      return { score: remaining / 2, checkoutDarts: null };
+    }
+    return { score: 0, checkoutDarts: null }; // Auf Doppel verpasst
+  }
+
+  // 4. NORMALE SCORING-PHASE (menschliche Würfe)
+  let scored = pickWeightedHumanScore(level);
   const minLeft = isSingleOut ? 0 : 2;
+
+  // Wenn der Score zu hoch wäre oder eine Bogey-Zahl erzeugt, korrigieren
   if (remaining - scored < minLeft) {
-    scored = Math.max(0, Math.min(scored, Math.floor(remaining * 0.45)));
-    if (remaining - scored < minLeft) {
-      scored = 0;
+    if (remaining <= 40) {
+      scored = remaining > 2 ? Math.floor(remaining / 2) : 0;
+    } else {
+      scored = Math.max(0, remaining - 32);
+    }
+  }
+
+  // Bogey-Zahlen auf mittleren/hohen Stufen gezielt vermeiden
+  if (!isSingleOut && level >= 4 && bogeys.includes(remaining - scored)) {
+    const safeAlt = scored >= 5 ? scored - 1 : scored + 1;
+    if (remaining - safeAlt >= 2 && !bogeys.includes(remaining - safeAlt)) {
+      scored = safeAlt;
     }
   }
 
