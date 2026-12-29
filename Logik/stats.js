@@ -10,7 +10,7 @@ import {
   first9Average,
 } from "./game.js";
 import { TRAININGS, isTraining } from "./training.js";
-import { isCricket } from "./cricket.js";
+import { isCricket, isSoloCricket } from "./cricket.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -19,16 +19,21 @@ export const MODES = [
   { id: "501", label: "501" },
   { id: "301", label: "301" },
   { id: "cricket", label: "Cricket" },
+  { id: "cricket-solo", label: "Cricket solo" },
   ...Object.entries(TRAININGS).map(([id, { label }]) => ({ id, label })),
 ];
 
 // Nur X01 hat Average, Doppelquote und Checkouts
-export const isX01Mode = (id) => id !== "cricket" && !(id in TRAININGS);
+export const isX01Mode = (id) =>
+  !id.startsWith("cricket") && !(id in TRAININGS);
 
-export const matchMode = (match) =>
-  isTraining(match) || isCricket(match)
-    ? match.mode
-    : String(match.startScore || match.name?.match(/\b(501|301)\b/)?.[1] || "");
+export function matchMode(match) {
+  if (isSoloCricket(match)) return "cricket-solo";
+  if (isTraining(match) || isCricket(match)) return match.mode;
+  return String(
+    match.startScore || match.name?.match(/\b(501|301)\b/)?.[1] || "",
+  );
+}
 
 // Matches vor Version 2 haben überworfene Aufnahmen nicht mitgezählt. Sobald es
 // neue Matches gibt, zählen für die Gesamtwerte deshalb nur noch diese.

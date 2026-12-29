@@ -12,9 +12,12 @@ import { fieldGrid, sessionGrid } from "./training-view.js";
 import {
   NUMBERS,
   isCricket,
+  isSoloCricket,
   marksPerRound,
+  dartsPerLeg,
   replayCricket,
   summarizeCricket,
+  summarizeSoloCricket,
 } from "./cricket.js";
 import {
   MODES,
@@ -79,6 +82,7 @@ const playerName = (name) =>
   esc(name.replace(/^DartBot \(Lvl (\d+)\)$/, "DartBot Stufe $1"));
 function opponentName(match) {
   if (isTraining(match)) return TRAININGS[match.mode].label;
+  if (isSoloCricket(match)) return "Cricket solo";
   const opponents = (match.players || []).slice(1);
   if (opponents.length) return opponents.map(playerName).join(", ");
   // Ganz alte Matches haben ein Ergebnis, aber keinen Gegner gespeichert
@@ -316,6 +320,25 @@ function trainingOverview(matches) {
     </div>`;
 }
 
+// Allein zählt nur, wie schnell alle Zahlen zu sind
+function soloCricketOverview(matches) {
+  const stats = summarizeSoloCricket(matches);
+  curve = formCurve(matches, dartsPerLeg);
+  curveText = (value) => `${num(value)} Darts pro Leg`;
+  curveStep = 10;
+  return `
+    <div class="st-card">
+      <div class="st-label">Wenigste Darts für ein Leg</div>
+      <div class="st-hero">${stats.bestLeg}</div>
+      ${formChart()}
+    </div>
+    ${tiles([
+      ["Legs", stats.legs],
+      ["Ø Darts pro Leg", num(stats.dartsPerLeg)],
+      ["MPR", num(stats.mpr, 2)],
+    ])}`;
+}
+
 function cricketOverview(matches) {
   const stats = summarizeCricket(matches);
   const mostHits = Math.max(...Object.values(stats.hits));
@@ -473,7 +496,8 @@ function gamesTab(matches) {
 function gameItem(match) {
   const score = match.legsScore || match.name?.match(/\d+:\d+/)?.[0];
   let value; // die wichtigste Zahl des Spiels
-  if (isCricket(match)) value = `MPR ${num(marksPerRound(match), 2)}`;
+  if (isSoloCricket(match)) value = `<b>${match.darts} Darts</b>`;
+  else if (isCricket(match)) value = `MPR ${num(marksPerRound(match), 2)}`;
   else if (match.mode === "atc") value = `<b>${match.darts} Darts</b>`;
   else if (match.mode === "doubles")
     value = `<b>${percent(match.hits, match.darts)}</b>`;
@@ -481,7 +505,7 @@ function gameItem(match) {
 
   let mode = matchMode(match);
   if (isCricket(match)) mode = "Cricket";
-  if (isTraining(match)) mode = ""; // steht schon als Name da
+  if (isTraining(match) || isSoloCricket(match)) mode = ""; // steht schon als Name da
   const facts = [value, shortDate(match.createdAt), mode].filter(Boolean);
   const isOpen = match.id === openGame;
   return `
@@ -491,7 +515,7 @@ function gameItem(match) {
           <span class="st-opponent">${opponentName(match)}</span>${resultBadge(match)}
         </div>
         <div class="st-row">
-          <span class="st-label">${score && opponentName(match) !== "Training" ? `<b>${esc(score.replace(/:/g, " : "))}</b> · ` : ""}${facts.join(" · ")}</span>
+          <span class="st-label">${score?.includes(":") && opponentName(match) !== "Training" ? `<b>${esc(score.replace(/:/g, " : "))}</b> · ` : ""}${facts.join(" · ")}</span>
           <span class="st-chevron" aria-hidden="true"></span>
         </div>
         ${match.waiting ? '<div class="st-label">⏳ Wird übertragen, sobald du online bist</div>' : ""}
@@ -568,8 +592,14 @@ function cricketDetails(match) {
   const row = (label, value) =>
     `<tr><td>${label}</td>${players.map((p) => `<td>${value(p)}</td>`).join("")}</tr>`;
   const legList = legs
-    .map(({ winner, scores }, i) => {
+    .map(({ winner, scores, darts }, i) => {
       const won = winner === 0;
+      if (players.length === 1) {
+        return `
+    <div class="st-leg st-row">
+      <span>Leg ${i + 1}</span><span class="st-label">${darts} Darts</span>
+    </div>`;
+      }
       return `
     <div class="st-leg st-row">
       <span>Leg ${i + 1} <span class="${won ? "st-won" : "st-lost"}">${won ? "gewonnen" : "verloren"}</span></span>
@@ -583,7 +613,7 @@ function cricketDetails(match) {
       ${row("MPR", (p) => num(marksPerRound(p), 2))}
       ${row("Treffer", (p) => p.marks)}
       ${row("Darts", (p) => p.darts)}
-      ${NUMBERS.map((n) => row(n === 25 ? "Bull" : n, (p) => p.hits[n])).join("")}
+      ${players.length > 1 ? NUMBERS.map((n) => row(n === 25 ? "Bull" : n, (p) => p.hits[n])).join("") : ""}
     </table>
     ${legList}`;
 }
@@ -650,6 +680,8 @@ function render() {
     );
   } else if (state.tab === "overview") {
     if (activeMode === "cricket") content = cricketOverview(matches);
+    else if (activeMode === "cricket-solo")
+      content = soloCricketOverview(matches);
     else if (activeMode in TRAININGS) content = trainingOverview(matches);
     else content = overview(matches, modeMatches);
   } else if (state.tab === "scoring") {

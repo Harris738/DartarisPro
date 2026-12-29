@@ -95,7 +95,7 @@ window.openSetup = (game) => {
     ? "CRICKET SETUP"
     : "MATCH SETUP";
   document.getElementById("setup-settings-label").innerText = isCricket
-    ? "GEWONNENE LEGS ZUM SIEG"
+    ? "LEGS ZUM SIEG"
     : "SPIELEINSTELLUNGEN";
   if (!isCricket) {
     // In Cricket sind andere Werte möglich: 4 Freunde, gerade Zahl bei Best of
@@ -730,10 +730,6 @@ window.startDartGame = () => {
   }
 
   if (setupGame === "cricket") {
-    if (selectedPlayers.length < 2) {
-      toast("Füge zuerst einen Freund hinzu.", "error");
-      return;
-    }
     startCricket({
       players: [...selectedPlayers],
       targetLegs: selectedLegsCount,

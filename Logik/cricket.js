@@ -7,6 +7,11 @@ export const NUMBERS = [20, 19, 18, 17, 16, 15, 25];
 
 export const isCricket = (match) => match.mode === "cricket";
 
+// Allein gibt es keine Punkte, es zählt nur, wie viele Darts man bis zum
+// Schließen aller Zahlen braucht. Die Regeln unten ergeben das von selbst.
+export const isSoloCricket = (match) =>
+  isCricket(match) && match.players.length === 1;
+
 // Ein Dart als Zahl: Treffer * 100 + Feld, 0 = daneben.
 // 320 = Triple 20, 125 = Single Bull, 225 = Bull
 export const dartCode = (field, marks) => marks * 100 + field;
@@ -29,6 +34,7 @@ export function cricketState({ players: names, targetLegs }, log) {
     score: 0, // Punkte im laufenden Leg
     board: emptyBoard(), // Treffer je Zahl im laufenden Leg, 3 = zu
     darts: 0,
+    legDarts: 0, // Darts im laufenden Leg
     marks: 0, // gewertete Treffer im ganzen Match
     hits: emptyBoard(), // dieselben, aufgeteilt nach Zahl
   }));
@@ -36,7 +42,7 @@ export function cricketState({ players: names, targetLegs }, log) {
     players,
     active: 0,
     visit: null, // letzte Aufnahme: { player, darts, done }
-    legs: [], // beendete Legs: { winner, scores }
+    legs: [], // beendete Legs: { winner, scores, darts }, Darts des Gewinners
     winner: null,
   };
 
@@ -48,6 +54,7 @@ export function cricketState({ players: names, targetLegs }, log) {
     const { visit } = state;
     visit.darts.push(code);
     player.darts++;
+    player.legDarts++;
     if (code) scoreDart(players, player, code % 100, Math.floor(code / 100));
 
     const wonLeg =
@@ -59,6 +66,7 @@ export function cricketState({ players: names, targetLegs }, log) {
       state.legs.push({
         winner: state.active,
         scores: players.map((p) => p.score),
+        darts: player.legDarts,
       });
       if (player.legs === targetLegs) {
         state.winner = state.active;
@@ -66,6 +74,7 @@ export function cricketState({ players: names, targetLegs }, log) {
       }
       players.forEach((p) => {
         p.score = 0;
+        p.legDarts = 0;
         p.board = emptyBoard();
       });
       // Der Anwurf wechselt mit jedem Leg
@@ -96,7 +105,8 @@ export const marksPerRound = ({ marks, darts }) =>
 
 // Eintrag für user_stats. Spieler 0 ist immer der Profil-Inhaber.
 export function cricketEntry(uid, config, log) {
-  const { players, winner } = cricketState(config, log);
+  const { players, legs, winner } = cricketState(config, log);
+  const ownLegs = legs.filter((leg) => leg.winner === 0);
   const legsScore = players.map((p) => p.legs).join(":");
   return {
     v: 3,
@@ -111,6 +121,7 @@ export function cricketEntry(uid, config, log) {
     result: winner === 0 ? "WIN" : "LOSS",
     marks: players[0].marks,
     darts: players[0].darts,
+    bestLeg: ownLegs.length ? Math.min(...ownLegs.map((l) => l.darts)) : null,
     createdAt: Date.now(),
     log: log.join(","),
   };
@@ -134,5 +145,18 @@ export function summarizeCricket(matches) {
     mpr: marksPerRound({ marks: total("marks"), darts: total("darts") }),
     bestMpr: Math.max(...matches.map(marksPerRound)),
     hits,
+  };
+}
+
+// Durchgänge ohne Gegner
+export const dartsPerLeg = (match) => match.darts / match.targetLegs;
+export function summarizeSoloCricket(matches) {
+  const total = (key) => matches.reduce((sum, m) => sum + m[key], 0);
+  const legs = total("targetLegs");
+  return {
+    legs,
+    bestLeg: Math.min(...matches.map((m) => m.bestLeg)),
+    dartsPerLeg: total("darts") / legs,
+    mpr: marksPerRound({ marks: total("marks"), darts: total("darts") }),
   };
 }

@@ -48,6 +48,8 @@ function saveSession() {
   }
 }
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 const announce = (file, fallbackText) =>
   enqueueCaller([{ file, fallbackText }], true);
 
@@ -57,6 +59,7 @@ export const hasActiveCricket = () => loadSession() !== null;
 export function cricketStatus() {
   if (!loadSession()) return null;
   const { players } = cricketState(session.config, session.log);
+  if (players.length === 1) return `Cricket • ${players[0].darts} Darts`;
   return `Cricket • ${players.map((p) => `${p.name} ${p.score}`).join(" • ")}`;
 }
 
@@ -82,7 +85,7 @@ const MARKS = [
 const markCell = (marks) =>
   `<td>${marks ? `<svg viewBox="0 0 24 24" role="img" aria-label="${marks === 3 ? "zu" : `${marks} Treffer`}" class="${marks === 3 ? "closed" : ""}">${MARKS[marks]}</svg>` : ""}</td>`;
 
-// Zu zweit stehen die Zahlen in der Mitte, sonst links
+// Zu zweit stehen die Zahlen in der Mitte, sonst links. dead: bei allen zu
 function boardTable(players) {
   const middle = players.length === 2;
   return `
@@ -116,7 +119,7 @@ function render() {
           (p, i) => `
         <div class="st-card ${i === active ? "active" : ""}">
           <div class="st-label ck-name">${esc(p.name)}</div>
-          <div class="ck-score">${p.score}</div>
+          <div class="ck-score">${count === 1 ? plural(p.legDarts, "Dart") : p.score}</div>
           <div class="st-label">Legs ${p.legs}/${config.targetLegs}</div>
         </div>`,
         )
@@ -151,12 +154,13 @@ function render() {
 
 function renderResult(config, log) {
   const { players, legs, winner } = cricketState(config, log);
+  const solo = players.length === 1;
   container.innerHTML = `
     <h2 class="tr-title">Cricket</h2>
     <div class="st-card tr-center">
-      <div class="st-label">Gewonnen hat</div>
-      <div class="ck-winner">${esc(players[winner].name)}</div>
-      <div class="st-label">${players.map((p) => p.legs).join(" : ")} Legs</div>
+      <div class="st-label">${solo ? "Alles zu mit" : "Gewonnen hat"}</div>
+      <div class="ck-winner">${solo ? plural(players[0].darts, "Dart") : esc(players[winner].name)}</div>
+      <div class="st-label">${solo ? plural(legs.length, "Leg") : `${players.map((p) => p.legs).join(" : ")} Legs`}</div>
     </div>
     <div class="st-card">
       <table class="ck-result">
@@ -174,13 +178,13 @@ function renderResult(config, log) {
       ${legs
         .map(
           (leg, i) =>
-            `<div class="st-row ck-leg"><span class="ck-name">Leg ${i + 1} · ${esc(players[leg.winner].name)}</span><span class="st-label">${leg.scores.join(" : ")}</span></div>`,
+            `<div class="st-row ck-leg"><span class="ck-name">Leg ${i + 1}${solo ? "" : ` · ${esc(players[leg.winner].name)}`}</span><span class="st-label">${solo ? plural(leg.darts, "Dart") : leg.scores.join(" : ")}</span></div>`,
         )
         .join("")}
     </div>
     <div class="tr-buttons two">
       <button type="button" data-close>Fertig</button>
-      <button type="button" data-again class="gold">Revanche</button>
+      <button type="button" data-again class="gold">${solo ? "Nochmal" : "Revanche"}</button>
     </div>`;
 }
 
@@ -199,7 +203,12 @@ function throwDart(code) {
   saveSession();
   render();
   if (legs.length > legsBefore) {
-    toast(`Leg für ${players[legs.at(-1).winner].name}!`);
+    const leg = legs.at(-1);
+    toast(
+      players.length === 1
+        ? `Leg geschafft mit ${plural(leg.darts, "Dart")}!`
+        : `Leg für ${players[leg.winner].name}!`,
+    );
     announce("game_shot_leg.mp3", "Game shot, and the leg!");
   }
 }

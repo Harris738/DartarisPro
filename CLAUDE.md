@@ -44,7 +44,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - `all_events/{id}`: Turniere, mit `uid` des Erstellers
 - `localStorage`, Schlüssel `fc_match_{uid}`: laufendes Match
 - `localStorage`, `fc_training_{uid}`: laufendes Training. Beendete Durchgänge stehen in `user_stats` mit `mode` `atc` oder `doubles`, `hits`, `darts` und `log` (eine Ziffer pro Eingabe).
-- `localStorage`, `fc_cricket_{uid}`: laufendes Cricket-Match. Beendete stehen in `user_stats` mit `mode` `cricket`, `marks`, `darts` (beide nur Spieler 0) und `log`: ein Eintrag pro Dart, Treffer * 100 + Feld, 0 = daneben (320 = T20, 125 = SB, 225 = Bull).
+- `localStorage`, `fc_cricket_{uid}`: laufendes Cricket-Match. Beendete stehen in `user_stats` mit `mode` `cricket`, `marks`, `darts` (beide nur Spieler 0) und `log`: ein Eintrag pro Dart, Treffer * 100 + Feld, 0 = daneben (320 = T20, 125 = SB, 225 = Bull). `bestLeg`: wenigste Darts in einem gewonnenen Leg.
 - `localStorage`, `fc_outbox_{uid}`: beendete Matches, die Firebase noch nicht bestätigt hat
 - `localStorage`, `fc_cache_{profile|matches|events}_{uid}`: letzter Stand für die Anzeige ohne Internet, wird beim Abmelden gelöscht
 
@@ -56,7 +56,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Doppelquote nur aus Matches ab `v: 3`.** Erst dort sind alle Fehlversuche erfasst (`maxMissedDoubles` in `game.js`), ältere würden die Quote zu gut machen.
 - **Statistikseite:** Öffnet immer mit „Übersicht“ und „Alle“. Der Bereich „Spiele“ zeigt alle Modi. Neue Spielarten in `MODES` und `matchMode` in `stats.js` ergänzen, neue Trainingsmodi in `TRAININGS` in `training.js`. Scoring und Doppel gibt es nur für X01.
 - **Training zählt nie zu Average, Siegquote oder Rekorden** (`matchesForTotals`, `isTraining`).
-- **Cricket zählt nie zum Average**, aber zur Bilanz unter „Spiele“ und gegen Gegner. MPR = gewertete Treffer pro drei Darts. Treffer auf Zahlen, die bei allen zu sind, werden nicht gewertet. Ein Leg gewinnt, wer alles zu hat und mindestens gleich viele Punkte hat.
+- **Cricket zählt nie zum Average**, aber zur Bilanz unter „Spiele“ und gegen Gegner. MPR = gewertete Treffer pro drei Darts. Treffer auf Zahlen, die bei allen zu sind, werden nicht gewertet. Ein Leg gewinnt, wer alles zu hat und mindestens gleich viele Punkte hat. Allein gibt es keine Punkte, es zählen die Darts bis alles zu ist. Diese Spiele haben den eigenen Modus `cricket-solo` in der Statistik (nur in `matchMode`, gespeichert als `cricket`) und zählen nicht zur Bilanz.
 - **Es läuft immer nur ein Spiel:** Die Spielauswahl (`view-games`) führt zum laufenden Match, Cricket oder Training, solange es eines gibt.
 - **Bestes Leg getrennt für 501 und 301.** Diese Rekorde haben neu begonnen.
 - **Rekorde werden erst bei Match-Ende oder Abbruch gespeichert**, damit Rückgängig sie nicht verfälscht.
@@ -119,6 +119,10 @@ Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank. Am 29.12.2026 vom
 - Statistik: MPR, Siegquote, Treffer pro Zahl, Details unter „Spiele“
 
 Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Regeln in 630 Zufallsmatches mit einer unabhängigen Rechnung verglichen. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+
+## Fertig (Stufe 4, Cricket allein, auf `main`)
+
+- Cricket ohne Mitspieler, mit eigenen Werten in der Statistik: wenigste Darts, Darts pro Leg, MPR
 
 ## Als Nächstes
 
