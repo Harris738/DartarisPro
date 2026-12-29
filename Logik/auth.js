@@ -16,10 +16,11 @@ import {
   set,
   onValue,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { DEFAULT_AVATAR, toast, askConfirm } from "./ui.js";
 
 // EXPORT: Damit counter.js und andere Dateien wissen, wer eingeloggt ist
 export let currentUser = null;
-export let currentId = null;
+export let authReady = false; // true, sobald Firebase den Login-Status kennt
 
 window.toggleAuthMode = (isRegistering) => {
   document.getElementById("username-wrapper").style.display = isRegistering
@@ -48,7 +49,7 @@ window.handleAuth = (mode) => {
   const errEl = document.getElementById("auth-error");
 
   if (mode === "register") {
-    if (!username) return alert("Benutzername erforderlich!");
+    if (!username) return toast("Benutzername erforderlich!", "error");
     createUserWithEmailAndPassword(auth, email, pass)
       .then((cred) =>
         updateProfile(cred.user, { displayName: username }).then(() =>
@@ -82,18 +83,16 @@ window.handleGoogleLogin = () => {
 
 window.forgotPassword = () => {
   const email = document.getElementById("auth-email").value;
-  if (!email) return alert("Bitte E-Mail Adresse eingeben.");
+  if (!email) return toast("Bitte E-Mail Adresse eingeben.", "error");
   sendPasswordResetEmail(auth, email)
     .then(() =>
-      alert("Reset-Link wurde an deine E-Mail gesendet! (Spam-Ordner prüfen)"),
+      toast("Reset-Link wurde an deine E-Mail gesendet! (Spam-Ordner prüfen)"),
     )
-    .catch((e) => alert("Fehler: " + e.message));
+    .catch((e) => toast("Fehler: " + e.message, "error"));
 };
 
-window.handleLogout = () => {
-  if (
-    confirm("Möchtest du dich wirklich abmelden und den FlightClub verlassen?")
-  ) {
+window.handleLogout = async () => {
+  if (await askConfirm("Möchtest du dich wirklich abmelden?", "Abmelden")) {
     signOut(auth)
       .then(() => {
         location.reload();
@@ -105,6 +104,7 @@ window.handleLogout = () => {
 };
 
 onAuthStateChanged(auth, (user) => {
+  authReady = true;
   const loader = document.getElementById("app-loader");
 
   if (user) {
@@ -134,7 +134,7 @@ onAuthStateChanged(auth, (user) => {
         ? photoData
         : user.photoURL
           ? user.photoURL
-          : "https://via.placeholder.com/100";
+          : DEFAULT_AVATAR;
 
       if (document.getElementById("profile-img-preview"))
         document.getElementById("profile-img-preview").src = displayImg;
@@ -217,7 +217,7 @@ window.updateUserEmail = () => {
 window.updateUserPassword = () => {
   const newPass = document.getElementById("profile-pass").value;
   const msg = document.getElementById("profile-msg");
-  if (newPass.length < 6) return alert("Passwort zu kurz!");
+  if (newPass.length < 6) return toast("Passwort zu kurz! Mindestens 6 Zeichen.", "error");
   updatePassword(auth.currentUser, newPass)
     .then(() => {
       msg.innerText = "Passwort erfolgreich geändert!";

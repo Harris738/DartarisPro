@@ -1,34 +1,33 @@
 import { db, auth, ref, push, get, update, onValue } from "./config.js";
 import { currentUser } from "./auth.js";
+import { DEFAULT_AVATAR, esc, toast, askConfirm } from "./ui.js";
+import {
+  createGame,
+  applyVisit,
+  replayGame,
+  undoVisit,
+  isBust,
+  isPossibleScore,
+  minFinishDarts,
+  matchAverage,
+  first9Average,
+  encodeLog,
+} from "./game.js";
+import { DARTBOT_LEVELS, throwBotVisit } from "./bot.js";
 
 // ---Variablen für das Dart-Spiel---
-let dartGame = {};
-let dartGameHistory = null;
+let dartGame = null;
+let pendingScore = null; // wartet auf Antwort im Checkout-/Doppel-Fenster
 let selectedPlayers = [];
 let editingPlayerIndex = null;
 let currentUserData = null;
 let matchEnded = false;
 
 // --- SETUP-EINSTELLUNGEN ---
-const LEGS_PER_SET = 3; // Darts-WM-Regel: 3 Legs = 1 Satz
 let selectedLengthMode = "firstto"; // "firstto" oder "bestof"
 let selectedLengthUnit = "legs"; // "legs" oder "sets"
 let selectedLegsCount = 3;
 let selectedOutMode = "double"; // "double" oder "single"
-
-// --- DARTBOT KONFIGURATION (Stufe 1 bis 10) ---
-const DARTBOT_LEVELS = {
-  1: { avg: 25, spread: 12, label: "Einsteiger", checkoutChance: 0.06 },
-  2: { avg: 32, spread: 13, label: "Anfänger", checkoutChance: 0.09 },
-  3: { avg: 40, spread: 14, label: "Freizeitspieler", checkoutChance: 0.14 },
-  4: { avg: 48, spread: 14, label: "Hobbyspieler", checkoutChance: 0.19 },
-  5: { avg: 55, spread: 15, label: "Fortgeschritten", checkoutChance: 0.25 },
-  6: { avg: 63, spread: 15, label: "Liga-Spieler", checkoutChance: 0.31 },
-  7: { avg: 72, spread: 16, label: "Starker Spieler", checkoutChance: 0.37 },
-  8: { avg: 82, spread: 16, label: "Halb-Profi", checkoutChance: 0.43 },
-  9: { avg: 93, spread: 16, label: "Profi", checkoutChance: 0.5 },
-  10: { avg: 105, spread: 17, label: "Weltklasse", checkoutChance: 0.58 },
-};
 
 let dartBotEnabled = false;
 let dartBotLevel = 5;
@@ -242,10 +241,7 @@ function speakFallback(text, onDone) {
 }
 
 function isCheckableFinish(score) {
-  if (dartGame.outMode === "single") {
-    return score >= 1 && score <= 180;
-  }
-  return score >= 2 && score <= 170 && !bogeys.includes(score);
+  return minFinishDarts(score, dartGame.outMode) !== null;
 }
 
 function announceScoreAndNext(
@@ -288,7 +284,7 @@ window.toggleDartBot = (forcedState) => {
 
   if (nextState && !dartBotEnabled && selectedPlayers.length >= 4) {
     if (checkbox) checkbox.checked = false;
-    alert("Maximal 4 Spieler inklusive DartBot möglich.");
+    toast("Maximal 4 Spieler inklusive DartBot möglich.", "error");
     return;
   }
 
@@ -409,13 +405,14 @@ auth.onAuthStateChanged((user) => {
       name: user.displayName || "Mein Profil",
       photoURL: null,
     };
+    restoreMatch(user.uid);
 
     onValue(ref(db, `users/${user.uid}/photo`), (snapshot) => {
       const photoData = snapshot.val();
       if (photoData) {
         currentUserData.photoURL = photoData;
       } else {
-        currentUserData.photoURL = `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUserData.name)}&background=d4af37&color=fff`;
+        currentUserData.photoURL = DEFAULT_AVATAR;
       }
       updateHostData();
     });
@@ -463,6 +460,11 @@ function openNamePrompt(title, nameValue) {
   setTimeout(() => input.focus(), 100);
 }
 
+window.triggerEditPlayer = (index) => {
+  editingPlayerIndex = index;
+  openNamePrompt("Name ändern", selectedPlayers[index]);
+};
+
 window.closeNamePrompt = () => {
   document.getElementById("player-name-prompt").style.display = "none";
 };
@@ -504,18 +506,18 @@ function renderPlayerChips() {
         <div class="chip-avatar host-avatar" onclick="triggerEditPlayer(${index})">
           ${
             currentUserData.photoURL
-              ? `<img src="${currentUserData.photoURL}" class="avatar-img" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`
-              : `<span class="avatar-initial">${name.charAt(0).toUpperCase()}</span>`
+              ? `<img src="${esc(currentUserData.photoURL)}" class="avatar-img" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`
+              : `<span class="avatar-initial">${esc(name.charAt(0).toUpperCase())}</span>`
           }
           <div class="profile-settings-icon" style="position:absolute; top:-2px; right:-2px; background:var(--bright-gold); border-radius:50%; width:18px; height:18px; display:flex; align-items:center; justify-content:center; font-size:10px; border:1px solid #000;">⚙</div>
         </div>
-        <div class="chip-name" onclick="triggerEditPlayer(${index})">${name}</div>
+        <div class="chip-name" onclick="triggerEditPlayer(${index})">${esc(name)}</div>
       `;
     } else {
       chip.innerHTML = `
         <div class="remove-chip" onclick="event.stopPropagation(); removePlayerChip(${index})">✕</div>
-        <div class="chip-avatar" onclick="triggerEditPlayer(${index})">${name.charAt(0).toUpperCase()}</div>
-        <div class="chip-name" onclick="triggerEditPlayer(${index})">${name}</div>
+        <div class="chip-avatar" onclick="triggerEditPlayer(${index})">${esc(name.charAt(0).toUpperCase())}</div>
+        <div class="chip-name" onclick="triggerEditPlayer(${index})">${esc(name)}</div>
       `;
     }
 
@@ -621,6 +623,7 @@ const checkouts = {
   103: "T19 14 D16",
   102: "T20 10 D16",
   101: "T17 10 D20",
+  99: "T19 10 D16",
 };
 const bogeys = [169, 168, 166, 165, 163, 162, 159];
 
@@ -687,10 +690,7 @@ function updateActiveUI(autoScheduleBot = true) {
     const pNum = index + 1;
     const card = document.getElementById(`side-p${pNum}`);
     if (card) {
-      const matchPoints = player.matchTotalPoints || 0;
-      const matchThrows = player.matchThrows || 0;
-      const avg =
-        matchThrows > 0 ? (matchPoints / matchThrows).toFixed(2) : "0.00";
+      const avg = matchAverage(player).toFixed(2);
       document.getElementById(`avg-p${pNum}`).innerText = `3-Dart Avg. ${avg}`;
       document.getElementById(`score-p${pNum}`).innerText = player.score;
       document.getElementById(`leg-count-p${pNum}`).innerText = player.legs;
@@ -720,8 +720,8 @@ function updateActiveUI(autoScheduleBot = true) {
         card.classList.add("active-turn");
         document.getElementById("current-player-status").innerText =
           player.isBot
-            ? `🤖 ${player.name.toUpperCase()} WIRFT...`
-            : player.name.toUpperCase();
+            ? `🤖 ${player.name.toUpperCase()} WIRFT`
+            : `${player.name.toUpperCase()} IST AM ZUG!`;
       } else {
         card.classList.remove("active-turn");
       }
@@ -735,644 +735,412 @@ function updateActiveUI(autoScheduleBot = true) {
   }
 }
 
-// --- DARTBOT WURFLOGIK (MENSCHLICH + DYNAMISCHER AVERAGE-REGLER) ---
+// --- DARTBOT: ABLAUF EINER AUFNAHME ---
+const randomBetween = (min, max) => min + Math.random() * (max - min);
+
+function showBotDarts(fields) {
+  const el = document.getElementById("bot-darts");
+  if (!el) return;
+  el.innerHTML = fields.map((f) => `<span>${esc(f)}</span>`).join("");
+}
+
 function scheduleBotTurnIfNeeded() {
   clearBotTimeout();
-  if (matchEnded || !dartGame || !dartGame.players) return;
+  showBotDarts([]);
+  if (matchEnded || !dartGame || !isArenaVisible()) return;
 
   const currentPlayer = dartGame.players[dartGame.activePlayerIndex];
-  const summaryModal = document.getElementById("match-summary-modal");
-  const isSummaryOpen = summaryModal && summaryModal.style.display === "flex";
-
-  if (currentPlayer && currentPlayer.isBot && !isSummaryOpen) {
-    const onFinish = isCheckableFinish(currentPlayer.score);
-    const minDelay = onFinish ? 4500 : 3500;
-    const maxDelay = onFinish ? 7000 : 5500;
-    const throwDelay =
-      Math.floor(Math.random() * (maxDelay - minDelay + 1)) + minDelay;
-
-    botTurnTimeout = setTimeout(() => {
-      executeBotTurn();
-    }, throwDelay);
-  }
+  if (!currentPlayer.isBot) return;
+  // Erst an die Wurflinie gehen, bei einem möglichen Finish kurz überlegen
+  const pause = isCheckableFinish(currentPlayer.score)
+    ? randomBetween(1800, 3000)
+    : randomBetween(1300, 2200);
+  botTurnTimeout = setTimeout(executeBotTurn, pause);
 }
 
-// Typische menschliche 3-Dart-Scores
-const HUMAN_SCORES = [
-  7, 11, 15, 18, 20, 22, 24, 26, 28, 30, 34, 36, 41, 43, 45, 55, 57, 60, 66, 78,
-  81, 83, 85, 95, 96, 99, 100, 121, 125, 140, 180,
-];
-
-// Wählt einen echten Dart-Score passend zum dynamischen Zielwert (rubberbanded)
-function pickRealisticScoreForTarget(targetAvg, spread) {
-  // Gewichtet per Glockenkurve um targetAvg herum -> trifft den Ziel-Average zuverlässig
-  const r = (Math.random() + Math.random() + Math.random()) / 3;
-  const desired = targetAvg + (r - 0.5) * 2.5 * spread;
-
-  let bestScore = 45;
-  let bestDist = Infinity;
-
-  for (const s of HUMAN_SCORES) {
-    const dist = Math.abs(s - desired);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestScore = s;
-    }
-  }
-
-  return bestScore;
-}
-
-// Bevorzugte Restzahlen beim Stellen (Lieblingsdoppel der Spieler)
-const FAVORITE_LEAVES = [32, 40, 36, 24, 16, 20, 12, 8];
-
-function generateBotScore(bot) {
-  const level = bot.botLevel;
-  const remaining = bot.score;
-  const cfg = DARTBOT_LEVELS[level] || DARTBOT_LEVELS[5];
-  const isSingleOut = dartGame.outMode === "single";
-
-  // Dynamischer Average-Ausgleich: liegt der Bot im Leg unter/über Ziel, korrigiert er sanft
-  const currentAvg = bot.throws > 0 ? bot.totalPoints / bot.throws : cfg.avg;
-  const drift = cfg.avg - currentAvg;
-  const dynamicTarget = Math.max(18, Math.min(130, cfg.avg + drift * 0.55));
-
-  const canCheckout = isSingleOut
-    ? remaining <= 180
-    : remaining <= 170 && !bogeys.includes(remaining);
-
-  // 1. CHECKOUT-VERSUCH (inkl. Schutz gegen endloses Doppel-1-Hängen)
-  if (canCheckout) {
-    const missStreak = bot.botMissStreak || 0;
-    let checkoutProb = 0;
-
-    if (isSingleOut) {
-      if (remaining <= 60)
-        checkoutProb = Math.min(0.95, cfg.checkoutChance + 0.25);
-      else if (remaining <= 100) checkoutProb = cfg.checkoutChance;
-      else if (remaining <= 140) checkoutProb = cfg.checkoutChance * 0.45;
-    } else {
-      if (FAVORITE_LEAVES.includes(remaining)) {
-        checkoutProb = Math.min(0.8, cfg.checkoutChance + 0.08);
-      } else if (remaining <= 40 && remaining % 2 === 0) {
-        checkoutProb = Math.min(0.75, cfg.checkoutChance + 0.04);
-      } else if (remaining <= 60) {
-        checkoutProb = cfg.checkoutChance * 0.78;
-      } else if (remaining <= 100) {
-        checkoutProb = cfg.checkoutChance * 0.45;
-      } else if (remaining <= 130) {
-        checkoutProb = cfg.checkoutChance * 0.18;
-      } else {
-        checkoutProb = cfg.checkoutChance * 0.06;
-      }
-
-      // Pity-Timer: Nach 2+ verpassten Aufnahmen steigt die Chance spürbar,
-      // damit der Bot nicht 7 Runden lang auf Doppel 1 klebt
-      if (missStreak >= 2) {
-        checkoutProb = Math.min(0.92, checkoutProb + (missStreak - 1) * 0.22);
-      }
-    }
-
-    if (checkoutProb > 0 && Math.random() < checkoutProb) {
-      bot.botMissStreak = 0;
-      const dartOptions = remaining <= 20 ? [1, 2] : [1, 2, 3];
-      const checkoutDarts =
-        dartOptions[Math.floor(Math.random() * dartOptions.length)];
-      return { score: remaining, checkoutDarts };
-    }
-
-    if (!isSingleOut && remaining <= 40 && remaining % 2 === 0) {
-      bot.botMissStreak = missStreak + 1;
-    }
-  }
-
-  // 2. SETUP-PHASE: Auf ein schönes Doppel stellen (wenn <= 120)
-  if (!isSingleOut && remaining <= 120 && remaining > 40) {
-    const setupIQ = Math.min(0.82, 0.15 + level * 0.065);
-    const maxRealisticSetup = cfg.avg + 18;
-
-    if (Math.random() < setupIQ) {
-      for (const target of FAVORITE_LEAVES) {
-        const needed = remaining - target;
-        if (
-          needed >= 1 &&
-          needed <= maxRealisticSetup &&
-          !bogeys.includes(remaining - needed)
-        ) {
-          return { score: needed, checkoutDarts: null };
-        }
-      }
-    }
-  }
-
-  // 3. TYPISCHES DOPPEL HALBIEREN (wenn auf <= 40 und nicht gecheckt)
-  if (!isSingleOut && remaining <= 40 && remaining % 2 === 0) {
-    const halvingChance = 0.25 + level * 0.05;
-    if (remaining >= 4 && Math.random() < halvingChance) {
-      return { score: remaining / 2, checkoutDarts: null };
-    }
-    return { score: 0, checkoutDarts: null };
-  }
-
-  // 4. NORMALE SCORING-PHASE (echte Scores + Ziel-Average-Regler)
-  let scored = pickRealisticScoreForTarget(dynamicTarget, cfg.spread);
-  const minLeft = isSingleOut ? 0 : 2;
-
-  if (remaining - scored < minLeft) {
-    if (remaining <= 40) {
-      scored = remaining > 2 ? Math.floor(remaining / 2) : 0;
-    } else {
-      scored = Math.max(0, remaining - 32);
-    }
-  }
-
-  // Bogey-Zahlen auf mittleren/hohen Stufen gezielt vermeiden
-  if (!isSingleOut && level >= 4 && bogeys.includes(remaining - scored)) {
-    const safeAlt = scored >= 5 ? scored - 1 : scored + 1;
-    if (remaining - safeAlt >= 2 && !bogeys.includes(remaining - safeAlt)) {
-      scored = safeAlt;
-    }
-  }
-
-  if (remaining - scored === 0) {
-    return { score: remaining, checkoutDarts: 3 };
-  }
-
-  return { score: scored, checkoutDarts: null };
-}
-
+// Zeigt die Darts nacheinander und verbucht danach die Aufnahme
 function executeBotTurn() {
-  if (matchEnded || !dartGame || !dartGame.players) return;
+  if (matchEnded || !dartGame) return;
   const bot = dartGame.players[dartGame.activePlayerIndex];
-  if (!bot || !bot.isBot) return;
+  if (!bot.isBot) return;
 
-  const { score: val, checkoutDarts } = generateBotScore(bot);
+  const visit = throwBotVisit(
+    bot.score,
+    bot.botLevel,
+    dartGame.startScore,
+    dartGame.outMode,
+  );
+  let shown = 0;
+  const showNextDart = () => {
+    if (shown < visit.fields.length) {
+      shown++;
+      showBotDarts(visit.fields.slice(0, shown));
+      const isLast = shown === visit.fields.length;
+      botTurnTimeout = setTimeout(
+        showNextDart,
+        isLast ? 900 : randomBetween(700, 1300),
+      );
+      return;
+    }
+    if (visit.bust) toast(`${bot.name}: BUST!`);
+    playVisit({
+      s: visit.points,
+      d: visit.darts,
+      ...(visit.bust ? { b: 1 } : {}),
+    });
+  };
+  showNextDart();
+}
 
-  if (bot.throws < 3) {
-    bot.first9Total = (bot.first9Total || 0) + val;
-    bot.first9Throws = (bot.first9Throws || 0) + 1;
-    bot.matchFirst9Total = (bot.matchFirst9Total || 0) + val;
-    bot.matchFirst9Throws = (bot.matchFirst9Throws || 0) + 1;
+// --- LAUFENDES MATCH SPEICHERN & FORTSETZEN ---
+const matchStorageKey = (uid) => `fc_match_${uid}`;
+
+function saveMatch() {
+  if (!currentUser || !dartGame) return;
+  try {
+    localStorage.setItem(
+      matchStorageKey(currentUser.uid),
+      JSON.stringify({ config: dartGame.config, log: dartGame.log }),
+    );
+  } catch (e) {
+    console.warn("Match konnte nicht zwischengespeichert werden:", e);
   }
+}
 
-  if (bot.score - val === 0) {
-    const dartsUsed = checkoutDarts || 3;
-    window.lastWinningVal = val;
-    finalizeLegCheckout(dartsUsed, true);
-    return;
+function clearSavedMatch() {
+  try {
+    if (currentUser) localStorage.removeItem(matchStorageKey(currentUser.uid));
+  } catch {}
+}
+
+function restoreMatch(uid) {
+  if (dartGame) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(matchStorageKey(uid)));
+    if (saved) {
+      dartGame = replayGame(saved.config, saved.log);
+      matchEnded = false;
+    }
+  } catch (e) {
+    console.warn("Gespeichertes Match ist nicht lesbar:", e);
+    dartGame = null;
   }
+  updateMatchTile();
+}
 
-  bot.score -= val;
-  bot.totalPoints += val;
-  bot.throws++;
-  bot.matchTotalPoints = (bot.matchTotalPoints || 0) + val;
-  bot.matchThrows = (bot.matchThrows || 0) + 1;
-  if (val > (bot.highScore || 0)) {
-    bot.highScore = val;
+// Kachel auf dem Dashboard: "Match starten" oder "Match fortsetzen"
+function updateMatchTile() {
+  const active = window.hasActiveMatch();
+  document.getElementById("match-tile-title").innerText = active
+    ? "MATCH FORTSETZEN"
+    : "MATCH STARTEN";
+  document.getElementById("match-tile-text").innerText = active
+    ? dartGame.players.map((p) => `${p.name} ${p.score}`).join(" • ")
+    : "X01 Counter & Training";
+}
+
+window.hasActiveMatch = () => !!dartGame && !matchEnded;
+
+const isArenaVisible = () =>
+  document.getElementById("counter-arena").style.display !== "none";
+
+// Wird von showView() aufgerufen, sobald die Arena sichtbar ist
+window.resumeMatch = () => {
+  if (!window.hasActiveMatch()) return;
+  setupArena();
+  startAudioKeepAlive();
+  updateActiveUI(true);
+};
+
+// Wird von showView() aufgerufen, wenn eine andere Ansicht gezeigt wird
+window.pauseMatch = () => {
+  clearBotTimeout();
+  stopCaller();
+  stopAudioKeepAlive();
+  updateMatchTile();
+};
+
+function endMatchSession() {
+  clearBotTimeout();
+  stopCaller();
+  stopAudioKeepAlive();
+  matchEnded = true;
+  dartGame = null;
+  pendingScore = null;
+}
+
+function setupArena() {
+  const { players } = dartGame;
+  document
+    .querySelector(".score-grid")
+    ?.setAttribute("data-players", players.length);
+  for (let i = 1; i <= 4; i++) {
+    const card = document.getElementById(`side-p${i}`);
+    if (card) card.style.display = i <= players.length ? "flex" : "none";
   }
-
-  dartGame.activePlayerIndex =
-    (dartGame.activePlayerIndex + 1) % dartGame.players.length;
-  const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
-  updateActiveUI(false);
-  announceScoreAndNext(val, false, nextPlayer, () => {
-    scheduleBotTurnIfNeeded();
-  });
 }
 
 window.startDartGame = () => {
-  unlockAudioContext();
-  startAudioKeepAlive();
-  clearBotTimeout();
-  stopCaller();
-  matchEnded = false;
-
   if (selectedPlayers.length === 0) {
-    alert("Bitte füge mindestens einen Spieler hinzu!");
+    toast("Bitte füge mindestens einen Spieler hinzu!", "error");
     return;
   }
 
-  const summaryModal = document.getElementById("match-summary-modal");
-  if (summaryModal) summaryModal.style.display = "none";
-
-  showView("counter-arena");
-
-  const menuBtn = document.getElementById("menu-toggle");
-  const abortBtn = document.getElementById("abort-btn");
-  if (menuBtn) menuBtn.style.display = "none";
-  if (abortBtn) abortBtn.style.display = "flex";
-
-  const s = parseInt(document.getElementById("start-score").value);
-  const targetToWin =
-    selectedLengthMode === "bestof"
-      ? Math.ceil(selectedLegsCount / 2)
-      : selectedLegsCount;
-
-  const isSetMode = selectedLengthUnit === "sets";
-  const legsToWin = isSetMode ? null : targetToWin;
-  const setsToWin = isSetMode ? targetToWin : null;
-
-  let players = selectedPlayers.map((name) => ({
-    name: name,
-    isBot: false,
-    score: s,
-    legs: 0,
-    sets: 0,
-    totalPoints: 0,
-    throws: 0,
-    first9Total: 0,
-    first9Throws: 0,
-    matchTotalPoints: 0,
-    matchThrows: 0,
-    matchFirst9Total: 0,
-    matchFirst9Throws: 0,
-    bestLegDarts: null,
-    highScore: 0,
-    lastCheckoutDart: null,
-  }));
-
+  const players = selectedPlayers.map((name) => ({ name, isBot: false }));
   if (dartBotEnabled) {
-    const cfg = DARTBOT_LEVELS[dartBotLevel];
     players.push({
       name: `DartBot (Lvl ${dartBotLevel})`,
       isBot: true,
       botLevel: dartBotLevel,
-      targetAvg: cfg.avg,
-      botMissStreak: 0,
-      score: s,
-      legs: 0,
-      sets: 0,
-      totalPoints: 0,
-      throws: 0,
-      first9Total: 0,
-      first9Throws: 0,
-      matchTotalPoints: 0,
-      matchThrows: 0,
-      matchFirst9Total: 0,
-      matchFirst9Throws: 0,
-      bestLegDarts: null,
-      highScore: 0,
-      lastCheckoutDart: null,
     });
   }
 
-  const grid = document.querySelector(".score-grid");
-  if (grid) {
-    grid.setAttribute("data-players", players.length);
-  }
-
-  dartGame = {
-    players: players,
-    activePlayerIndex: 0,
-    legStarterIndex: 0,
-    startScore: s,
+  startMatch({
+    players,
+    startScore: parseInt(document.getElementById("start-score").value, 10),
     outMode: selectedOutMode,
     lengthMode: selectedLengthMode,
     lengthUnit: selectedLengthUnit,
     targetLegs: selectedLegsCount,
-    legsToWin: legsToWin,
-    setsToWin: setsToWin,
-    legsPerSet: LEGS_PER_SET,
-  };
-  dartGameHistory = null;
-
-  for (let i = 1; i <= 4; i++) {
-    const card = document.getElementById(`side-p${i}`);
-    if (card) {
-      if (i <= players.length) {
-        card.style.display = "flex";
-        const nameTag = document.getElementById(`disp-p${i}-name`);
-        if (nameTag) {
-          if (players[i - 1].isBot) {
-            nameTag.innerHTML = `DartBot<div class="p-bot-lvl">Lvl ${players[i - 1].botLevel}</div>`;
-          } else {
-            nameTag.innerText = players[i - 1].name;
-          }
-        }
-        const scoreTag = document.getElementById(`score-p${i}`);
-        if (scoreTag) scoreTag.innerText = s;
-      } else {
-        card.style.display = "none";
-      }
-    }
-  }
-
-  document.getElementById("counter-setup").style.display = "none";
-  document.getElementById("counter-arena").style.display = "flex";
-
-  setTimeout(() => {
-    const input = document.getElementById("points-input");
-    if (input) input.focus();
-  }, 100);
-
-  updateActiveUI(false);
-  enqueueCaller(
-    [{ file: "game_on.mp3", fallbackText: "Game on!" }],
-    true,
-    () => {
-      scheduleBotTurnIfNeeded();
-    },
-  );
+  });
 };
 
-window.resetDartGame = () => {
-  if (confirm("Match abbrechen?")) {
-    stopAudioKeepAlive();
-    clearBotTimeout();
-    stopCaller();
-    matchEnded = true;
-    if (typeof showView === "function") {
-      showView("view-counter");
-    }
+function startMatch(config) {
+  unlockAudioContext();
+  clearBotTimeout();
+  stopCaller();
 
-    const menuBtn = document.getElementById("menu-toggle");
-    const abortBtn = document.getElementById("abort-btn");
-    if (menuBtn) menuBtn.style.display = "flex";
-    if (abortBtn) abortBtn.style.display = "none";
+  dartGame = createGame(config);
+  matchEnded = false;
+  pendingScore = null;
+  saveMatch();
 
-    document.getElementById("counter-setup").style.display = "block";
-    document.getElementById("counter-arena").style.display = "none";
-    dartGameHistory = null;
-  }
+  document.getElementById("match-summary-modal").style.display = "none";
+  document.getElementById("points-input").value = "";
+  window.showView("counter-arena");
+  enqueueCaller([{ file: "game_on.mp3", fallbackText: "Game on!" }], true, () =>
+    scheduleBotTurnIfNeeded(),
+  );
+}
+
+window.resetDartGame = async () => {
+  const confirmed = await askConfirm(
+    "Match abbrechen? Der Spielstand geht verloren.",
+    "Match abbrechen",
+    "Weiterspielen",
+  );
+  if (!confirmed || !window.hasActiveMatch()) return;
+  saveHostRecords(dartGame);
+  clearSavedMatch();
+  endMatchSession();
+  window.showView("view-counter");
 };
 
 // --- 1. HAUPTFUNKTION: PUNKTE EINGEBEN ---
 window.submitPoints = () => {
   unlockAudioContext();
-  if (matchEnded || !dartGame || !dartGame.players) return;
-  const activePlayer = dartGame.players[dartGame.activePlayerIndex];
-  if (activePlayer && activePlayer.isBot) return;
+  if (!window.hasActiveMatch() || pendingScore !== null) return;
+  const player = dartGame.players[dartGame.activePlayerIndex];
+  if (player.isBot) return;
 
   const input = document.getElementById("points-input");
-  let val = parseInt(input.value);
-  if (isNaN(val)) val = 0;
+  const val = parseInt(input.value, 10) || 0;
+  input.value = "";
 
-  if (val < 0 || val > 180) {
-    alert("Bitte einen gültigen Wurf (0-180) eingeben!");
-    input.value = "";
+  if (!isPossibleScore(val)) {
+    toast(`${val} Punkte sind mit drei Darts nicht möglich.`, "error");
     return;
   }
 
-  dartGameHistory = JSON.parse(JSON.stringify(dartGame));
-  const currentPlayer = dartGame.players[dartGame.activePlayerIndex];
-
-  const oldScore = currentPlayer.score;
-  const newScore = oldScore - val;
+  const rest = player.score - val;
   const isSingleOut = dartGame.outMode === "single";
 
-  if (currentPlayer.throws < 3) {
-    currentPlayer.first9Total = (currentPlayer.first9Total || 0) + val;
-    currentPlayer.first9Throws = (currentPlayer.first9Throws || 0) + 1;
-    currentPlayer.matchFirst9Total =
-      (currentPlayer.matchFirst9Total || 0) + val;
-    currentPlayer.matchFirst9Throws =
-      (currentPlayer.matchFirst9Throws || 0) + 1;
-  }
-
-  if (newScore === 0) {
+  if (isBust(dartGame, val)) {
+    toast(
+      rest === 0
+        ? `BUST! ${val} kann man nicht mit einem Doppel beenden.`
+        : "BUST! Zu viel geworfen.",
+      "error",
+    );
+    playVisit({ s: val, d: 3, b: 1 });
+  } else if (rest === 0) {
+    pendingScore = val;
     clearBotTimeout();
+    // Nur Dart-Anzahlen anbieten, mit denen dieses Finish möglich ist
+    const minDarts = minFinishDarts(val, dartGame.outMode);
+    document
+      .querySelectorAll("#checkout-modal .checkout-options button")
+      .forEach((btn, i) => (btn.disabled = i + 1 < minDarts));
+    document.getElementById("checkout-bust-btn").style.display = isSingleOut
+      ? "none"
+      : "";
     document.getElementById("checkout-modal").style.display = "flex";
-    window.lastWinningVal = val;
-  } else if (newScore < (isSingleOut ? 0 : 2)) {
-    alert("BUST! Zu viel geworfen.");
-    dartGame.activePlayerIndex =
-      (dartGame.activePlayerIndex + 1) % dartGame.players.length;
-    const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
-    updateActiveUI(false);
-    announceScoreAndNext(0, true, nextPlayer, () => {
-      scheduleBotTurnIfNeeded();
-    });
+  } else if (
+    !isSingleOut &&
+    dartGame.activePlayerIndex === 0 &&
+    player.score <= 170 &&
+    rest <= 50
+  ) {
+    pendingScore = val;
+    document.getElementById("double-attempt-modal").style.display = "flex";
   } else {
-    const isPotentiallyAtDouble = oldScore <= 170 && newScore <= 50;
-
-    if (
-      !isSingleOut &&
-      dartGame.activePlayerIndex === 0 &&
-      isPotentiallyAtDouble
-    ) {
-      window.pendingPoints = val;
-      document.getElementById("double-attempt-modal").style.display = "flex";
-    } else {
-      currentPlayer.score = newScore;
-      currentPlayer.totalPoints += val;
-      currentPlayer.throws++;
-      currentPlayer.matchTotalPoints =
-        (currentPlayer.matchTotalPoints || 0) + val;
-      currentPlayer.matchThrows = (currentPlayer.matchThrows || 0) + 1;
-      if (val > (currentPlayer.highScore || 0)) {
-        currentPlayer.highScore = val;
-      }
-      dartGame.activePlayerIndex =
-        (dartGame.activePlayerIndex + 1) % dartGame.players.length;
-      const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
-      updateActiveUI(false);
-      announceScoreAndNext(val, false, nextPlayer, () => {
-        scheduleBotTurnIfNeeded();
-      });
-    }
+    playVisit({ s: val, d: 3 });
   }
+};
 
-  input.value = "";
-  input.focus();
+// Schließt die Fenster und liefert die wartende Punktzahl (oder null)
+function takePendingScore() {
+  const val = pendingScore;
+  pendingScore = null;
+  document.getElementById("checkout-modal").style.display = "none";
+  document.getElementById("double-attempt-modal").style.display = "none";
+  return val;
+}
+
+window.cancelPendingScore = () => {
+  takePendingScore();
 };
 
 window.confirmDoubleAttempts = (attempts) => {
   unlockAudioContext();
-  document.getElementById("double-attempt-modal").style.display = "none";
+  const val = takePendingScore();
+  if (val === null) return;
+  playVisit({ s: val, d: 3, m: attempts });
+};
 
-  const currentPlayer = dartGame.players[0];
-  const val = window.pendingPoints;
-
-  currentPlayer.missedDoubles = (currentPlayer.missedDoubles || 0) + attempts;
-  currentPlayer.score -= val;
-  currentPlayer.totalPoints += val;
-  currentPlayer.throws++;
-  currentPlayer.matchTotalPoints = (currentPlayer.matchTotalPoints || 0) + val;
-  currentPlayer.matchThrows = (currentPlayer.matchThrows || 0) + 1;
-  if (val > (currentPlayer.highScore || 0)) {
-    currentPlayer.highScore = val;
-  }
-
-  dartGame.activePlayerIndex =
-    (dartGame.activePlayerIndex + 1) % dartGame.players.length;
-
-  const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
-  updateActiveUI(false);
-  announceScoreAndNext(val, false, nextPlayer, () => {
-    scheduleBotTurnIfNeeded();
-  });
+window.confirmNoDouble = () => {
+  unlockAudioContext();
+  const val = takePendingScore();
+  if (val === null) return;
+  playVisit({ s: val, d: 3, b: 1 });
 };
 
 // --- 2. CHECKOUT BESTÄTIGEN ---
 window.confirmCheckout = (checkoutDarts) => {
   unlockAudioContext();
-  document.getElementById("checkout-modal").style.display = "none";
-  finalizeLegCheckout(checkoutDarts, false);
+  const val = takePendingScore();
+  if (val === null) return;
+  playVisit({ s: val, d: checkoutDarts });
 };
 
-function finalizeLegCheckout(checkoutDarts, isBotWin) {
+// --- 3. AUFNAHME VERBUCHEN (Mensch und Bot) ---
+function playVisit(visit) {
   clearBotTimeout();
-  const currentPlayer = dartGame.players[dartGame.activePlayerIndex];
-  const val = window.lastWinningVal;
+  const player = dartGame.players[dartGame.activePlayerIndex];
+  if (!player.isBot) showBotDarts([]);
+  const result = applyVisit(dartGame, visit);
 
-  currentPlayer.matchTotalPoints = (currentPlayer.matchTotalPoints || 0) + val;
-  currentPlayer.matchThrows = (currentPlayer.matchThrows || 0) + 1;
-  currentPlayer.lastCheckoutDart = checkoutDarts;
-  if (val > (currentPlayer.highScore || 0)) {
-    currentPlayer.highScore = val;
-  }
-
-  const totalDartsInLeg = currentPlayer.throws * 3 + checkoutDarts;
-  if (
-    currentPlayer.bestLegDarts === null ||
-    totalDartsInLeg < currentPlayer.bestLegDarts
-  ) {
-    currentPlayer.bestLegDarts = totalDartsInLeg;
-  }
-
-  currentPlayer.legs++;
-
-  const isSetMode = dartGame.lengthUnit === "sets";
-  let setWon = false;
-  let matchWon = false;
-
-  if (isSetMode) {
-    if (currentPlayer.legs >= (dartGame.legsPerSet || LEGS_PER_SET)) {
-      setWon = true;
-      currentPlayer.sets = (currentPlayer.sets || 0) + 1;
-
-      dartGame.players.forEach((p) => {
-        p.legs = 0;
-      });
-
-      if (dartGame.setsToWin && currentPlayer.sets >= dartGame.setsToWin) {
-        matchWon = true;
-      }
-    }
-  } else {
-    matchWon = dartGame.legsToWin && currentPlayer.legs >= dartGame.legsToWin;
-  }
-
-  // --- PROFIL-REKORDE ---
-  if (!isBotWin && currentUser && dartGame.activePlayerIndex === 0) {
-    const userRef = ref(db, "users/" + currentUser.uid);
-    get(userRef).then((snapshot) => {
-      const userData = snapshot.val();
-
-      const currentHigh =
-        userData && userData.highFinish ? userData.highFinish : 0;
-      if (val > currentHigh) {
-        update(userRef, { highFinish: val });
-      }
-
-      const currentBestLeg =
-        userData && userData.bestLeg ? userData.bestLeg : 999;
-      if (totalDartsInLeg < currentBestLeg) {
-        update(userRef, { bestLeg: totalDartsInLeg });
-      }
-    });
-  }
-
-  if (matchWon) {
-    matchEnded = true;
-    stopAudioKeepAlive();
-    clearBotTimeout();
-    enqueueCaller(
-      [
-        {
-          file: "game_shot_match.mp3",
-          fallbackText: "Game shot, and the match!",
-        },
-      ],
-      true,
-    );
-
-    if (currentUser && dartGame.players.length > 0) {
-      const hostPlayer = dartGame.players[0];
-      const hostWon = dartGame.activePlayerIndex === 0;
-      const modeLabel = `${dartGame.lengthMode === "bestof" ? "Best of" : "First to"} ${dartGame.targetLegs} ${isSetMode ? "Sets" : "Legs"}`;
-      const outShort = dartGame.outMode === "single" ? "SO" : "DO";
-
-      const matchAvg =
-        hostPlayer.matchThrows > 0
-          ? parseFloat(
-              (hostPlayer.matchTotalPoints / hostPlayer.matchThrows).toFixed(2),
-            )
-          : 0;
-
-      const matchF9Avg =
-        hostPlayer.matchFirst9Throws > 0
-          ? parseFloat(
-              (
-                hostPlayer.matchFirst9Total / hostPlayer.matchFirst9Throws
-              ).toFixed(2),
-            )
-          : 0;
-
-      const scoreString = isSetMode
-        ? dartGame.players.map((p) => p.sets || 0).join(":")
-        : dartGame.players.map((p) => p.legs).join(":");
-      const matchName =
-        dartGame.players.length > 1
-          ? `${modeLabel} • ${dartGame.startScore} (${outShort}) — ${scoreString}`
-          : `${modeLabel} • ${dartGame.startScore} (${outShort}) — Training ${scoreString}`;
-
-      const statsRef = ref(db, "user_stats");
-      push(statsRef, {
-        uid: currentUser.uid,
-        name: matchName,
-        mode: "x01",
-        finalAvg: matchAvg,
-        first9Avg: matchF9Avg,
-        dartsUsed: hostPlayer.bestLegDarts || 0,
-        bestLeg: hostPlayer.bestLegDarts || null,
-        highScore: hostPlayer.highScore || 0,
-        players: dartGame.players.map((p) => p.name),
-        legsScore: scoreString,
-        winner: currentPlayer.name,
-        won: hostWon,
-        result: hostWon ? "WIN" : "LOSS",
-        createdAt: Date.now(),
-        checkoutDart: hostPlayer.lastCheckoutDart || checkoutDarts,
-      });
-    }
-
-    showMatchSummary(currentPlayer);
+  if (result === "match") {
+    finishMatch(player);
     return;
   }
 
-  dartGame.players.forEach((p) => {
-    p.score = dartGame.startScore;
-    p.totalPoints = 0;
-    p.throws = 0;
-    p.first9Total = 0;
-    p.first9Throws = 0;
-    if (p.isBot) p.botMissStreak = 0;
-  });
+  saveMatch();
+  updateActiveUI(false);
+  const continueMatch = () => scheduleBotTurnIfNeeded();
 
-  // Anwurf wechselt immer reihum (unabhängig davon, wer das Leg gewonnen hat)
-  dartGame.legStarterIndex =
-    ((dartGame.legStarterIndex || 0) + 1) % dartGame.players.length;
-  dartGame.activePlayerIndex = dartGame.legStarterIndex;
+  if (result === "leg" || result === "set") {
+    enqueueCaller(
+      [
+        {
+          file: `game_shot_${result}.mp3`,
+          fallbackText: `Game shot, and the ${result}!`,
+        },
+      ],
+      true,
+      continueMatch,
+    );
+  } else {
+    const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
+    announceScoreAndNext(
+      visit.s,
+      result === "bust",
+      nextPlayer,
+      continueMatch,
+    );
+  }
+}
 
+const matchModeLabel = () =>
+  `${dartGame.lengthMode === "bestof" ? "Best of" : "First to"} ${dartGame.targetLegs} ${dartGame.lengthUnit === "sets" ? "Sets" : "Legs"}`;
+
+function finishMatch(winner) {
+  matchEnded = true;
+  clearSavedMatch();
+  stopAudioKeepAlive();
   updateActiveUI(false);
   enqueueCaller(
     [
-      setWon
-        ? {
-            file: "game_shot_set.mp3",
-            fallbackText: "Game shot, and the set!",
-          }
-        : {
-            file: "game_shot_leg.mp3",
-            fallbackText: "Game shot, and the leg!",
-          },
+      {
+        file: "game_shot_match.mp3",
+        fallbackText: "Game shot, and the match!",
+      },
     ],
     true,
-    () => {
-      scheduleBotTurnIfNeeded();
-    },
   );
+  saveHostRecords(dartGame);
+  saveMatchStats(winner);
+  showMatchSummary(winner);
+}
+
+function reportSaveError(error) {
+  console.error("Speichern fehlgeschlagen:", error);
+  toast("Statistik konnte nicht gespeichert werden.", "error");
+}
+
+// Profil-Rekorde: höchstes Finish und bestes Leg (getrennt nach 501 und 301)
+function saveHostRecords(game) {
+  if (!currentUser || game.hostLegs.length === 0) return;
+  const userRef = ref(db, "users/" + currentUser.uid);
+  const legKey = `bestLeg${game.startScore}`;
+  const bestFinish = Math.max(...game.hostLegs.map((l) => l.finish));
+  const bestLeg = Math.min(...game.hostLegs.map((l) => l.darts));
+
+  get(userRef)
+    .then((snapshot) => {
+      const userData = snapshot.val() || {};
+      const changes = {};
+      if (bestFinish > (userData.highFinish || 0)) {
+        changes.highFinish = bestFinish;
+      }
+      if (bestLeg < (userData[legKey] || Infinity)) changes[legKey] = bestLeg;
+      if (Object.keys(changes).length > 0) return update(userRef, changes);
+    })
+    .catch(reportSaveError);
+}
+
+function saveMatchStats(winner) {
+  if (!currentUser) return;
+  const host = dartGame.players[0];
+  const hostWon = winner === host;
+  const outShort = dartGame.outMode === "single" ? "SO" : "DO";
+  const scoreString = dartGame.players
+    .map((p) => (dartGame.lengthUnit === "sets" ? p.sets : p.legs))
+    .join(":");
+  const training = dartGame.players.length > 1 ? "" : "Training ";
+
+  push(ref(db, "user_stats"), {
+    v: 2, // ab Version 2 zählen überworfene Aufnahmen im Average mit
+    uid: currentUser.uid,
+    name: `${matchModeLabel()} • ${dartGame.startScore} (${outShort}) — ${training}${scoreString}`,
+    mode: "x01",
+    startScore: dartGame.startScore,
+    outMode: dartGame.outMode,
+    finalAvg: parseFloat(matchAverage(host).toFixed(2)),
+    first9Avg: parseFloat(first9Average(host).toFixed(2)),
+    dartsUsed: host.bestLegDarts || 0,
+    bestLeg: host.bestLegDarts,
+    highScore: host.highScore,
+    missedDoubles: host.missedDoubles,
+    players: dartGame.players.map((p) => p.name),
+    legsScore: scoreString,
+    winner: winner.name,
+    won: hostWon,
+    result: hostWon ? "WIN" : "LOSS",
+    createdAt: Date.now(),
+    checkoutDart: host.lastCheckoutDart,
+    log: encodeLog(dartGame.log),
+  }).catch(reportSaveError);
 }
 
 // --- MATCH-SUMMARY FUNKTIONEN ---
@@ -1395,22 +1163,16 @@ function showMatchSummary(winner) {
   if (listEl) {
     listEl.innerHTML = dartGame.players
       .map((p) => {
-        const matchAvg =
-          p.matchThrows > 0
-            ? (p.matchTotalPoints / p.matchThrows).toFixed(2)
-            : "0.00";
-        const f9Avg =
-          p.matchFirst9Throws > 0
-            ? (p.matchFirst9Total / p.matchFirst9Throws).toFixed(2)
-            : "0.00";
+        const matchAvg = matchAverage(p).toFixed(2);
+        const f9Avg = first9Average(p).toFixed(2);
         const bestLeg = p.bestLegDarts ? `${p.bestLegDarts} Darts` : "-";
-        const isWinner = p.name === winner.name;
+        const isWinner = p === winner;
         const scoreLabel = isSetMode ? `${p.sets || 0} Sets` : `${p.legs} Legs`;
 
         return `
           <div class="summary-player-card ${isWinner ? "is-winner" : ""}">
             <div class="summary-player-header">
-              <span class="summary-player-name">${p.isBot ? "🤖 " : ""}${p.name} ${isWinner ? "🏆" : ""}</span>
+              <span class="summary-player-name">${p.isBot ? "🤖 " : ""}${esc(p.name)} ${isWinner ? "🏆" : ""}</span>
               <span class="summary-player-legs">${scoreLabel}</span>
             </div>
             <div class="summary-stats-grid">
@@ -1441,33 +1203,14 @@ function showMatchSummary(winner) {
 }
 
 window.rematchDartGame = () => {
-  clearBotTimeout();
-  stopCaller();
-  matchEnded = false;
-  const modal = document.getElementById("match-summary-modal");
-  if (modal) modal.style.display = "none";
-  window.startDartGame();
+  startMatch(dartGame.config);
 };
 
 window.closeMatchSummary = () => {
-  stopAudioKeepAlive();
-  clearBotTimeout();
-  stopCaller();
-  matchEnded = true;
+  endMatchSession();
   const modal = document.getElementById("match-summary-modal");
   if (modal) modal.style.display = "none";
-
-  if (typeof showView === "function") {
-    showView("view-counter");
-  }
-  const menuBtn = document.getElementById("menu-toggle");
-  const abortBtn = document.getElementById("abort-btn");
-  if (menuBtn) menuBtn.style.display = "flex";
-  if (abortBtn) abortBtn.style.display = "none";
-
-  document.getElementById("counter-setup").style.display = "block";
-  document.getElementById("counter-arena").style.display = "none";
-  dartGameHistory = null;
+  window.showView("view-counter");
 };
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -1484,12 +1227,17 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 window.undoLastMove = () => {
+  if (matchEnded || !dartGame) return;
   clearBotTimeout();
   stopCaller();
-  if (!dartGameHistory) return;
-  matchEnded = false;
-  dartGame = JSON.parse(JSON.stringify(dartGameHistory));
-  dartGameHistory = null;
+  const previous = undoVisit(dartGame);
+  if (previous) {
+    dartGame = previous;
+    saveMatch();
+  } else {
+    toast("Es gibt nichts zum Zurücknehmen.");
+  }
+  document.getElementById("points-input").value = "";
   updateActiveUI(true);
 };
 

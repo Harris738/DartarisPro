@@ -1,5 +1,14 @@
-import { db, ref, onValue } from "./config.js";
-import { currentUser } from "./auth.js";
+import { db, ref, onValue, get, ownEntries } from "./config.js";
+import { currentUser, authReady } from "./auth.js";
+import { esc } from "./ui.js";
+
+// Matches vor Version 2 haben überworfene Aufnahmen nicht mitgezählt. Sobald es
+// neue Matches gibt, zählen für die Gesamtwerte deshalb nur noch diese.
+const isOldMatch = (match) => !(match.v >= 2);
+function matchesForTotals(matches) {
+  const current = matches.filter((m) => !isOldMatch(m));
+  return current.length > 0 ? current : matches;
+}
 
 // --- DASHBOARD INITIALISIERUNG ---
 // Diese Funktion wird von auth.js aufgerufen, sobald der User eingeloggt ist
@@ -17,13 +26,13 @@ window.initDashboard = () => {
   });
 
   // 2. GESAMT-AVERAGE
-  onValue(ref(db, "user_stats"), (snap) => {
+  onValue(ownEntries("user_stats", currentUser.uid), (snap) => {
     const data = snap.val();
     const dashAvgEl = document.getElementById("dash-avg");
     let totalAvg = 0;
     let countAvg = 0;
     if (data) {
-      Object.values(data).forEach((stat) => {
+      matchesForTotals(Object.values(data)).forEach((stat) => {
         if (stat.uid === currentUser.uid && stat.finalAvg) {
           totalAvg += stat.finalAvg;
           countAvg++;
@@ -37,7 +46,7 @@ window.initDashboard = () => {
   });
 
   // 3. EVENT-LISTE (Turniere auf dem Dashboard)
-  onValue(ref(db, "all_events"), (snap) => {
+  onValue(ownEntries("all_events", currentUser.uid), (snap) => {
     const data = snap.val();
     const dashWinsEl = document.getElementById("dash-wins");
     const list = document.getElementById("tournament-list");
@@ -69,9 +78,9 @@ window.initDashboard = () => {
         item.className = "tournament-item";
         item.innerHTML = `
           <div onclick="window.openEvent('${event.id}')" style="cursor:pointer; flex:1;">
-            <div style="font-weight:bold; font-size:1rem; color:#fff;">${event.name}</div>
+            <div style="font-weight:bold; font-size:1rem; color:#fff;">${esc(event.name)}</div>
             <div style="font-size:0.65rem; color:var(--gold); margin-top:4px;">
-              ${event.mode.toUpperCase()} • ${event.players ? event.players.length : 0} SPIELER
+              ${esc(event.mode.toUpperCase())} • ${event.players ? event.players.length : 0} SPIELER
             </div>
           </div>
           <button class="btn-delete" onclick="window.deleteEvent('${event.id}')">LÖSCHEN</button>
@@ -95,12 +104,7 @@ window.toggleSidebar = function () {
 
 window.showView = function (viewId) {
   // 1. Check: Wenn der User zum Setup will, aber ein Spiel läuft -> Arena erzwingen
-  if (
-    viewId === "view-counter" &&
-    typeof dartGame !== "undefined" &&
-    dartGame.players &&
-    dartGame.players.length > 0
-  ) {
+  if (viewId === "view-counter" && window.hasActiveMatch?.()) {
     viewId = "counter-arena";
   }
 
@@ -126,6 +130,17 @@ window.showView = function (viewId) {
     } else {
       target.style.display = "block";
     }
+  }
+
+  // Match läuft nur weiter, solange die Arena sichtbar ist
+  if (viewId === "counter-arena") window.resumeMatch?.();
+  else window.pauseMatch?.();
+
+  if (viewId !== "view-profile") {
+    document.getElementById("profile-msg").innerText = "";
+    const uploadStatus = document.getElementById("upload-status");
+    uploadStatus.innerText = "Bild zum Ändern antippen";
+    uploadStatus.style.color = "var(--gold)";
   }
 
   // --- DATEN FÜR STATISTIK LADEN ---
@@ -208,12 +223,11 @@ window.loadProStats = () => {
 
   // 1. Bestwert (Rekord) direkt aus dem User-Profil laden (Bestes Leg)
   const userRef = ref(db, "users/" + currentUser.uid);
-  onValue(userRef, (snap) => {
+  get(userRef).then((snap) => {
     const userData = snap.val();
     const bestLegEl = document.getElementById("stat-best-leg");
     if (bestLegEl) {
-      bestLegEl.innerText =
-        userData && userData.bestLeg ? userData.bestLeg + " Darts" : "--";
+      bestLegEl.innerText = `${userData?.bestLeg501 || "--"} / ${userData?.bestLeg301 || "--"}`;
     }
   });
 
@@ -222,7 +236,7 @@ window.loadProStats = () => {
   const currentGlobalAvg = dashAvgEl ? parseFloat(dashAvgEl.innerText) || 0 : 0;
 
   // 3. Match-Historie aus user_stats laden
-  onValue(ref(db, "user_stats"), (snap) => {
+  get(ownEntries("user_stats", currentUser.uid)).then((snap) => {
     const data = snap.val();
     const historyContainer = document.getElementById("stats-history-container");
     if (!historyContainer) return;
@@ -242,7 +256,7 @@ window.loadProStats = () => {
     let totalCheckoutDarts = 0;
     let checkoutCount = 0;
 
-    myStats.forEach((s) => {
+    matchesForTotals(myStats).forEach((s) => {
       if (s.checkoutDart) {
         totalCheckoutDarts += s.checkoutDart;
         checkoutCount++;
@@ -299,11 +313,11 @@ window.loadProStats = () => {
       item.innerHTML = `
         <div style="flex:1;">
           <div style="font-weight:bold; color:#fff; font-size:0.9rem;">
-            ${match.name} <span style="opacity:0.55; font-weight:normal; font-size:0.75rem;">(${date})</span>
+            ${esc(match.name)} <span style="opacity:0.55; font-weight:normal; font-size:0.75rem;">(${date})</span>
           </div>
           ${resultBadge}
           <div style="font-size:0.7rem; color:var(--gold); margin-top:4px;">
-            AVG: ${avgVal} | 1st 9: ${f9Val} | Bestes Leg: ${bestLegVal} Darts
+            AVG: ${avgVal}${isOldMatch(match) ? "*" : ""} | 1st 9: ${f9Val} | Bestes Leg: ${bestLegVal} Darts
           </div>
         </div>
         <div class="tile-arrow" style="opacity:1; color: ${trendColor}; font-size: 1.2rem;">
@@ -312,5 +326,19 @@ window.loadProStats = () => {
       `;
       historyContainer.appendChild(item);
     });
+
+    if (myStats.slice(0, 10).some(isOldMatch)) {
+      const note = document.createElement("p");
+      note.className = "stats-note";
+      note.textContent =
+        "* Alte Berechnung ohne überworfene Aufnahmen. Zählt nicht mehr zum Gesamt-Average, sobald neue Matches da sind.";
+      historyContainer.appendChild(note);
+    }
   });
 };
+
+// Falls der Login schneller war als das Laden dieser Datei: Ansicht jetzt zeigen
+if (authReady) {
+  window.showView(currentUser ? "view-dashboard" : "view-login");
+  window.initDashboard();
+}

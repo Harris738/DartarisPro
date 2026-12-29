@@ -8,6 +8,9 @@ import {
   remove,
   set,
   get,
+  query,
+  orderByChild,
+  equalTo,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import {
   getAuth,
@@ -33,3 +36,7 @@ export const googleProvider = new GoogleAuthProvider();
 
 // Firebase Methoden direkt mit-exportieren (spart Import-Chaos in anderen Dateien)
 export { ref, push, onValue, update, remove, set, get };
+
+// Nur die Einträge des angemeldeten Nutzers abfragen (statt die aller Nutzer)
+export const ownEntries = (path, uid) =>
+  query(ref(db, path), orderByChild("uid"), equalTo(uid));

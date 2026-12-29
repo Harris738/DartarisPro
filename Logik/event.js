@@ -1,8 +1,17 @@
 import { db, ref, push, get, update, remove, set } from "./config.js";
 import { currentUser } from "./auth.js";
+import { esc, toast, askConfirm } from "./ui.js";
 
 // Variable für das aktuell geöffnete Event (wird innerhalb dieser Datei genutzt)
 let currentId = null;
+let currentPlayers = []; // Spieler des geöffneten Events
+
+// Firebase verbietet . # $ [ ] / in Schlüsseln
+const recordKey = (name) =>
+  name.replace(
+    /[.#$[\]/%]/g,
+    (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
+  );
 
 // --- 3. EVENT-MANAGER LOGIK (Aus all_events) ---
 window.generateEvent = () => {
@@ -14,7 +23,13 @@ window.generateEvent = () => {
     .map((s) => s.trim())
     .filter((s) => s !== "");
 
-  if (!name || players.length < 2) return alert("Daten unvollständig!");
+  if (!name || players.length < 2) {
+    return toast("Bitte Turniername und mindestens 2 Spieler eingeben.", "error");
+  }
+  const uniqueNames = new Set(players.map((p) => p.toLowerCase()));
+  if (uniqueNames.size !== players.length) {
+    return toast("Jeder Spielername darf nur einmal vorkommen.", "error");
+  }
 
   let eventData = {
     name,
@@ -108,21 +123,10 @@ window.toggleGroupOptions = () => {
     mode === "groups" ? "block" : "none";
 };
 
-window.showView = (id) => {
-  document
-    .querySelectorAll(".view")
-    .forEach((v) => v.classList.remove("active"));
-  document.getElementById(id).classList.add("active");
-  if (id !== "view-profile") {
-    document.getElementById("profile-msg").innerText = "";
-    document.getElementById("upload-status").innerText =
-      "Bild zum Ändern antippen";
-    document.getElementById("upload-status").style.color = "var(--gold)";
+window.deleteEvent = async (id) => {
+  if (await askConfirm("Event wirklich löschen?", "Löschen", "Abbrechen")) {
+    remove(ref(db, "all_events/" + id));
   }
-};
-
-window.deleteEvent = (id) => {
-  if (confirm("Event wirklich löschen?")) remove(ref(db, "all_events/" + id));
 };
 
 function createKOBracket(players) {
@@ -181,8 +185,9 @@ window.openEvent = (id) => {
   get(ref(db, "all_events/" + id)).then((snap) => {
     const ev = snap.val();
     if (!ev) return;
+    currentPlayers = ev.players;
     document.getElementById("active-event-title").innerHTML =
-      `<span>${ev.name}</span>`;
+      `<span>${esc(ev.name)}</span>`;
 
     if (ev.mode === "knockout") {
       document.getElementById("league-container").style.display = "none";
@@ -195,12 +200,9 @@ window.openEvent = (id) => {
     }
   });
 };
-function renderLeague(ev) {
-  const activeIds = Array.from(
-    document.querySelectorAll(".day-content.active"),
-  ).map((el) => el.id);
-
-  let stats = ev.players.map((p) => ({ name: p, sp: 0, diff: 0, pkt: 0 }));
+// Tabelle aus allen eingetragenen Ergebnissen
+function calculateTable(ev) {
+  const stats = ev.players.map((p) => ({ name: p, sp: 0, diff: 0, pkt: 0 }));
   if (ev.days) {
     ev.days.forEach((day) => {
       day.matches.forEach((m) => {
@@ -226,6 +228,15 @@ function renderLeague(ev) {
     });
   }
   stats.sort((a, b) => b.pkt - a.pkt || b.diff - a.diff);
+  return stats;
+}
+
+function renderLeague(ev) {
+  const activeIds = Array.from(
+    document.querySelectorAll(".day-content.active"),
+  ).map((el) => el.id);
+
+  const stats = calculateTable(ev);
 
   let h = "";
   if (ev.days) {
@@ -246,7 +257,7 @@ function renderLeague(ev) {
 
       h += `<div class="day-section">
               <div class="day-header" onclick="toggleDay(${dIdx})">
-                <strong>${day.round}</strong>
+                <strong>${esc(day.round)}</strong>
                 <div style="display:flex; align-items:center; gap:10px;">
                   <span style="font-size:0.7rem; color:var(--gold); opacity:0.8;">${percent}%</span>
                   <span id="arrow-${dIdx}">${arrow}</span>
@@ -264,13 +275,13 @@ function renderLeague(ev) {
                   .map(
                     (m, mIdx) => `
                   <div class="match-row">
-                    <div>${m.p1}</div>
+                    <div>${esc(m.p1)}</div>
                     <div class="score-box">
-                      <input type="number" value="${m.s1}" oninput="updateScore(${dIdx}, ${mIdx}, 's1', this.value)">
+                      <input type="number" value="${esc(m.s1)}" oninput="updateScore(${dIdx}, ${mIdx}, 's1', this.value)">
                       :
-                      <input type="number" value="${m.s2}" oninput="updateScore(${dIdx}, ${mIdx}, 's2', this.value)">
+                      <input type="number" value="${esc(m.s2)}" oninput="updateScore(${dIdx}, ${mIdx}, 's2', this.value)">
                     </div>
-                    <div>${m.p2}</div>
+                    <div>${esc(m.p2)}</div>
                   </div>`,
                   )
                   .join("")}
@@ -283,7 +294,7 @@ function renderLeague(ev) {
 
   if (!ev.finals || !ev.finals.unlocked) {
     document.getElementById("schedule-content").innerHTML +=
-      `<button class="primary" onclick="unlockLeagueFinals('${stats[0].name}','${stats[1].name}','${stats[2].name}','${stats[3].name}')">🏆 FINALTURNIER STARTEN</button>`;
+      `<button class="primary" onclick="unlockLeagueFinals()">🏆 FINALTURNIER STARTEN</button>`;
     document.getElementById("final-area").innerHTML = "";
   } else {
     renderFinalMatches(ev.finals);
@@ -291,12 +302,13 @@ function renderLeague(ev) {
 
   updateOnlyStatsAndRecords(ev);
 }
-window.modRec = (player, type, val) => {
+window.modRec = (playerIndex, type, val) => {
+  const player = currentPlayers[playerIndex];
   if (!player || !type || !currentId) return;
 
   const playerRecordRef = ref(
     db,
-    `all_events/${currentId}/playerRecords/${player}`,
+    `all_events/${currentId}/playerRecords/${recordKey(player)}`,
   );
 
   get(playerRecordRef)
@@ -361,17 +373,43 @@ window.updateScore = (dIdx, mIdx, side, val) => {
     }
   });
 };
-window.unlockLeagueFinals = (p1, p2, p3, p4) => {
-  set(ref(db, `all_events/${currentId}/finals`), {
-    unlocked: true,
-    semi1: { p1, p2: p4, s1: "", s2: "" },
-    semi2: { p1: p2, p2: p3, s1: "", s2: "" },
-    final: { p1: "?", p2: "?", s1: "", s2: "" },
-  }).then(() => {
-    openEvent(currentId);
+window.unlockLeagueFinals = () => {
+  get(ref(db, "all_events/" + currentId)).then((snap) => {
+    const [p1, p2, p3, p4] = calculateTable(snap.val()).map((s) => s.name);
+    // Ab 4 Spielern mit Halbfinale, sonst direktes Finale der ersten beiden
+    const finals = p4
+      ? {
+          unlocked: true,
+          semi1: { p1, p2: p4, s1: "", s2: "" },
+          semi2: { p1: p2, p2: p3, s1: "", s2: "" },
+          final: { p1: "?", p2: "?", s1: "", s2: "" },
+        }
+      : { unlocked: true, final: { p1, p2, s1: "", s2: "" } };
+    set(ref(db, `all_events/${currentId}/finals`), finals).then(() =>
+      openEvent(currentId),
+    );
   });
 };
 function renderFinalMatches(f) {
+  const semis = ["semi1", "semi2"]
+    .filter((key) => f[key])
+    .map(
+      (key, i) => `
+            <div class="final-match-card">
+                <div class="match-row">
+                    <span class="player-name">${esc(f[key].p1)}</span>
+                    <div class="score-box">
+                        <input type="number" value="${esc(f[key].s1)}" oninput="updateF('${key}','s1',this.value)">
+                        <span>:</span>
+                        <input type="number" value="${esc(f[key].s2)}" oninput="updateF('${key}','s2',this.value)">
+                    </div>
+                    <span class="player-name right">${esc(f[key].p2)}</span>
+                </div>
+                <div class="match-info-label">HALBFINALE ${i + 1}</div>
+            </div>`,
+    )
+    .join("");
+
   document.getElementById("final-area").innerHTML = `
     <div class="finals-container">
         <div class="finals-header">
@@ -380,41 +418,17 @@ function renderFinalMatches(f) {
 
         <div class="finals-main-section">
             
-            <div class="final-match-card">
-                <div class="match-row">
-                    <span class="player-name">${f.semi1.p1}</span>
-                    <div class="score-box">
-                        <input type="number" value="${f.semi1.s1}" oninput="updateF('semi1','s1',this.value)">
-                        <span>:</span>
-                        <input type="number" value="${f.semi1.s2}" oninput="updateF('semi1','s2',this.value)">
-                    </div>
-                    <span class="player-name right">${f.semi1.p2}</span>
-                </div>
-                <div class="match-info-label">HALBFINALE 1</div>
-            </div>
-
-            <div class="final-match-card">
-                <div class="match-row">
-                    <span class="player-name">${f.semi2.p1}</span>
-                    <div class="score-box">
-                        <input type="number" value="${f.semi2.s1}" oninput="updateF('semi2','s1',this.value)">
-                        <span>:</span>
-                        <input type="number" value="${f.semi2.s2}" oninput="updateF('semi2','s2',this.value)">
-                    </div>
-                    <span class="player-name right">${f.semi2.p2}</span>
-                </div>
-                <div class="match-info-label">HALBFINALE 2</div>
-            </div>
+            ${semis}
 
             <div class="final-match-card gold-border">
                 <div class="match-row">
-                    <span class="player-name" style="font-size: 1.3rem; color: var(--gold);">${f.final.p1}</span>
+                    <span class="player-name" style="font-size: 1.3rem; color: var(--gold);">${esc(f.final.p1)}</span>
                     <div class="score-box">
-                        <input type="number" value="${f.final.s1}" oninput="updateF('final','s1',this.value)">
+                        <input type="number" value="${esc(f.final.s1)}" oninput="updateF('final','s1',this.value)">
                         <span>:</span>
-                        <input type="number" value="${f.final.s2}" oninput="updateF('final','s2',this.value)">
+                        <input type="number" value="${esc(f.final.s2)}" oninput="updateF('final','s2',this.value)">
                     </div>
-                    <span class="player-name right" style="font-size: 1.3rem; color: var(--gold);">${f.final.p2}</span>
+                    <span class="player-name right" style="font-size: 1.3rem; color: var(--gold);">${esc(f.final.p2)}</span>
                 </div>
                 <div class="match-info-label" style="font-size: 1rem;">🏆 FINALE 🏆</div>
             </div>
@@ -436,6 +450,9 @@ window.updateF = (m, s, v) => {
       // 2. Aktuelle Final-Daten abrufen
       get(ref(db, `all_events/${currentId}/finals`)).then((snap) => {
         const f = snap.val();
+
+        // Direktes Finale ohne Halbfinale: nichts weiter zu berechnen
+        if (!f.semi1 || !f.semi2) return;
 
         // PRÜFUNG: Wenn ein Score im Halbfinale gelöscht oder geleert wurde
         if (m.startsWith("semi")) {
@@ -489,8 +506,8 @@ window.updateF = (m, s, v) => {
     },
   );
 };
-window.resetFinals = () => {
-  if (confirm("Möchtest du den Finaltag wirklich abbrechen?")) {
+window.resetFinals = async () => {
+  if (await askConfirm("Finaltag wirklich abbrechen?")) {
     // Referenz zum Firebase-Pfad
     const finalRef = ref(db, `all_events/${currentId}/finals`);
 
@@ -502,7 +519,7 @@ window.resetFinals = () => {
       })
       .catch((error) => {
         console.error("Fehler:", error);
-        alert("Abbrechen fehlgeschlagen.");
+        toast("Abbrechen fehlgeschlagen.", "error");
       });
   }
 };
@@ -513,7 +530,7 @@ function renderKO(rounds) {
     .forEach((r) => {
       h += `<div class="section-title" style="text-align:center; color:var(--gold); font-weight:bold; text-transform:uppercase;">${r.replace("_", " ")}</div>`;
       rounds[r].forEach((m, i) => {
-        h += `<div class="match-row"><div>${m.p1}</div><div class="score-box"><input type="number" value="${m.s1}" oninput="updateKO('${r}', ${i}, 's1', this.value)">:<input type="number" value="${m.s2}" oninput="updateKO('${r}', ${i}, 's2', this.value)"></div><div>${m.p2}</div></div>`;
+        h += `<div class="match-row"><div>${esc(m.p1)}</div><div class="score-box"><input type="number" value="${esc(m.s1)}" oninput="updateKO('${r}', ${i}, 's1', this.value)">:<input type="number" value="${esc(m.s2)}" oninput="updateKO('${r}', ${i}, 's2', this.value)"></div><div>${esc(m.p2)}</div></div>`;
       });
     });
   document.getElementById("ko-container").innerHTML = h;
@@ -609,66 +626,40 @@ function triggerFreilosCheck(rKey, i) {
 }
 function updateOnlyStatsAndRecords(ev) {
   // 1. Stats berechnen (Bleibt gleich)
-  let stats = ev.players.map((p) => ({ name: p, sp: 0, diff: 0, pkt: 0 }));
-  if (ev.days) {
-    ev.days.forEach((day) => {
-      day.matches.forEach((m) => {
-        const s1 = parseInt(m.s1),
-          s2 = parseInt(m.s2);
-        if (!isNaN(s1) && !isNaN(s2)) {
-          let p1 = stats.find((s) => s.name === m.p1);
-          let p2 = stats.find((s) => s.name === m.p2);
-          if (p1 && p2) {
-            p1.sp++;
-            p2.sp++;
-            p1.diff += s1 - s2;
-            p2.diff += s2 - s1;
-            if (s1 > s2) p1.pkt += 2;
-            else if (s2 > s1) p2.pkt += 2;
-            else {
-              p1.pkt++;
-              p2.pkt++;
-            }
-          }
-        }
-      });
-    });
-  }
-  stats.sort((a, b) => b.pkt - a.pkt || b.diff - a.diff);
+  const stats = calculateTable(ev);
 
   // 2. Tabelle rendern
   document.getElementById("league-table-area").innerHTML =
-    `<div class="table-wrapper"><table><thead><tr><th>#</th><th style="text-align:left">Spieler</th><th>SP.</th><th>+/-</th><th>PKT.</th></tr></thead><tbody>${stats.map((s, i) => `<tr><td class="rank-cell ${i < 4 ? "qualify" : ""}">${i + 1}</td><td style="text-align:left; font-weight:bold;">${s.name}</td><td>${s.sp}</td><td>${s.diff}</td><td><strong>${s.pkt}</strong></td></tr>`).join("")}</tbody></table></div>`;
+    `<div class="table-wrapper"><table><thead><tr><th>#</th><th style="text-align:left">Spieler</th><th>SP.</th><th>+/-</th><th>PKT.</th></tr></thead><tbody>${stats.map((s, i) => `<tr><td class="rank-cell ${i < 4 ? "qualify" : ""}">${i + 1}</td><td style="text-align:left; font-weight:bold;">${esc(s.name)}</td><td>${s.sp}</td><td>${s.diff}</td><td><strong>${s.pkt}</strong></td></tr>`).join("")}</tbody></table></div>`;
 
   // 3. Bestleistungen (Records) rendern
   if (ev.mode === "league" || ev.mode === "groups") {
     let recHTML = "";
     const currentRecs = ev.playerRecords || {};
 
-    ev.players.forEach((p) => {
+    ev.players.forEach((p, pIdx) => {
       // SICHERHEITS-CHECK: Falls Werte fehlen, setze 0 (verhindert 'undefined' Layout-Fehler)
-      const raw = currentRecs[p] || {};
+      const raw = currentRecs[recordKey(p)] || {};
       const r = {
         m180: raw.m180 || 0,
         hf: raw.hf || 0,
         sl: raw.sl || 0,
       };
 
-      // WICHTIG: window.modRec nutzen und Anführungszeichen um ${p}
       recHTML += `
         <tr>
-          <td style="text-align:left; font-weight:bold; font-size:0.8rem;">${p}</td>
+          <td style="text-align:left; font-weight:bold; font-size:0.8rem;">${esc(p)}</td>
           <td>
-            <button class="rec-btn" onclick="window.modRec('${p}','m180',1)">+1</button>
-            <span class="rec-num" onclick="window.modRec('${p}','m180',-1)">${r.m180}</span>
+            <button class="rec-btn" onclick="window.modRec(${pIdx},'m180',1)">+1</button>
+            <span class="rec-num" onclick="window.modRec(${pIdx},'m180',-1)">${r.m180}</span>
           </td>
           <td>
-            <button class="rec-btn" onclick="window.modRec('${p}','hf',1)">+1</button>
-            <span class="rec-num" onclick="window.modRec('${p}','hf',-1)">${r.hf}</span>
+            <button class="rec-btn" onclick="window.modRec(${pIdx},'hf',1)">+1</button>
+            <span class="rec-num" onclick="window.modRec(${pIdx},'hf',-1)">${r.hf}</span>
           </td>
           <td>
-            <button class="rec-btn" onclick="window.modRec('${p}','sl',1)">+1</button>
-            <span class="rec-num" onclick="window.modRec('${p}','sl',-1)">${r.sl}</span>
+            <button class="rec-btn" onclick="window.modRec(${pIdx},'sl',1)">+1</button>
+            <span class="rec-num" onclick="window.modRec(${pIdx},'sl',-1)">${r.sl}</span>
           </td>
         </tr>`;
     });
