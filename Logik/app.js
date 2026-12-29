@@ -3,6 +3,8 @@ import { currentUser, authReady } from "./auth.js";
 import { esc, toast } from "./ui.js";
 import { pendingEntries, betterRecords } from "./outbox.js";
 import { readCache, writeCache } from "./cache.js";
+import { matchesForTotals } from "./stats.js";
+import { openStats, updateStats } from "./stats-view.js";
 
 // Meldet abgelehnte oder fehlgeschlagene Abfragen (nicht beim Abmelden)
 const loadFailed = (error) => {
@@ -12,13 +14,9 @@ const loadFailed = (error) => {
   }
 };
 
-// Matches vor Version 2 haben überworfene Aufnahmen nicht mitgezählt. Sobald es
-// neue Matches gibt, zählen für die Gesamtwerte deshalb nur noch diese.
-const isOldMatch = (match) => !(match.v >= 2);
-function matchesForTotals(matches) {
-  const current = matches.filter((m) => !isOldMatch(m));
-  return current.length > 0 ? current : matches;
-}
+// So viele Matches behalten auf dem Gerät ihren Wurfverlauf. Ältere zeigen ohne
+// Internet nur die Gesamtwerte, damit der Speicher für laufende Matches reicht.
+const CACHED_LOGS = 500;
 
 // --- DATEN DES NUTZERS ---
 // Zuerst der letzte Stand vom Gerät, danach laufend aktuell aus Firebase.
@@ -33,7 +31,7 @@ function allMatches() {
   Object.entries(pendingEntries(currentUser.uid)).forEach(([id, entry]) => {
     if (entry.stats) all[id] = { ...entry.stats, waiting: true };
   });
-  return Object.values(all);
+  return Object.entries(all).map(([id, match]) => ({ ...match, id }));
 }
 
 // Profil mit den Rekorden, die noch nicht übertragen sind
@@ -69,11 +67,13 @@ window.initDashboard = () => {
     ownEntries("user_stats", uid),
     (snap) => {
       matches = snap.val() || {};
-      // Der Wurfverlauf (log) wird für die Anzeige nicht gebraucht
-      const withoutLogs = Object.entries(matches).map(
-        ([id, { log, ...match }]) => [id, match],
-      );
-      writeCache(uid, "matches", Object.fromEntries(withoutLogs));
+      const forCache = Object.entries(matches)
+        .sort(([, a], [, b]) => b.createdAt - a.createdAt)
+        .map(([id, { log, ...match }], i) => [
+          id,
+          log && i < CACHED_LOGS ? { ...match, log } : match,
+        ]);
+      writeCache(uid, "matches", Object.fromEntries(forCache));
       renderMatchData();
     },
     loadFailed,
@@ -111,10 +111,16 @@ function renderMatchData() {
     averages.length > 0 ? (total / averages.length).toFixed(2) : "--";
 
   if (document.getElementById("view-stats").classList.contains("active")) {
-    window.loadProStats();
+    updateStats(statsData());
   }
 }
 window.addEventListener("outboxchange", renderMatchData);
+
+const statsData = () => ({
+  matches: allMatches(),
+  profile: currentProfile(),
+  loaded: matches !== null,
+});
 
 // Turniere auf dem Dashboard und im Event-Manager
 function renderEvents() {
@@ -201,9 +207,7 @@ window.showView = function (viewId) {
   }
 
   // --- DATEN FÜR STATISTIK LADEN ---
-  if (viewId === "view-stats" && typeof window.loadProStats === "function") {
-    window.loadProStats();
-  }
+  if (viewId === "view-stats" && currentUser) openStats(statsData());
 
   // --- HEADER TITEL LOGIK ---
   const headerTitle = document.getElementById("current-view-title");
@@ -274,114 +278,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
-
-window.loadProStats = () => {
-  if (!currentUser) return;
-
-  // 1. Bestes Leg
-  const { bestLeg501, bestLeg301 } = currentProfile();
-  document.getElementById("stat-best-leg").innerText =
-    `${bestLeg501 || "--"} / ${bestLeg301 || "--"}`;
-
-  // 2. Aktueller Dashboard-Average für den Trend-Vergleich
-  const currentGlobalAvg =
-    parseFloat(document.getElementById("dash-avg").innerText) || 0;
-
-  // 3. Match-Historie
-  const historyContainer = document.getElementById("stats-history-container");
-  const myStats = allMatches().sort((a, b) => b.createdAt - a.createdAt);
-  if (myStats.length === 0) {
-    const text = matches
-      ? "Noch keine Spiele aufgezeichnet."
-      : "Noch keine Daten auf diesem Gerät.";
-    historyContainer.innerHTML = `<p style='opacity:0.5; text-align:center;'>${text}</p>`;
-    return;
-  }
-
-  // Berechnung der Highlights (Checkout-Darts Durchschnitt)
-  let totalCheckoutDarts = 0;
-  let checkoutCount = 0;
-
-  matchesForTotals(myStats).forEach((s) => {
-    if (s.checkoutDart) {
-      totalCheckoutDarts += s.checkoutDart;
-      checkoutCount++;
-    }
-  });
-
-  const avgCOEl = document.getElementById("stat-avg-checkout");
-  if (avgCOEl) {
-    avgCOEl.innerText =
-      checkoutCount > 0
-        ? (totalCheckoutDarts / checkoutCount).toFixed(1)
-        : "--";
-  }
-
-  // Liste rendern
-  historyContainer.innerHTML = "";
-  myStats.slice(0, 10).forEach((match) => {
-    const date = new Date(match.createdAt).toLocaleDateString("de-DE");
-
-    // Dynamischer Trend-Vergleich mit dem Dashboard-Average
-    const isBetter = match.finalAvg >= currentGlobalAvg;
-    const trendIcon = isBetter ? "📈" : "📉";
-    const trendColor = isBetter ? "var(--qualify-green)" : "var(--danger)";
-
-    // Badge für GEWONNEN / VERLOREN in eigener Reihe (nur wenn mehrere Spieler beteiligt waren)
-    let resultBadge = "";
-    if (
-      match.players &&
-      match.players.length > 1 &&
-      typeof match.won === "boolean"
-    ) {
-      const badgeText = match.won ? "GEWONNEN" : "VERLOREN";
-      const badgeColor = match.won ? "var(--qualify-green)" : "var(--danger)";
-      const badgeBg = match.won
-        ? "rgba(46, 204, 113, 0.15)"
-        : "rgba(231, 76, 60, 0.15)";
-      resultBadge = `
-        <div style="margin-top:4px;">
-          <span style="display:inline-block; padding:2px 7px; border-radius:6px; font-size:0.62rem; font-weight:900; letter-spacing:0.5px; color:${badgeColor}; background:${badgeBg}; border:1px solid ${badgeColor};">${badgeText}</span>
-        </div>
-      `;
-    }
-
-    const bestLegVal = match.bestLeg || match.dartsUsed || "?";
-    const avgVal =
-      typeof match.finalAvg === "number" ? match.finalAvg.toFixed(2) : "--";
-    const f9Val =
-      typeof match.first9Avg === "number" && match.first9Avg > 0
-        ? match.first9Avg.toFixed(2)
-        : "--";
-
-    const item = document.createElement("div");
-    item.className = "tournament-item";
-    item.innerHTML = `
-      <div style="flex:1;">
-        <div style="font-weight:bold; color:#fff; font-size:0.9rem;">
-          ${esc(match.name)} <span style="opacity:0.55; font-weight:normal; font-size:0.75rem;">(${date})</span>
-        </div>
-        ${resultBadge}
-        <div style="font-size:0.7rem; color:var(--gold); margin-top:4px;">
-          AVG: ${avgVal}${isOldMatch(match) ? "*" : ""} | 1st 9: ${f9Val} | Bestes Leg: ${bestLegVal} Darts
-        </div>
-        ${match.waiting ? '<div class="stats-note" style="text-align:left; margin-top:4px;">⏳ Wird übertragen, sobald du online bist</div>' : ""}
-      </div>
-      <div class="tile-arrow" style="opacity:1; color: ${trendColor}; font-size: 1.2rem;">
-        ${trendIcon}
-      </div>
-    `;
-    historyContainer.appendChild(item);
-  });
-
-  if (myStats.slice(0, 10).some(isOldMatch)) {
-    const note = document.createElement("p");
-    note.className = "stats-note";
-    note.textContent =
-      "* Alte Berechnung ohne überworfene Aufnahmen. Zählt nicht mehr zum Gesamt-Average, sobald neue Matches da sind.";
-    historyContainer.appendChild(note);
-  }
-};
 
 // Falls der Login schneller war als das Laden dieser Datei: Ansicht jetzt zeigen
 if (authReady) {

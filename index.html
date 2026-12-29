@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="CSS/components.css" />
     <link rel="stylesheet" href="CSS/views.css" />
     <link rel="stylesheet" href="CSS/arena.css" />
+    <link rel="stylesheet" href="CSS/stats.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#0d0d0d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -789,22 +790,7 @@
           </h1>
         </div>
 
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-label">Ø Checkout-Darts</div>
-            <div id="stat-avg-checkout" class="stat-value">--</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Bestes Leg 501 / 301</div>
-            <div id="stat-best-leg" class="stat-value">--</div>
-          </div>
-        </div>
-
-        <div class="section-title">Deine letzten Matches</div>
-        <div
-          id="stats-history-container"
-          style="display: flex; flex-direction: column; gap: 10px"
-        ></div>
+        <div id="stats-content"></div>
       </div>
 
       <div id="view-setup" class="view">
@@ -909,7 +895,7 @@
           <button onclick="confirmDoubleAttempts(3)">3</button>
         </div>
         <p style="font-size: 0.7rem; margin-top: 15px; opacity: 0.7">
-          Wie viele Darts gingen auf ein Doppel-Feld?
+          <span id="double-attempt-text"></span>
         </p>
         <div class="fc-confirm-actions">
           <button class="fc-modal-cancel" onclick="cancelPendingScore()">

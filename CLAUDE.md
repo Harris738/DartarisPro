@@ -20,7 +20,9 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/bot.js` | DartBot: Zielwahl, Wurfsimulation, Streuung je Stufe und Modus |
 | `Logik/counter.js` | Match-Setup, Arena, Ansager, Speichern von Match und Statistik |
 | `Logik/event.js` | Turniere: Liga, Gruppe, K.o., Finaltag |
-| `Logik/app.js` | Navigation (`showView`), Dashboard, Statistikseite |
+| `Logik/app.js` | Navigation (`showView`), Dashboard, Daten laden |
+| `Logik/stats.js` | Auswertung der Matches, ohne Oberfläche und Datenbank |
+| `Logik/stats-view.js`, `CSS/stats.css` | Statistikseite: Übersicht, Scoring, Doppel, Spiele |
 | `Logik/auth.js` | Login, Registrierung, Profil |
 | `Logik/config.js` | Firebase-Start, `ownEntries()` für Abfragen eigener Daten |
 | `Logik/ui.js` | `esc()`, `toast()`, `askConfirm()`, Standard-Profilbild |
@@ -44,6 +46,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Match = Einstellungen + Liste aller Aufnahmen.** Der Spielstand wird daraus neu berechnet (`replayGame`). Darauf beruhen Rückgängig und Fortsetzen. Spielstände deshalb nur über `applyVisit` ändern.
 - **Average pro geworfenem Dart.** Überworfene Aufnahmen zählen als 3 Darts mit 0 Punkten.
 - **Alte Matches** (ohne `v: 2`) bleiben sichtbar und sind mit * markiert. Sobald es neue gibt, zählen sie nicht mehr zu den Gesamtwerten.
+- **Doppelquote nur aus Matches ab `v: 3`.** Erst dort sind alle Fehlversuche erfasst (`maxMissedDoubles` in `game.js`), ältere würden die Quote zu gut machen.
+- **Statistikseite:** Öffnet immer mit „Übersicht“ und „Alle“. Der Bereich „Spiele“ zeigt alle Modi. Neue Spielarten in `MODES` und `matchMode` in `stats.js` ergänzen, dann stehen sie im Menü. Die Bereiche rechnen bisher nur X01, Trainingsmodi brauchen eigene Werte.
 - **Bestes Leg getrennt für 501 und 301.** Diese Rekorde haben neu begonnen.
 - **Rekorde werden erst bei Match-Ende oder Abbruch gespeichert**, damit Rückgängig sie nicht verfälscht.
 - **DartBot wirft einzelne Darts** mit zufälliger Streuung auf eine Scheibe mit echten Maßen. Er soll sich wie ein menschlicher Gegner anfühlen: typische Scores, Fehlwürfe, Busts, Schwankungen zwischen Matches. Keine Punktzahlen aus Listen wählen und den Average nicht nachregeln.
@@ -73,12 +77,29 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 
 Geprüft mit einer nachgebauten Datenbank. Am 29.12.2026 außerdem online mit echtem Firebase und neuen Regeln: Google-Login, Dashboard, Statistik, Match speichern und fortsetzen, Gruppenturnier (noch vor den letzten drei Punkten). Online nicht geprüft: Login mit E-Mail, K.o. und Liga, DartBot, Handy, Zugriff durch ein fremdes Konto. Die Tests und das Skript zum Einstellen des Bots liegen nicht im Repository.
 
+## Fertig (Stufe 2, auf `main`)
+
+- Start ohne künstliche Wartezeit, kleine Icons statt der 7 MB großen `icon.png` (nur noch Vorlage für `icons/`)
+- Beendete Matches und Rekorde bleiben auf dem Gerät, bis Firebase sie bestätigt hat, ohne doppelte Einträge
+- Auf dem Handy installierbar, startet und spielt ohne Internet, Ansagen inklusive
+- Hinweis auf neue Versionen, nie während eines Matches
+- Ohne Internet: letzter Stand in Dashboard und Statistik, Turniere melden, dass sie Internet brauchen
+
+Geprüft in Chrome mit nachgebauter Datenbank und am 29.12.2026 vom Nutzer auf dem iPhone mit echtem Firebase: installieren, anmelden, Match im Flugmodus, danach genau einmal in der Statistik. Die App soll auf iPhone und Android laufen, ein Test auf einem Android-Gerät steht noch aus.
+
+## Fertig (Stufe 3, auf `main`)
+
+- Statistikseite mit den Bereichen Übersicht, Scoring, Doppel und Spiele, Zeitraum (30 Tage, 12 Monate, Alle) und Modus-Menü
+- Formkurve, Verteilung der Aufnahmen, Doppelquote, Checkout-Chancen, Bilanz gegen Gegner, Spiele zum Aufklappen mit allen Legs
+- Nachfrage nach Fehlversuchen auf Doppel auch nach Checkout und Überwerfen, nur wenn welche möglich waren
+
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Werte mit einer unabhängigen Rechnung verglichen. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+
 ## Als Nächstes
 
-1. **Stufe 2, echte App:** Schritte 1 bis 4 (Ladezeit, sicheres Speichern, installierbar und offline, Anzeige ohne Internet) sind umgesetzt und in Chrome mit nachgebauter Datenbank geprüft. Offen ist Schritt 5: Test auf dem iPhone mit echtem Firebase (Google-Login in der installierten App, Flugmodus, Match, wieder online). Muss auch auf Android laufen. `icon.png` ist nur noch die Vorlage für `icons/`, besser wäre ein Bild ohne Rahmen und Stern.
-2. **Stufe 3, Statistiken:** Doppelquote (`missedDoubles` wird schon gespeichert), Formkurve, 100+/140+/180, Bilanz gegen Gegner
-3. **Stufe 4, mehr Spiel:** Cricket, Around the Clock, Trainingsmodi, Turnierspiele direkt im Counter
-4. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
+1. **Stufe 3 auf dem iPhone testen:** Statistikseite und Doppel-Abfrage
+2. **Stufe 4, mehr Spiel:** Cricket, Around the Clock, Trainingsmodi, Turnierspiele direkt im Counter
+3. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
 
 ## Offene Fragen
 

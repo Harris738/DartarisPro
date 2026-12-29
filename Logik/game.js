@@ -43,6 +43,31 @@ export function minFinishDarts(score, outMode) {
   return FINISHES[outMode === "single" ? "single" : "double"].get(score) ?? null;
 }
 
+const DOUBLE_POINTS = new Set(DOUBLES);
+
+// Wie viele Darts einer Aufnahme können höchstens auf ein Doppel gegangen sein,
+// ohne zu treffen? visit wie bei applyVisit, score ist der Rest davor.
+export function maxMissedDoubles(score, visit) {
+  const minDarts = FINISHES.double.get(score);
+  if (!minDarts) return 0;
+  // Beim Überwerfen ist nicht bekannt, was die einzelnen Darts gebracht haben
+  if (visit.b) return 4 - minDarts;
+  if (visit.s === score) return visit.d - minDarts;
+
+  // Alle Wege durchgehen, mit drei Darts genau diese Punkte zu werfen
+  const search = (rest, points, darts) => {
+    if (darts === 0) return points === 0 ? 0 : -Infinity;
+    const onDouble = DOUBLE_POINTS.has(rest) ? 1 : 0;
+    let best = -Infinity;
+    ANY_DART.forEach((dart) => {
+      if (dart > points) return;
+      best = Math.max(best, search(rest - dart, points - dart, darts - 1));
+    });
+    return best + onDouble;
+  };
+  return Math.max(0, search(score, visit.s, 3));
+}
+
 export function createGame(config) {
   const target =
     config.lengthMode === "bestof"
@@ -189,3 +214,13 @@ export const encodeLog = (log) =>
   log
     .map((v) => `${v.p}.${v.b ? "b" : v.s}.${v.d || 3}${v.m ? "." + v.m : ""}`)
     .join(",");
+
+// Gegenstück zu encodeLog
+export const decodeLog = (text) =>
+  text.split(",").map((entry) => {
+    const [p, s, d, m] = entry.split(".");
+    const visit = { p: Number(p), s: Number(s) || 0, d: Number(d) };
+    if (s === "b") visit.b = 1;
+    if (m) visit.m = Number(m);
+    return visit;
+  });

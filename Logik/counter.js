@@ -9,6 +9,7 @@ import {
   isBust,
   isPossibleScore,
   minFinishDarts,
+  maxMissedDoubles,
   matchAverage,
   first9Average,
   encodeLog,
@@ -19,7 +20,8 @@ import { readCache, cachedPhoto } from "./cache.js";
 
 // ---Variablen für das Dart-Spiel---
 let dartGame = null;
-let pendingScore = null; // wartet auf Antwort im Checkout-/Doppel-Fenster
+let pendingScore = null; // wartet auf Antwort im Checkout-Fenster
+let pendingVisit = null; // wartet auf die Zahl der Fehlversuche auf Doppel
 let selectedPlayers = [];
 let editingPlayerIndex = null;
 let currentUserData = null;
@@ -873,6 +875,7 @@ function endMatchSession() {
   matchEnded = true;
   dartGame = null;
   pendingScore = null;
+  pendingVisit = null;
 }
 
 function setupArena() {
@@ -916,9 +919,10 @@ function startMatch(config) {
   clearBotTimeout();
   stopCaller();
 
-  dartGame = createGame(config);
+  dartGame = createGame({ ...config, allMisses: true });
   matchEnded = false;
   pendingScore = null;
+  pendingVisit = null;
   saveMatch();
 
   document.getElementById("match-summary-modal").style.display = "none";
@@ -947,7 +951,7 @@ window.resetDartGame = async () => {
 // --- 1. HAUPTFUNKTION: PUNKTE EINGEBEN ---
 window.submitPoints = () => {
   unlockAudioContext();
-  if (!window.hasActiveMatch() || pendingScore !== null) return;
+  if (!window.hasActiveMatch() || pendingScore !== null || pendingVisit) return;
   const player = dartGame.players[dartGame.activePlayerIndex];
   if (player.isBot) return;
 
@@ -970,7 +974,7 @@ window.submitPoints = () => {
         : "BUST! Zu viel geworfen.",
       "error",
     );
-    playVisit({ s: val, d: 3, b: 1 });
+    bookVisit({ s: val, d: 3, b: 1 });
   } else if (rest === 0) {
     pendingScore = val;
     clearBotTimeout();
@@ -983,23 +987,40 @@ window.submitPoints = () => {
       ? "none"
       : "";
     document.getElementById("checkout-modal").style.display = "flex";
-  } else if (
-    !isSingleOut &&
-    dartGame.activePlayerIndex === 0 &&
-    player.score <= 170 &&
-    rest <= 50
-  ) {
-    pendingScore = val;
-    document.getElementById("double-attempt-modal").style.display = "flex";
   } else {
-    playVisit({ s: val, d: 3 });
+    bookVisit({ s: val, d: 3 });
   }
 };
+
+// Fragt beim Profil-Inhaber nach Fehlversuchen auf Doppel, falls welche möglich
+// waren, und verbucht dann die Aufnahme
+function bookVisit(visit) {
+  const { activePlayerIndex, players, outMode } = dartGame;
+  const max =
+    activePlayerIndex === 0 && outMode === "double"
+      ? maxMissedDoubles(players[0].score, visit)
+      : 0;
+  if (max === 0) {
+    playVisit(visit);
+    return;
+  }
+  pendingVisit = visit;
+  clearBotTimeout();
+  const isCheckout = !visit.b && visit.s === players[0].score;
+  document.getElementById("double-attempt-text").innerText = isCheckout
+    ? "Wie viele Darts gingen vor dem Treffer am Doppel vorbei?"
+    : "Wie viele Darts gingen auf ein Doppel-Feld?";
+  document
+    .querySelectorAll("#double-attempt-modal .checkout-options button")
+    .forEach((btn, i) => (btn.style.display = i > max ? "none" : ""));
+  document.getElementById("double-attempt-modal").style.display = "flex";
+}
 
 // Schließt die Fenster und liefert die wartende Punktzahl (oder null)
 function takePendingScore() {
   const val = pendingScore;
   pendingScore = null;
+  pendingVisit = null;
   document.getElementById("checkout-modal").style.display = "none";
   document.getElementById("double-attempt-modal").style.display = "none";
   return val;
@@ -1011,24 +1032,22 @@ window.cancelPendingScore = () => {
 
 window.confirmDoubleAttempts = (attempts) => {
   unlockAudioContext();
-  const val = takePendingScore();
-  if (val === null) return;
-  playVisit({ s: val, d: 3, m: attempts });
+  const visit = pendingVisit;
+  takePendingScore();
+  if (visit) playVisit({ ...visit, m: attempts });
 };
 
 window.confirmNoDouble = () => {
   unlockAudioContext();
   const val = takePendingScore();
-  if (val === null) return;
-  playVisit({ s: val, d: 3, b: 1 });
+  if (val !== null) bookVisit({ s: val, d: 3, b: 1 });
 };
 
 // --- 2. CHECKOUT BESTÄTIGEN ---
 window.confirmCheckout = (checkoutDarts) => {
   unlockAudioContext();
   const val = takePendingScore();
-  if (val === null) return;
-  playVisit({ s: val, d: checkoutDarts });
+  if (val !== null) bookVisit({ s: val, d: checkoutDarts });
 };
 
 // --- 3. AUFNAHME VERBUCHEN (Mensch und Bot) ---
@@ -1117,7 +1136,9 @@ function matchStats(winner) {
   const training = dartGame.players.length > 1 ? "" : "Training ";
 
   return {
-    v: 2, // ab Version 2 zählen überworfene Aufnahmen im Average mit
+    // Ab Version 2 zählen überworfene Aufnahmen im Average mit, ab Version 3
+    // sind alle Fehlversuche auf Doppel erfasst (Grundlage der Doppelquote)
+    v: dartGame.config.allMisses ? 3 : 2,
     uid: currentUser.uid,
     name: `${matchModeLabel()} • ${dartGame.startScore} (${outShort}) — ${training}${scoreString}`,
     mode: "x01",
