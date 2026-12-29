@@ -162,9 +162,12 @@ function formChart() {
     const points = curve
       .map((p, i) => (p.old === old ? `${x(i).toFixed(1)},${y(p.smooth).toFixed(1)}` : ""))
       .filter(Boolean);
-    return points.length > 1
-      ? `<polyline class="st-line" points="${points.join(" ")}"/>`
-      : "";
+    if (points.length < 2) return "";
+    const base = CHART.height - CHART.bottom;
+    const from = points[0].split(",")[0];
+    const to = points[points.length - 1].split(",")[0];
+    return `<polygon class="st-area" points="${from},${base} ${points.join(" ")} ${to},${base}"/>
+      <polyline class="st-line" points="${points.join(" ")}"/>`;
   };
   const dots = curve
     .map(
@@ -176,6 +179,8 @@ function formChart() {
   return `
     <svg id="stats-chart" viewBox="0 0 ${CHART.width} ${CHART.height}" role="img"
       aria-label="Formkurve der letzten ${curve.length} Spiele, zuletzt ${curveText(last.value)}">
+      <defs><linearGradient id="st-area-fill" gradientUnits="userSpaceOnUse" x1="0" x2="0"
+        y1="${CHART.top}" y2="${CHART.height - CHART.bottom}"><stop offset="0"/><stop offset="1"/></linearGradient></defs>
       ${grid}${line(true)}${line(false)}${dots}
       <circle id="stats-chart-marker" r="5" class="st-marker" visibility="hidden"/>
     </svg>

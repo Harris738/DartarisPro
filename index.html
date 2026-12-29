@@ -14,8 +14,9 @@
     <link rel="stylesheet" href="CSS/stats.css" />
     <link rel="stylesheet" href="CSS/training.css" />
     <link rel="stylesheet" href="CSS/cricket.css" />
+    <link rel="stylesheet" href="CSS/design.css" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <meta name="theme-color" content="#0d0d0d" />
+    <meta name="theme-color" content="#14100a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="FlightClub" />
     <link rel="apple-touch-icon" href="icons/icon-180.png" />
@@ -121,22 +122,22 @@
     ></div>
     <div id="sidebar" class="sidebar">
       <div class="sidebar-header">
-        <h2 style="color: var(--gold); margin: 0">MENÜ</h2>
+        <h2 style="color: var(--gold); margin: 0">Menü</h2>
         <span onclick="toggleSidebar()" style="cursor: pointer; font-size: 2rem"
           >&times;</span
         >
       </div>
       <ul class="sidebar-menu">
-        <li onclick="showView('view-dashboard')">🏠 Dashboard</li>
-        <li onclick="showView('view-games')">🎯 Dart Counter</li>
-        <li onclick="showView('view-creator')">🏆 Turnier erstellen</li>
-        <li onclick="showView('view-profile')">👤 Profil</li>
+        <li onclick="showView('view-dashboard')">Dashboard</li>
+        <li onclick="showView('view-games')">Dart Counter</li>
+        <li onclick="showView('view-creator')">Turnier erstellen</li>
+        <li onclick="showView('view-profile')">Profil</li>
       </ul>
     </div>
     <div id="view-counter" class="view">
       <div id="counter-setup" class="setup-box">
         <div class="setup-header">
-          <h2 class="setup-title" id="setup-title">MATCH SETUP</h2>
+          <h2 class="setup-title" id="setup-title">Match-Setup</h2>
           <p class="setup-subtitle">Spielerdetails & Einstellungen</p>
         </div>
 
@@ -232,10 +233,10 @@
             </div>
           </div>
 
-          <!-- SPIELEINSTELLUNGEN IM FLIGHTCLUB PRO STYLE -->
+          <!-- Spieleinstellungen IM FLIGHTCLUB PRO STYLE -->
           <div class="fc-settings-panel">
             <div class="fc-setting-label" id="setup-settings-label">
-              SPIELEINSTELLUNGEN
+              Spieleinstellungen
             </div>
 
             <div class="fc-length-grid fc-length-grid-3">
@@ -367,7 +368,7 @@
           </div>
 
           <button class="primary-gold-btn" onclick="startDartGame()">
-            SPIEL STARTEN
+            Spiel starten
           </button>
         </div>
       </div>
@@ -471,8 +472,8 @@
     <div class="container">
       <div id="view-login" class="view active">
         <h1 class="login-title">
-          <span class="fc-gold">FLIGHTCLUB</span>
-          <span class="mg-white">PRO</span>
+          <span class="fc-gold">FlightClub</span>
+          <span class="mg-white">Pro</span>
         </h1>
 
         <div
@@ -490,7 +491,7 @@
             id="auth-title"
             style="font-size: 1.2rem; margin-bottom: 25px; text-align: left"
           >
-            Bei FLIGHTCLUB anmelden
+            Bei FlightClub anmelden
           </h2>
 
           <div id="username-wrapper" style="display: none">
@@ -530,7 +531,7 @@
           </div>
 
           <div id="login-actions">
-            <button class="primary" onclick="handleAuth('login')">LOGIN</button>
+            <button class="primary" onclick="handleAuth('login')">Login</button>
             <button class="btn-google" onclick="handleGoogleLogin()">
               <img
                 src="https://fonts.gstatic.com/s/i/productlogos/googleg/v6/24px.svg"
@@ -548,7 +549,7 @@
 
           <div id="register-actions" style="display: none">
             <button class="primary" onclick="handleAuth('register')">
-              JETZT REGISTRIEREN
+              Jetzt registrieren
             </button>
             <p class="info-text">
               Bereits registriert?
@@ -585,22 +586,22 @@
             </div>
 
             <div class="hero-welcome-text">
-              <span class="welcome-label">PLAYER PROFILE</span>
-              <h1 id="dash-username" class="fc-gold">LADE PROFIL...</h1>
+              <span class="welcome-label">Player Profile</span>
+              <h1 id="dash-username" class="fc-gold">Lade Profil...</h1>
             </div>
           </div>
 
           <div class="stats-banner">
             <div class="stat-box">
-              <span>AVERAGE</span>
+              <span>Average</span>
               <strong id="dash-avg">--</strong>
             </div>
             <div class="stat-box">
-              <span>HIGHEST OUT</span>
+              <span>Highest Out</span>
               <strong id="dash-best">--</strong>
             </div>
             <div class="stat-box">
-              <span>OFFENE EVENTS</span>
+              <span>Offene Events</span>
               <strong id="dash-wins">0</strong>
             </div>
           </div>
@@ -612,7 +613,7 @@
             >
               <div class="tile-icon">🎯</div>
               <div class="tile-content">
-                <h3 id="match-tile-title">SPIEL STARTEN</h3>
+                <h3 id="match-tile-title">Spiel starten</h3>
                 <p id="match-tile-text">X01 Counter & Training</p>
               </div>
               <div class="tile-arrow">→</div>
@@ -625,7 +626,7 @@
             >
               <div class="tile-icon">📊</div>
               <div class="tile-content">
-                <h3>STATISTIKEN</h3>
+                <h3>Statistiken</h3>
                 <p>Deine Entwicklung ansehen</p>
               </div>
               <div class="tile-arrow">→</div>
@@ -634,7 +635,7 @@
             <div id="btn-dashboard-tournaments" class="action-tile">
               <div class="tile-icon">🏆</div>
               <div class="tile-content">
-                <h3>TURNIERE</h3>
+                <h3>Turniere</h3>
                 <p id="dash-tournament-count">Deine Events verwalten</p>
               </div>
               <div class="tile-arrow">→</div>
@@ -678,7 +679,7 @@
           "
         >
           <button class="primary" onclick="showView('view-setup')">
-            + NEUES EVENT STARTEN
+            Neues Event starten
           </button>
         </div>
 
@@ -687,7 +688,7 @@
       </div>
 
       <div id="view-profile" class="view">
-        <h2>👤 <span>Profil Einstellungen</span></h2>
+        <h2><span>Profil Einstellungen</span></h2>
         <div
           style="
             background: rgba(255, 255, 255, 0.05);
@@ -727,7 +728,7 @@
               margin-bottom: 5px;
               text-align: left;
             "
-            >E-MAIL ADRESSE ÄNDERN</label
+            >E-Mail-Adresse ändern</label
           >
           <input type="text" id="profile-email" placeholder="Neue E-Mail" />
           <button
@@ -735,7 +736,7 @@
             style="margin-bottom: 25px; padding: 10px"
             onclick="updateUserEmail()"
           >
-            E-MAIL AKTUALISIEREN
+            E-Mail aktualisieren
           </button>
 
           <label
@@ -746,7 +747,7 @@
               margin-bottom: 5px;
               text-align: left;
             "
-            >PASSWORT ÄNDERN</label
+            >Passwort ändern</label
           >
           <input
             type="password"
@@ -758,7 +759,7 @@
             style="padding: 10px"
             onclick="updateUserPassword()"
           >
-            PASSWORT AKTUALISIEREN
+            Passwort aktualisieren
           </button>
           <p
             id="profile-msg"
@@ -783,7 +784,7 @@
               background: rgba(231, 76, 60, 0.05);
             "
           >
-            ABMELDEN
+            Abmelden
           </button>
         </div>
       </div>
@@ -839,7 +840,7 @@
       </div>
 
       <div id="view-setup" class="view">
-        <h2 style="margin-top: 20px">🏆 <span>Event Setup</span></h2>
+        <h2 style="margin-top: 20px"><span>Event Setup</span></h2>
 
         <div
           style="
@@ -871,7 +872,7 @@
           ></textarea>
 
           <button class="primary" onclick="generateEvent()">
-            TURNIER JETZT STARTEN
+            Turnier jetzt starten
           </button>
         </div>
       </div>
@@ -884,7 +885,7 @@
           <div id="league-table-area"></div>
           <div id="records-area" style="display: none">
             <div class="section-title">
-              ⭐ Bestleistungen (Tippen: +1 | Zahl: -1)
+              Bestleistungen (Tippen: +1 | Zahl: -1)
             </div>
             <p class="records-hint">
               Mit „Spielen“ zählen 180er, Finishes ab 100 und 501-Legs bis 18
@@ -895,9 +896,9 @@
                 <thead>
                   <tr>
                     <th style="text-align: left">Spieler</th>
-                    <th>HIGHSCORE</th>
-                    <th>HIGHFINISH</th>
-                    <th>SHORTLEG</th>
+                    <th>Highscore</th>
+                    <th>Highfinish</th>
+                    <th>Shortleg</th>
                   </tr>
                 </thead>
                 <tbody id="records-body"></tbody>
@@ -913,7 +914,7 @@
 
     <div id="checkout-modal" class="modal-overlay">
       <div class="modal-content">
-        <h3>CHECKOUT MIT DART...</h3>
+        <h3>Checkout mit Dart ...</h3>
         <div class="checkout-options">
           <button onclick="confirmCheckout(1)">1</button>
           <button onclick="confirmCheckout(2)">2</button>
@@ -936,7 +937,7 @@
 
     <div id="double-attempt-modal" class="modal-overlay">
       <div class="modal-content">
-        <h3>DARTS AUF DOPPEL?</h3>
+        <h3>Darts auf Doppel?</h3>
         <div class="checkout-options">
           <button onclick="confirmDoubleAttempts(0)">0</button>
           <button onclick="confirmDoubleAttempts(1)">1</button>
@@ -962,7 +963,7 @@
     >
       <div class="match-summary-card">
         <div class="summary-trophy">🏆</div>
-        <div class="summary-label">MATCH BEENDET</div>
+        <div class="summary-label">Match beendet</div>
         <h2 class="summary-winner" id="summary-winner-name">-</h2>
         <div class="summary-meta" id="summary-match-meta">-</div>
 

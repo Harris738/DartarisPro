@@ -2,7 +2,7 @@
 //
 // WICHTIG: VERSION bei jeder Veröffentlichung erhöhen, sonst bleibt auf
 // installierten Geräten die alte Version. Neue Dateien in APP_FILES eintragen.
-const VERSION = "3.4.0";
+const VERSION = "3.5.0";
 
 // Nur ändern, wenn sich vorhandene Ansagen in sounds/ geändert haben
 const SOUND_CACHE = "fc-sounds-1";
@@ -18,6 +18,17 @@ const APP_FILES = [
   "CSS/stats.css",
   "CSS/training.css",
   "CSS/cricket.css",
+  "CSS/design.css",
+  "fonts/barlow-400-ext.woff2",
+  "fonts/barlow-400.woff2",
+  "fonts/barlow-500-ext.woff2",
+  "fonts/barlow-500.woff2",
+  "fonts/barlow-600-ext.woff2",
+  "fonts/barlow-600.woff2",
+  "fonts/barlow-condensed-500-ext.woff2",
+  "fonts/barlow-condensed-500.woff2",
+  "fonts/barlow-condensed-600-ext.woff2",
+  "fonts/barlow-condensed-600.woff2",
   "Logik/app.js",
   "Logik/auth.js",
   "Logik/bot.js",

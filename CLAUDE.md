@@ -29,6 +29,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/training.js` | Trainingsmodi: Regeln und Auswertung, ohne Oberfläche und Datenbank |
 | `Logik/training-view.js`, `CSS/training.css` | Training spielen, laufenden Durchgang sichern, Stile der Spielauswahl |
 | `Logik/stats-view.js`, `CSS/stats.css` | Statistikseite: Übersicht, Scoring, Doppel, Spiele |
+| `CSS/design.css` | Aussehen der ganzen App (Schwarz & Gold), lädt nach allen anderen Stilen |
+| `fonts/` | Schriften Barlow und Barlow Condensed (OFL), für den Start ohne Internet |
 | `Logik/auth.js` | Login, Registrierung, Profil |
 | `Logik/config.js` | Firebase-Start, `ownEntries()` für Abfragen eigener Daten |
 | `Logik/ui.js` | `esc()`, `toast()`, `askConfirm()`, Standard-Profilbild |
@@ -72,6 +74,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Version bei jeder Veröffentlichung erhöhen:** `VERSION` in `sw.js`. Sonst behalten installierte Geräte die alte Version. Neue Dateien dort in `APP_FILES` eintragen, geänderte Ansagen brauchen ein neues `SOUND_CACHE`. `?v=` in `index.html` gibt es nicht mehr. Bei einem Firebase-Update die Version in `config.js`, `auth.js` und `sw.js` gemeinsam ändern.
 - **Service Worker läuft nicht auf `localhost` und `127.0.0.1`**, damit Live Server immer die aktuellen Dateien zeigt. Zum Testen `http://app.localhost:PORT` verwenden.
 - **Matches nur über `queueMatch()` speichern** (`outbox.js`). Die feste ID verhindert doppelte Einträge.
+- **Aussehen nur in `CSS/design.css` ändern:** Dort stehen Farben, Flächen, Knöpfe und Schriften als Variablen, die anderen CSS-Dateien regeln den Aufbau. Volles Gold bekommt nur, was gerade zählt: wichtigster Knopf, Spieler am Zug, Auswahl. Linien-Symbole statt Emojis, normale Schreibweise statt Großbuchstaben. Bei Änderungen am Aussehen darf keine Funktion oder Auswahl verloren gehen.
 - **Turniere brauchen Internet:** Funktionen, die sie laden oder ändern, beginnen mit `requireOnline()`.
 
 ## Fertig (Stufe 1, auf `main`)
@@ -134,10 +137,17 @@ Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Regeln in 630 Zuf
 
 Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
 
+## Fertig (neues Aussehen, auf `main`)
+
+- Schwarz & Gold mit Metallglanz auf allen Seiten, eigene Schrift, goldener Verlauf unter der Formkurve
+- × im Menü ist wieder erreichbar, auf kleinen Handys bleibt die Zeile „… ist am Zug“ frei
+
+Geprüft in Chrome (iPhone-, Tablet- und PC-Breite) mit nachgebauter Datenbank, alle Bedienelemente mit der Fassung davor verglichen. Auf dem Handy noch nicht geprüft.
+
 ## Als Nächstes
 
 1. **Stufe 4, Teil 2:** Mit dem Nutzer als Entwurf abgestimmt:
-   - DartBot für Cricket: eigene Zielwahl, Stufen über MPR einstellen
+   - DartBot für Cricket (vom Nutzer aufgeschoben): eigene Zielwahl, Stufen über MPR einstellen
 2. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
 
 ## Offene Fragen

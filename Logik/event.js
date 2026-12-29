@@ -239,7 +239,7 @@ function playRow(path, m) {
     return `<div class="play-row">⏳ ${esc(waiting.s1)} : ${esc(waiting.s2)} wird eingetragen</div>`;
   }
   if (!isPlayable(m)) return "";
-  return `<div class="play-row"><button type="button" class="play-btn" data-path="${esc(path)}" data-p1="${esc(m.p1)}" data-p2="${esc(m.p2)}">🎯 Spielen</button></div>`;
+  return `<div class="play-row"><button type="button" class="play-btn" data-path="${esc(path)}" data-p1="${esc(m.p1)}" data-p2="${esc(m.p2)}">Spielen</button></div>`;
 }
 
 const eventView = document.getElementById("view-event");
@@ -373,7 +373,7 @@ function renderLeague(ev) {
 
   if (!ev.finals || !ev.finals.unlocked) {
     document.getElementById("schedule-content").innerHTML +=
-      `<button class="primary" onclick="unlockLeagueFinals()">🏆 FINALTURNIER STARTEN</button>`;
+      `<button class="primary" onclick="unlockLeagueFinals()">Finalturnier starten</button>`;
     document.getElementById("final-area").innerHTML = "";
   } else {
     renderFinalMatches(ev.finals);
@@ -488,7 +488,7 @@ function renderFinalMatches(f) {
                     <span class="player-name right">${esc(f[key].p2)}</span>
                 </div>
                 ${playRow(`finals/${key}`, f[key])}
-                <div class="match-info-label">HALBFINALE ${i + 1}</div>
+                <div class="match-info-label">Halbfinale ${i + 1}</div>
             </div>`,
     )
     .join("");
@@ -496,7 +496,7 @@ function renderFinalMatches(f) {
   document.getElementById("final-area").innerHTML = `
     <div class="finals-container">
         <div class="finals-header">
-            <span class="finals-title">🔥 DER FINALTAG</span>
+            <span class="finals-title">Der Finaltag</span>
         </div>
 
         <div class="finals-main-section">
@@ -514,7 +514,7 @@ function renderFinalMatches(f) {
                     <span class="player-name right" style="font-size: 1.3rem; color: var(--gold);">${esc(f.final.p2)}</span>
                 </div>
                 ${playRow("finals/final", f.final)}
-                <div class="match-info-label" style="font-size: 1rem;">🏆 FINALE 🏆</div>
+                <div class="match-info-label" style="font-size: 1rem;">Finale</div>
             </div>
 
         </div>
@@ -522,7 +522,7 @@ function renderFinalMatches(f) {
         <div style="text-align: center; margin-top: 30px;">
             <button style="color:var(--danger); background:none; border:1px solid var(--danger); padding: 8px 15px; border-radius: 8px; cursor:pointer; font-size:0.8rem; opacity: 0.7;" 
                     onclick="resetFinals()">
-                ❌ FINALTAG ABBRECHEN
+                Finaltag abbrechen
             </button>
         </div>
     </div>`;
@@ -569,7 +569,7 @@ window.resetFinals = async () => {
   }
 };
 function renderKO(rounds) {
-  let h = `<h2 style="text-align:center; color:var(--gold);">🏆 TURNIER-BAUM</h2>`;
+  let h = `<h2 style="text-align:center; color:var(--gold);">Turnier-Baum</h2>`;
   Object.keys(rounds)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     .forEach((r) => {

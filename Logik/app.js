@@ -151,10 +151,10 @@ function renderEvents() {
       <div onclick="window.openEvent('${id}')" style="cursor:pointer; flex:1;">
         <div style="font-weight:bold; font-size:1rem; color:#fff;">${esc(event.name)}</div>
         <div style="font-size:0.65rem; color:var(--gold); margin-top:4px;">
-          ${esc(event.mode.toUpperCase())} • ${event.players.length} SPIELER
+          ${esc(event.mode.toUpperCase())} • ${event.players.length} Spieler
         </div>
       </div>
-      <button class="btn-delete" onclick="window.deleteEvent('${id}')">LÖSCHEN</button>
+      <button class="btn-delete" onclick="window.deleteEvent('${id}')">Löschen</button>
     `;
     list.appendChild(item);
   });
@@ -225,27 +225,27 @@ window.showView = function (viewId) {
   if (headerTitle) {
     const titles = {
       "view-dashboard":
-        '<span class="gold-part">FLIGHTCLUB</span><span class="white-part">PRO</span>',
+        '<span class="gold-part">FlightClub</span><span class="white-part">Pro</span>',
       "view-counter":
-        '<span class="gold-part">DART</span><span class="white-part">COUNTER</span>',
+        '<span class="gold-part">Dart</span><span class="white-part">Counter</span>',
       "view-games":
-        '<span class="gold-part">NEUES</span><span class="white-part">SPIEL</span>',
+        '<span class="gold-part">Neues</span><span class="white-part">Spiel</span>',
       "view-cricket":
-        '<span class="gold-part">DART</span><span class="white-part">CRICKET</span>',
+        '<span class="gold-part">Dart</span><span class="white-part">Cricket</span>',
       "view-training":
-        '<span class="gold-part">DART</span><span class="white-part">TRAINING</span>',
+        '<span class="gold-part">Dart</span><span class="white-part">Training</span>',
       "view-creator":
-        '<span class="gold-part">EVENT</span><span class="white-part">MANAGER</span>',
+        '<span class="gold-part">Event</span><span class="white-part">Manager</span>',
       "view-profile":
-        '<span class="gold-part">MEIN</span><span class="white-part">PROFIL</span>',
+        '<span class="gold-part">Mein</span><span class="white-part">Profil</span>',
       "view-event":
-        '<span class="gold-part">LIVE</span><span class="white-part">TURNIER</span>',
+        '<span class="gold-part">Live</span><span class="white-part">Turnier</span>',
       "counter-arena":
-        '<span class="gold-part">DART</span><span class="white-part">ARENA</span>',
+        '<span class="gold-part">Dart</span><span class="white-part">Arena</span>',
       "view-stats":
-        '<span class="gold-part">PRO</span><span class="white-part">STATS</span>',
+        '<span class="gold-part">Pro</span><span class="white-part">Stats</span>',
     };
-    headerTitle.innerHTML = titles[viewId] || "FLIGHTCLUB PRO";
+    headerTitle.innerHTML = titles[viewId] || "FlightClub Pro";
   }
 
   // --- BUTTON LOGIK ---

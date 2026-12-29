@@ -104,13 +104,13 @@ window.openSetup = (game) => {
     .getElementById("counter-setup")
     .classList.toggle("is-tournament", game === "tournament");
   document.getElementById("setup-title").innerText = {
-    x01: "MATCH SETUP",
-    cricket: "CRICKET SETUP",
-    tournament: "TURNIERSPIEL",
+    x01: "Match-Setup",
+    cricket: "Cricket-Setup",
+    tournament: "Turnierspiel",
   }[game];
   document.getElementById("setup-settings-label").innerText = isCricket
-    ? "LEGS ZUM SIEG"
-    : "SPIELEINSTELLUNGEN";
+    ? "Legs zum Sieg"
+    : "Spieleinstellungen";
   if (!isCricket) {
     // In Cricket sind andere Werte möglich: 4 Freunde, gerade Zahl bei Best of
     if (selectedPlayers.length > getMaxHumanPlayers()) {
@@ -152,12 +152,12 @@ function renderTournamentPanel() {
   document.getElementById("tournament-panel").innerHTML = `
     <div class="tm-event">${esc(eventName)}</div>
     <div class="tm-players">${esc(p1)} <span>gegen</span> ${esc(p2)}</div>
-    <div class="fc-setting-label">WER WIRFT AN?</div>
+    <div class="fc-setting-label">Wer wirft an?</div>
     <div class="fc-toggle-row">
       ${button("starter", "p1", p1, tournamentStarter === "p1")}
       ${button("starter", "p2", p2, tournamentStarter === "p2")}
     </div>
-    <div class="fc-setting-label">WER BIST DU?</div>
+    <div class="fc-setting-label">Wer bist du?</div>
     <div class="fc-toggle-row tm-self">
       ${button("self", "p1", p1, tournamentSelf === "p1")}
       ${button("self", "p2", p2, tournamentSelf === "p2")}
@@ -765,9 +765,9 @@ function updateMatchTile() {
   const active = window.hasActiveMatch();
   const training = active ? null : trainingStatus();
   const cricket = active ? null : cricketStatus();
-  let title = "SPIEL STARTEN";
-  if (active || cricket) title = "MATCH FORTSETZEN";
-  else if (training) title = "TRAINING FORTSETZEN";
+  let title = "Spiel starten";
+  if (active || cricket) title = "Match fortsetzen";
+  else if (training) title = "Training fortsetzen";
   document.getElementById("match-tile-title").innerText = title;
   document.getElementById("match-tile-text").innerText = active
     ? dartGame.players.map((p) => `${p.name} ${p.score}`).join(" • ")
