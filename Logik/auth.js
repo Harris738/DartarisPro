@@ -17,6 +17,7 @@ import {
   onValue,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import { DEFAULT_AVATAR, toast, askConfirm } from "./ui.js";
+import { readCache, clearCache, cachedPhoto } from "./cache.js";
 
 // EXPORT: Damit counter.js und andere Dateien wissen, wer eingeloggt ist
 export let currentUser = null;
@@ -93,6 +94,7 @@ window.forgotPassword = () => {
 
 window.handleLogout = async () => {
   if (await askConfirm("Möchtest du dich wirklich abmelden?", "Abmelden")) {
+    if (currentUser) clearCache(currentUser.uid);
     signOut(auth)
       .then(() => {
         location.reload();
@@ -119,29 +121,23 @@ onAuthStateChanged(auth, (user) => {
 
     //  Name aus Profil oder DB laden
     const dashNameEl = document.getElementById("dash-username");
-    if (dashNameEl) dashNameEl.innerText = user.displayName || "User";
+    if (dashNameEl) {
+      dashNameEl.innerText =
+        readCache(user.uid, "profile")?.username || user.displayName || "User";
+    }
 
     // Echtzeit-Update für den Namen aus der DB (falls geändert)
     onValue(ref(db, `users/${user.uid}/username`), (snap) => {
       if (snap.exists() && dashNameEl) dashNameEl.innerText = snap.val();
     });
 
-    //  Foto laden (Header & Dashboard)
-    get(ref(db, `users/${user.uid}/photo`)).then((snap) => {
-      const photoData = snap.val();
-      const displayImg = photoData
-        ? photoData
-        : user.photoURL
-          ? user.photoURL
-          : DEFAULT_AVATAR;
-
-      if (document.getElementById("profile-img-preview"))
-        document.getElementById("profile-img-preview").src = displayImg;
-      if (document.getElementById("header-profile-img"))
-        document.getElementById("header-profile-img").src = displayImg;
-      if (document.getElementById("dash-img"))
-        document.getElementById("dash-img").src = displayImg;
-    });
+    //  Foto laden (Header & Dashboard), ohne Internet das zuletzt bekannte
+    showPhoto(cachedPhoto(user.uid) || user.photoURL || DEFAULT_AVATAR);
+    get(ref(db, `users/${user.uid}/photo`))
+      .then((snap) => {
+        if (snap.exists()) showPhoto(snap.val());
+      })
+      .catch((error) => console.warn("Profilbild nicht geladen:", error));
 
     if (window.showView) window.showView("view-dashboard");
     if (window.initDashboard) window.initDashboard();
@@ -155,6 +151,18 @@ onAuthStateChanged(auth, (user) => {
   if (window.showView) hideLoader();
   else window.addEventListener("load", hideLoader, { once: true });
 });
+
+function showPhoto(src) {
+  ["profile-img-preview", "header-profile-img", "dash-img"].forEach((id) => {
+    const img = document.getElementById(id);
+    if (!img) return;
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = DEFAULT_AVATAR;
+    };
+    img.src = src;
+  });
+}
 
 function hideLoader() {
   const loader = document.getElementById("app-loader");

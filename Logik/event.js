@@ -1,6 +1,7 @@
 import { db, auth, ref, push, get, update, remove, set } from "./config.js";
 import { currentUser } from "./auth.js";
 import { esc, toast, askConfirm } from "./ui.js";
+import { isOnline } from "./online.js";
 
 // Variable für das aktuell geöffnete Event (wird innerhalb dieser Datei genutzt)
 let currentId = null;
@@ -21,6 +22,11 @@ const reportError = (message) => (error) => {
 const loadFailed = reportError("Turnier konnte nicht geladen werden.");
 const saveFailed = reportError("Turnier konnte nicht gespeichert werden.");
 
+function requireOnline(message = "Turniere brauchen eine Internetverbindung.") {
+  if (!isOnline()) toast(message, "error");
+  return isOnline();
+}
+
 // Sieger eines Matches. null, solange ein Ergebnis fehlt oder Gleichstand ist.
 function getWinner(m) {
   const s1 = parseInt(m.s1),
@@ -38,6 +44,7 @@ function warnIfDraw(m) {
 
 // --- 3. EVENT-MANAGER LOGIK (Aus all_events) ---
 window.generateEvent = () => {
+  if (!requireOnline()) return;
   const name = document.getElementById("event-name").value;
   const mode = document.getElementById("event-mode").value;
   const players = document
@@ -149,6 +156,7 @@ window.toggleGroupOptions = () => {
 };
 
 window.deleteEvent = async (id) => {
+  if (!requireOnline()) return;
   if (await askConfirm("Event wirklich löschen?", "Löschen", "Abbrechen")) {
     remove(ref(db, "all_events/" + id)).catch(
       reportError("Turnier konnte nicht gelöscht werden."),
@@ -205,6 +213,7 @@ function checkAllFreilosLocally(rounds) {
 }
 
 window.openEvent = (id) => {
+  if (!requireOnline()) return;
   currentId = id;
   showView("view-event");
 
@@ -330,6 +339,7 @@ function renderLeague(ev) {
   updateOnlyStatsAndRecords(ev);
 }
 window.modRec = (playerIndex, type, val) => {
+  if (!requireOnline()) return;
   const player = currentPlayers[playerIndex];
   if (!player || !type || !currentId) return;
 
@@ -364,6 +374,7 @@ window.toggleDay = (idx) => {
   document.getElementById(`arrow-${idx}`).textContent = isActive ? "▲" : "▼";
 };
 window.updateScore = (dIdx, mIdx, side, val) => {
+  if (!requireOnline("Offline: Ergebnis wurde nicht gespeichert.")) return;
   update(ref(db, `all_events/${currentId}/days/${dIdx}/matches/${mIdx}`), {
     [side]: val,
   }).catch(saveFailed);
@@ -401,6 +412,7 @@ window.updateScore = (dIdx, mIdx, side, val) => {
   }).catch(loadFailed);
 };
 window.unlockLeagueFinals = () => {
+  if (!requireOnline()) return;
   get(ref(db, "all_events/" + currentId)).then((snap) => {
     const [p1, p2, p3, p4] = calculateTable(snap.val()).map((s) => s.name);
     // Ab 4 Spielern mit Halbfinale, sonst direktes Finale der ersten beiden
@@ -471,6 +483,7 @@ function renderFinalMatches(f) {
     </div>`;
 }
 window.updateF = (m, s, v) => {
+  if (!requireOnline("Offline: Ergebnis wurde nicht gespeichert.")) return;
   const finalsRef = ref(db, `all_events/${currentId}/finals`);
   update(ref(db, `all_events/${currentId}/finals/${m}`), { [s]: v })
     .then(() => get(finalsRef))
@@ -493,6 +506,7 @@ window.updateF = (m, s, v) => {
     .catch(saveFailed);
 };
 window.resetFinals = async () => {
+  if (!requireOnline()) return;
   if (await askConfirm("Finaltag wirklich abbrechen?")) {
     // Referenz zum Firebase-Pfad
     const finalRef = ref(db, `all_events/${currentId}/finals`);
@@ -522,6 +536,7 @@ function renderKO(rounds) {
   document.getElementById("ko-container").innerHTML = h;
 }
 window.updateKO = (r, i, s, v) => {
+  if (!requireOnline("Offline: Ergebnis wurde nicht gespeichert.")) return;
   const roundsPath = `all_events/${currentId}/koRounds`;
   update(ref(db, `${roundsPath}/${r}/${i}`), { [s]: v })
     .then(() => get(ref(db, roundsPath)))

@@ -1,4 +1,4 @@
-import { db, auth, ref, push, get, update, onValue } from "./config.js";
+import { db, auth, ref, onValue } from "./config.js";
 import { currentUser } from "./auth.js";
 import { DEFAULT_AVATAR, esc, toast, askConfirm } from "./ui.js";
 import {
@@ -14,6 +14,8 @@ import {
   encodeLog,
 } from "./game.js";
 import { DARTBOT_LEVELS, throwBotVisit } from "./bot.js";
+import { queueMatch } from "./outbox.js";
+import { readCache, cachedPhoto } from "./cache.js";
 
 // ---Variablen für das Dart-Spiel---
 let dartGame = null;
@@ -402,9 +404,13 @@ window.addEventListener("touchstart", () => unlockAudioContext(), {
 auth.onAuthStateChanged((user) => {
   if (user) {
     currentUserData = {
-      name: user.displayName || "Mein Profil",
-      photoURL: null,
+      name:
+        readCache(user.uid, "profile")?.username ||
+        user.displayName ||
+        "Mein Profil",
+      photoURL: cachedPhoto(user.uid) || DEFAULT_AVATAR,
     };
+    updateHostData(); // sofort, denn offline antwortet die Datenbank nicht
     restoreMatch(user.uid);
 
     onValue(ref(db, `users/${user.uid}/photo`), (snapshot) => {
@@ -930,7 +936,9 @@ window.resetDartGame = async () => {
     "Weiterspielen",
   );
   if (!confirmed || !window.hasActiveMatch()) return;
-  saveHostRecords(dartGame);
+  if (currentUser) {
+    queueMatch(currentUser.uid, { records: hostRecords(dartGame) });
+  }
   clearSavedMatch();
   endMatchSession();
   window.showView("view-counter");
@@ -1066,6 +1074,13 @@ const matchModeLabel = () =>
 
 function finishMatch(winner) {
   matchEnded = true;
+  // Erst in die Warteschlange, dann das laufende Match löschen
+  if (currentUser) {
+    queueMatch(currentUser.uid, {
+      stats: matchStats(winner),
+      records: hostRecords(dartGame),
+    });
+  }
   clearSavedMatch();
   stopAudioKeepAlive();
   updateActiveUI(false);
@@ -1078,39 +1093,21 @@ function finishMatch(winner) {
     ],
     true,
   );
-  saveHostRecords(dartGame);
-  saveMatchStats(winner);
   showMatchSummary(winner);
 }
 
-function reportSaveError(error) {
-  console.error("Speichern fehlgeschlagen:", error);
-  toast("Statistik konnte nicht gespeichert werden.", "error");
-}
-
 // Profil-Rekorde: höchstes Finish und bestes Leg (getrennt nach 501 und 301)
-function saveHostRecords(game) {
-  if (!currentUser || game.hostLegs.length === 0) return;
-  const userRef = ref(db, "users/" + currentUser.uid);
-  const legKey = `bestLeg${game.startScore}`;
-  const bestFinish = Math.max(...game.hostLegs.map((l) => l.finish));
-  const bestLeg = Math.min(...game.hostLegs.map((l) => l.darts));
-
-  get(userRef)
-    .then((snapshot) => {
-      const userData = snapshot.val() || {};
-      const changes = {};
-      if (bestFinish > (userData.highFinish || 0)) {
-        changes.highFinish = bestFinish;
-      }
-      if (bestLeg < (userData[legKey] || Infinity)) changes[legKey] = bestLeg;
-      if (Object.keys(changes).length > 0) return update(userRef, changes);
-    })
-    .catch(reportSaveError);
+function hostRecords(game) {
+  if (game.hostLegs.length === 0) return null;
+  return {
+    highFinish: Math.max(...game.hostLegs.map((l) => l.finish)),
+    [`bestLeg${game.startScore}`]: Math.min(
+      ...game.hostLegs.map((l) => l.darts),
+    ),
+  };
 }
 
-function saveMatchStats(winner) {
-  if (!currentUser) return;
+function matchStats(winner) {
   const host = dartGame.players[0];
   const hostWon = winner === host;
   const outShort = dartGame.outMode === "single" ? "SO" : "DO";
@@ -1119,7 +1116,7 @@ function saveMatchStats(winner) {
     .join(":");
   const training = dartGame.players.length > 1 ? "" : "Training ";
 
-  push(ref(db, "user_stats"), {
+  return {
     v: 2, // ab Version 2 zählen überworfene Aufnahmen im Average mit
     uid: currentUser.uid,
     name: `${matchModeLabel()} • ${dartGame.startScore} (${outShort}) — ${training}${scoreString}`,
@@ -1140,7 +1137,7 @@ function saveMatchStats(winner) {
     createdAt: Date.now(),
     checkoutDart: host.lastCheckoutDart,
     log: encodeLog(dartGame.log),
-  }).catch(reportSaveError);
+  };
 }
 
 // --- MATCH-SUMMARY FUNKTIONEN ---

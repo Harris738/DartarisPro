@@ -7,10 +7,14 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
     <title>FlightClub Pro Manager</title>
-    <link rel="stylesheet" href="CSS/base.css?v=14" />
-    <link rel="stylesheet" href="CSS/components.css?v=14" />
-    <link rel="stylesheet" href="CSS/views.css?v=14" />
-    <link rel="stylesheet" href="CSS/arena.css?v=14" />
+    <link rel="stylesheet" href="CSS/base.css" />
+    <link rel="stylesheet" href="CSS/components.css" />
+    <link rel="stylesheet" href="CSS/views.css" />
+    <link rel="stylesheet" href="CSS/arena.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#0d0d0d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="FlightClub" />
     <link rel="apple-touch-icon" href="icons/icon-180.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
@@ -100,6 +104,13 @@
         </div>
       </div>
     </header>
+    <div class="offline-hint">
+      Offline<span class="offline-detail"> – letzter Stand</span>
+    </div>
+    <div class="update-hint">
+      <span>Neue Version verfügbar</span>
+      <button type="button" id="update-btn">Aktualisieren</button>
+    </div>
     <div
       id="sidebar-overlay"
       class="sidebar-overlay"
@@ -943,8 +954,9 @@
 
     <script type="module" src="Logik/config.js"></script>
     <script type="module" src="Logik/auth.js"></script>
-    <script type="module" src="Logik/counter.js?v=13"></script>
-    <script type="module" src="Logik/event.js?v=11"></script>
-    <script type="module" src="Logik/app.js?v=13"></script>
+    <script type="module" src="Logik/counter.js"></script>
+    <script type="module" src="Logik/event.js"></script>
+    <script type="module" src="Logik/app.js"></script>
+    <script type="module" src="Logik/pwa.js"></script>
   </body>
 </html>

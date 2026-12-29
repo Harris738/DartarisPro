@@ -1,6 +1,8 @@
-import { db, auth, ref, onValue, get, ownEntries } from "./config.js";
+import { db, auth, ref, onValue, ownEntries } from "./config.js";
 import { currentUser, authReady } from "./auth.js";
 import { esc, toast } from "./ui.js";
+import { pendingEntries, betterRecords } from "./outbox.js";
+import { readCache, writeCache } from "./cache.js";
 
 // Meldet abgelehnte oder fehlgeschlagene Abfragen (nicht beim Abmelden)
 const loadFailed = (error) => {
@@ -18,86 +20,133 @@ function matchesForTotals(matches) {
   return current.length > 0 ? current : matches;
 }
 
+// --- DATEN DES NUTZERS ---
+// Zuerst der letzte Stand vom Gerät, danach laufend aktuell aus Firebase.
+// null heißt: noch nichts geladen.
+let profile = null;
+let matches = null;
+let events = null;
+
+// Gespeicherte und noch nicht übertragene Matches (waiting) zusammen
+function allMatches() {
+  const all = { ...matches };
+  Object.entries(pendingEntries(currentUser.uid)).forEach(([id, entry]) => {
+    if (entry.stats) all[id] = { ...entry.stats, waiting: true };
+  });
+  return Object.values(all);
+}
+
+// Profil mit den Rekorden, die noch nicht übertragen sind
+const currentProfile = () =>
+  Object.values(pendingEntries(currentUser.uid)).reduce(
+    (merged, entry) => ({ ...merged, ...betterRecords(merged, entry.records) }),
+    profile || {},
+  );
+
 // --- DASHBOARD INITIALISIERUNG ---
 // Diese Funktion wird von auth.js aufgerufen, sobald der User eingeloggt ist
 window.initDashboard = () => {
   if (!currentUser) return;
+  const { uid } = currentUser;
 
-  // 1. REKORDE (High Finish)
-  onValue(ref(db, "users/" + currentUser.uid), (snap) => {
-    const userData = snap.val();
-    const dashBestEl = document.getElementById("dash-best");
-    if (dashBestEl) {
-      dashBestEl.innerText =
-        userData && userData.highFinish ? userData.highFinish : "--";
-    }
-  }, loadFailed);
+  profile = readCache(uid, "profile");
+  matches = readCache(uid, "matches");
+  events = readCache(uid, "events");
+  renderMatchData();
+  if (events) renderEvents();
 
-  // 2. GESAMT-AVERAGE
-  onValue(ownEntries("user_stats", currentUser.uid), (snap) => {
-    const data = snap.val();
-    const dashAvgEl = document.getElementById("dash-avg");
-    let totalAvg = 0;
-    let countAvg = 0;
-    if (data) {
-      matchesForTotals(Object.values(data)).forEach((stat) => {
-        if (stat.uid === currentUser.uid && stat.finalAvg) {
-          totalAvg += stat.finalAvg;
-          countAvg++;
-        }
-      });
-    }
-    if (dashAvgEl) {
-      dashAvgEl.innerText =
-        countAvg > 0 ? (totalAvg / countAvg).toFixed(2) : "--";
-    }
-  }, loadFailed);
+  onValue(
+    ref(db, "users/" + uid),
+    (snap) => {
+      profile = snap.val() || {};
+      writeCache(uid, "profile", profile);
+      renderMatchData();
+    },
+    loadFailed,
+  );
 
-  // 3. EVENT-LISTE (Turniere auf dem Dashboard)
-  onValue(ownEntries("all_events", currentUser.uid), (snap) => {
-    const data = snap.val();
-    const dashWinsEl = document.getElementById("dash-wins");
-    const list = document.getElementById("tournament-list");
-    const statTotal = document.getElementById("stat-total-events");
+  onValue(
+    ownEntries("user_stats", uid),
+    (snap) => {
+      matches = snap.val() || {};
+      // Der Wurfverlauf (log) wird für die Anzeige nicht gebraucht
+      const withoutLogs = Object.entries(matches).map(
+        ([id, { log, ...match }]) => [id, match],
+      );
+      writeCache(uid, "matches", Object.fromEntries(withoutLogs));
+      renderMatchData();
+    },
+    loadFailed,
+  );
 
-    if (!data) {
-      if (dashWinsEl) dashWinsEl.innerText = "0";
-      if (statTotal) statTotal.innerText = "0";
-      if (list)
-        list.innerHTML =
-          "<p style='opacity:0.5; text-align:center;'>Keine Events gefunden.</p>";
-      return;
-    }
-
-    const myEventIds = Object.keys(data).filter(
-      (id) => data[id].uid === currentUser.uid,
-    );
-    if (dashWinsEl) dashWinsEl.innerText = myEventIds.length;
-    if (statTotal) statTotal.innerText = myEventIds.length;
-
-    if (list) {
-      list.innerHTML = "";
-      const myEventsData = myEventIds
-        .map((id) => ({ id, ...data[id] }))
-        .sort((a, b) => b.createdAt - a.createdAt);
-
-      myEventsData.forEach((event) => {
-        const item = document.createElement("div");
-        item.className = "tournament-item";
-        item.innerHTML = `
-          <div onclick="window.openEvent('${event.id}')" style="cursor:pointer; flex:1;">
-            <div style="font-weight:bold; font-size:1rem; color:#fff;">${esc(event.name)}</div>
-            <div style="font-size:0.65rem; color:var(--gold); margin-top:4px;">
-              ${esc(event.mode.toUpperCase())} • ${event.players ? event.players.length : 0} SPIELER
-            </div>
-          </div>
-          <button class="btn-delete" onclick="window.deleteEvent('${event.id}')">LÖSCHEN</button>
-        `;
-        list.appendChild(item);
-      });
-    }
-  }, loadFailed);
+  onValue(
+    ownEntries("all_events", uid),
+    (snap) => {
+      // Nur was die Liste zeigt, der Spielplan wird beim Öffnen geladen
+      const list = Object.entries(snap.val() || {}).map(
+        ([id, { name, mode, players, createdAt }]) => [
+          id,
+          { name, mode, players: players || [], createdAt },
+        ],
+      );
+      events = Object.fromEntries(list);
+      writeCache(uid, "events", events);
+      renderEvents();
+    },
+    loadFailed,
+  );
 };
+
+// Alles, was von Matches und Rekorden abhängt
+function renderMatchData() {
+  if (!currentUser) return;
+  document.getElementById("dash-best").innerText =
+    currentProfile().highFinish || "--";
+
+  const averages = matchesForTotals(allMatches())
+    .map((match) => match.finalAvg)
+    .filter(Boolean);
+  const total = averages.reduce((sum, avg) => sum + avg, 0);
+  document.getElementById("dash-avg").innerText =
+    averages.length > 0 ? (total / averages.length).toFixed(2) : "--";
+
+  if (document.getElementById("view-stats").classList.contains("active")) {
+    window.loadProStats();
+  }
+}
+window.addEventListener("outboxchange", renderMatchData);
+
+// Turniere auf dem Dashboard und im Event-Manager
+function renderEvents() {
+  const list = document.getElementById("tournament-list");
+  const sorted = Object.entries(events).sort(
+    ([, a], [, b]) => b.createdAt - a.createdAt,
+  );
+  document.getElementById("dash-wins").innerText = sorted.length;
+  document.getElementById("stat-total-events").innerText = sorted.length;
+
+  if (sorted.length === 0) {
+    list.innerHTML =
+      "<p style='opacity:0.5; text-align:center;'>Keine Events gefunden.</p>";
+    return;
+  }
+
+  list.innerHTML = "";
+  sorted.forEach(([id, event]) => {
+    const item = document.createElement("div");
+    item.className = "tournament-item";
+    item.innerHTML = `
+      <div onclick="window.openEvent('${id}')" style="cursor:pointer; flex:1;">
+        <div style="font-weight:bold; font-size:1rem; color:#fff;">${esc(event.name)}</div>
+        <div style="font-size:0.65rem; color:var(--gold); margin-top:4px;">
+          ${esc(event.mode.toUpperCase())} • ${event.players.length} SPIELER
+        </div>
+      </div>
+      <button class="btn-delete" onclick="window.deleteEvent('${id}')">LÖSCHEN</button>
+    `;
+    list.appendChild(item);
+  });
+}
 
 // --- NAVIGATION & SIDEBAR ---
 
@@ -229,120 +278,109 @@ document.addEventListener("DOMContentLoaded", () => {
 window.loadProStats = () => {
   if (!currentUser) return;
 
-  // 1. Bestwert (Rekord) direkt aus dem User-Profil laden (Bestes Leg)
-  const userRef = ref(db, "users/" + currentUser.uid);
-  get(userRef).then((snap) => {
-    const userData = snap.val();
-    const bestLegEl = document.getElementById("stat-best-leg");
-    if (bestLegEl) {
-      bestLegEl.innerText = `${userData?.bestLeg501 || "--"} / ${userData?.bestLeg301 || "--"}`;
-    }
-  }).catch(loadFailed);
+  // 1. Bestes Leg
+  const { bestLeg501, bestLeg301 } = currentProfile();
+  document.getElementById("stat-best-leg").innerText =
+    `${bestLeg501 || "--"} / ${bestLeg301 || "--"}`;
 
   // 2. Aktueller Dashboard-Average für den Trend-Vergleich
-  const dashAvgEl = document.getElementById("dash-avg");
-  const currentGlobalAvg = dashAvgEl ? parseFloat(dashAvgEl.innerText) || 0 : 0;
+  const currentGlobalAvg =
+    parseFloat(document.getElementById("dash-avg").innerText) || 0;
 
-  // 3. Match-Historie aus user_stats laden
-  get(ownEntries("user_stats", currentUser.uid)).then((snap) => {
-    const data = snap.val();
-    const historyContainer = document.getElementById("stats-history-container");
-    if (!historyContainer) return;
+  // 3. Match-Historie
+  const historyContainer = document.getElementById("stats-history-container");
+  const myStats = allMatches().sort((a, b) => b.createdAt - a.createdAt);
+  if (myStats.length === 0) {
+    const text = matches
+      ? "Noch keine Spiele aufgezeichnet."
+      : "Noch keine Daten auf diesem Gerät.";
+    historyContainer.innerHTML = `<p style='opacity:0.5; text-align:center;'>${text}</p>`;
+    return;
+  }
 
-    if (!data) {
-      historyContainer.innerHTML =
-        "<p style='opacity:0.5; text-align:center;'>Noch keine Spiele aufgezeichnet.</p>";
-      return;
+  // Berechnung der Highlights (Checkout-Darts Durchschnitt)
+  let totalCheckoutDarts = 0;
+  let checkoutCount = 0;
+
+  matchesForTotals(myStats).forEach((s) => {
+    if (s.checkoutDart) {
+      totalCheckoutDarts += s.checkoutDart;
+      checkoutCount++;
     }
+  });
 
-    // Filtere Spiele des aktuellen Users
-    const myStats = Object.values(data)
-      .filter((s) => s.uid === currentUser.uid)
-      .sort((a, b) => b.createdAt - a.createdAt);
+  const avgCOEl = document.getElementById("stat-avg-checkout");
+  if (avgCOEl) {
+    avgCOEl.innerText =
+      checkoutCount > 0
+        ? (totalCheckoutDarts / checkoutCount).toFixed(1)
+        : "--";
+  }
 
-    // Berechnung der Highlights (Checkout-Darts Durchschnitt)
-    let totalCheckoutDarts = 0;
-    let checkoutCount = 0;
+  // Liste rendern
+  historyContainer.innerHTML = "";
+  myStats.slice(0, 10).forEach((match) => {
+    const date = new Date(match.createdAt).toLocaleDateString("de-DE");
 
-    matchesForTotals(myStats).forEach((s) => {
-      if (s.checkoutDart) {
-        totalCheckoutDarts += s.checkoutDart;
-        checkoutCount++;
-      }
-    });
+    // Dynamischer Trend-Vergleich mit dem Dashboard-Average
+    const isBetter = match.finalAvg >= currentGlobalAvg;
+    const trendIcon = isBetter ? "📈" : "📉";
+    const trendColor = isBetter ? "var(--qualify-green)" : "var(--danger)";
 
-    const avgCOEl = document.getElementById("stat-avg-checkout");
-    if (avgCOEl) {
-      avgCOEl.innerText =
-        checkoutCount > 0
-          ? (totalCheckoutDarts / checkoutCount).toFixed(1)
-          : "--";
-    }
-
-    // Liste rendern
-    historyContainer.innerHTML = "";
-    myStats.slice(0, 10).forEach((match) => {
-      const date = new Date(match.createdAt).toLocaleDateString("de-DE");
-
-      // Dynamischer Trend-Vergleich mit dem Dashboard-Average
-      const isBetter = match.finalAvg >= currentGlobalAvg;
-      const trendIcon = isBetter ? "📈" : "📉";
-      const trendColor = isBetter ? "var(--qualify-green)" : "var(--danger)";
-
-      // Badge für GEWONNEN / VERLOREN in eigener Reihe (nur wenn mehrere Spieler beteiligt waren)
-      let resultBadge = "";
-      if (
-        match.players &&
-        match.players.length > 1 &&
-        typeof match.won === "boolean"
-      ) {
-        const badgeText = match.won ? "GEWONNEN" : "VERLOREN";
-        const badgeColor = match.won ? "var(--qualify-green)" : "var(--danger)";
-        const badgeBg = match.won
-          ? "rgba(46, 204, 113, 0.15)"
-          : "rgba(231, 76, 60, 0.15)";
-        resultBadge = `
-          <div style="margin-top:4px;">
-            <span style="display:inline-block; padding:2px 7px; border-radius:6px; font-size:0.62rem; font-weight:900; letter-spacing:0.5px; color:${badgeColor}; background:${badgeBg}; border:1px solid ${badgeColor};">${badgeText}</span>
-          </div>
-        `;
-      }
-
-      const bestLegVal = match.bestLeg || match.dartsUsed || "?";
-      const avgVal =
-        typeof match.finalAvg === "number" ? match.finalAvg.toFixed(2) : "--";
-      const f9Val =
-        typeof match.first9Avg === "number" && match.first9Avg > 0
-          ? match.first9Avg.toFixed(2)
-          : "--";
-
-      const item = document.createElement("div");
-      item.className = "tournament-item";
-      item.innerHTML = `
-        <div style="flex:1;">
-          <div style="font-weight:bold; color:#fff; font-size:0.9rem;">
-            ${esc(match.name)} <span style="opacity:0.55; font-weight:normal; font-size:0.75rem;">(${date})</span>
-          </div>
-          ${resultBadge}
-          <div style="font-size:0.7rem; color:var(--gold); margin-top:4px;">
-            AVG: ${avgVal}${isOldMatch(match) ? "*" : ""} | 1st 9: ${f9Val} | Bestes Leg: ${bestLegVal} Darts
-          </div>
-        </div>
-        <div class="tile-arrow" style="opacity:1; color: ${trendColor}; font-size: 1.2rem;">
-          ${trendIcon}
+    // Badge für GEWONNEN / VERLOREN in eigener Reihe (nur wenn mehrere Spieler beteiligt waren)
+    let resultBadge = "";
+    if (
+      match.players &&
+      match.players.length > 1 &&
+      typeof match.won === "boolean"
+    ) {
+      const badgeText = match.won ? "GEWONNEN" : "VERLOREN";
+      const badgeColor = match.won ? "var(--qualify-green)" : "var(--danger)";
+      const badgeBg = match.won
+        ? "rgba(46, 204, 113, 0.15)"
+        : "rgba(231, 76, 60, 0.15)";
+      resultBadge = `
+        <div style="margin-top:4px;">
+          <span style="display:inline-block; padding:2px 7px; border-radius:6px; font-size:0.62rem; font-weight:900; letter-spacing:0.5px; color:${badgeColor}; background:${badgeBg}; border:1px solid ${badgeColor};">${badgeText}</span>
         </div>
       `;
-      historyContainer.appendChild(item);
-    });
-
-    if (myStats.slice(0, 10).some(isOldMatch)) {
-      const note = document.createElement("p");
-      note.className = "stats-note";
-      note.textContent =
-        "* Alte Berechnung ohne überworfene Aufnahmen. Zählt nicht mehr zum Gesamt-Average, sobald neue Matches da sind.";
-      historyContainer.appendChild(note);
     }
-  }).catch(loadFailed);
+
+    const bestLegVal = match.bestLeg || match.dartsUsed || "?";
+    const avgVal =
+      typeof match.finalAvg === "number" ? match.finalAvg.toFixed(2) : "--";
+    const f9Val =
+      typeof match.first9Avg === "number" && match.first9Avg > 0
+        ? match.first9Avg.toFixed(2)
+        : "--";
+
+    const item = document.createElement("div");
+    item.className = "tournament-item";
+    item.innerHTML = `
+      <div style="flex:1;">
+        <div style="font-weight:bold; color:#fff; font-size:0.9rem;">
+          ${esc(match.name)} <span style="opacity:0.55; font-weight:normal; font-size:0.75rem;">(${date})</span>
+        </div>
+        ${resultBadge}
+        <div style="font-size:0.7rem; color:var(--gold); margin-top:4px;">
+          AVG: ${avgVal}${isOldMatch(match) ? "*" : ""} | 1st 9: ${f9Val} | Bestes Leg: ${bestLegVal} Darts
+        </div>
+        ${match.waiting ? '<div class="stats-note" style="text-align:left; margin-top:4px;">⏳ Wird übertragen, sobald du online bist</div>' : ""}
+      </div>
+      <div class="tile-arrow" style="opacity:1; color: ${trendColor}; font-size: 1.2rem;">
+        ${trendIcon}
+      </div>
+    `;
+    historyContainer.appendChild(item);
+  });
+
+  if (myStats.slice(0, 10).some(isOldMatch)) {
+    const note = document.createElement("p");
+    note.className = "stats-note";
+    note.textContent =
+      "* Alte Berechnung ohne überworfene Aufnahmen. Zählt nicht mehr zum Gesamt-Average, sobald neue Matches da sind.";
+    historyContainer.appendChild(note);
+  }
 };
 
 // Falls der Login schneller war als das Laden dieser Datei: Ansicht jetzt zeigen

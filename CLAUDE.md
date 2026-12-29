@@ -24,6 +24,10 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/auth.js` | Login, Registrierung, Profil |
 | `Logik/config.js` | Firebase-Start, `ownEntries()` für Abfragen eigener Daten |
 | `Logik/ui.js` | `esc()`, `toast()`, `askConfirm()`, Standard-Profilbild |
+| `Logik/outbox.js` | Warteschlange für beendete Matches, sendet an Firebase |
+| `Logik/online.js` | Verbindungsstatus (`isOnline`), setzt `is-offline` am `body` |
+| `Logik/cache.js` | Letzter Stand von Profil, Matches und Turnieren auf dem Gerät |
+| `Logik/pwa.js`, `sw.js`, `manifest.webmanifest` | Installierbare App, Offline-Start, Update-Hinweis |
 | `sounds/` | Ansagen als MP3 (0 bis 180 und Spielansagen) |
 
 ### Datenbank
@@ -32,6 +36,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - `user_stats/{id}`: ein Eintrag pro Match, mit `uid`. Ab `v: 2` gilt die neue Average-Berechnung. `log` enthält alle Aufnahmen als `Spieler.Punkte.Darts`, optional gefolgt von `.Fehlversuche auf Doppel`; `b` statt Punkten bedeutet überworfen.
 - `all_events/{id}`: Turniere, mit `uid` des Erstellers
 - `localStorage`, Schlüssel `fc_match_{uid}`: laufendes Match
+- `localStorage`, `fc_outbox_{uid}`: beendete Matches, die Firebase noch nicht bestätigt hat
+- `localStorage`, `fc_cache_{profile|matches|events}_{uid}`: letzter Stand für die Anzeige ohne Internet, wird beim Abmelden gelöscht
 
 ## Entscheidungen
 
@@ -46,7 +52,10 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **K.o. und Finaltag:** Bei Gleichstand kommt niemand weiter, der nächste Platz bleibt „?“ (`getWinner` in `event.js`).
 - **Fehlgeschlagenes Laden und Speichern melden:** Datenbankzugriffe in `event.js`, `app.js` und bei den Statistiken in `counter.js` immer mit Fehlerbehandlung.
 - **Namen immer mit `esc()` in HTML einsetzen.** Für Firebase-Schlüssel aus Namen `recordKey()` in `event.js` nutzen.
-- **Versionsnummern (`?v=`)** in `index.html` erhöhen (CSS und Skripte), wenn sich die Dateien ändern. Per `import` geladene Module haben keine Versionsnummer. `auth.js` und `config.js` dürfen nicht nur an einer Stelle eine bekommen, sonst werden sie doppelt geladen.
+- **Version bei jeder Veröffentlichung erhöhen:** `VERSION` in `sw.js`. Sonst behalten installierte Geräte die alte Version. Neue Dateien dort in `APP_FILES` eintragen, geänderte Ansagen brauchen ein neues `SOUND_CACHE`. `?v=` in `index.html` gibt es nicht mehr. Bei einem Firebase-Update die Version in `config.js`, `auth.js` und `sw.js` gemeinsam ändern.
+- **Service Worker läuft nicht auf `localhost` und `127.0.0.1`**, damit Live Server immer die aktuellen Dateien zeigt. Zum Testen `http://app.localhost:PORT` verwenden.
+- **Matches nur über `queueMatch()` speichern** (`outbox.js`). Die feste ID verhindert doppelte Einträge.
+- **Turniere brauchen Internet:** Funktionen, die sie laden oder ändern, beginnen mit `requireOnline()`.
 
 ## Fertig (Stufe 1, auf `main`)
 
@@ -66,7 +75,7 @@ Geprüft mit einer nachgebauten Datenbank. Am 29.12.2026 außerdem online mit ec
 
 ## Als Nächstes
 
-1. **Stufe 2, echte App:** auf dem Handy installierbar (PWA), offline nutzbar, schneller laden. Schritte: 1. Ladezeit (erledigt), 2. Matches vor dem Senden auf dem Gerät sichern (sonst Verlust, wenn die App offline geschlossen wird), 3. Manifest und Service Worker, 4. Anzeige ohne Internet, 5. Test auf dem iPhone. Muss auf iPhone und Android laufen, der Nutzer hat ein iPhone. Turniere brauchen weiter Internet. `icon.png` ist nur noch die Vorlage für die Dateien in `icons/`.
+1. **Stufe 2, echte App:** Schritte 1 bis 4 (Ladezeit, sicheres Speichern, installierbar und offline, Anzeige ohne Internet) sind umgesetzt und in Chrome mit nachgebauter Datenbank geprüft. Offen ist Schritt 5: Test auf dem iPhone mit echtem Firebase (Google-Login in der installierten App, Flugmodus, Match, wieder online). Muss auch auf Android laufen. `icon.png` ist nur noch die Vorlage für `icons/`, besser wäre ein Bild ohne Rahmen und Stern.
 2. **Stufe 3, Statistiken:** Doppelquote (`missedDoubles` wird schon gespeichert), Formkurve, 100+/140+/180, Bilanz gegen Gegner
 3. **Stufe 4, mehr Spiel:** Cricket, Around the Clock, Trainingsmodi, Turnierspiele direkt im Counter
 4. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
