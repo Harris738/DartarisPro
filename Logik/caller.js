@@ -8,6 +8,7 @@ let currentSource = null;
 let onQueueComplete = null;
 let queueDelayTimeout = null;
 let keepAliveInterval = null;
+let run = 0; // steigt bei jedem Abbruch, damit alte Ansagen nicht weiterlaufen
 let fallbackAudioEl = new Audio();
 fallbackAudioEl.preload = "auto";
 
@@ -39,7 +40,7 @@ export function unlockAudioContext() {
 export function startAudioKeepAlive() {
   if (keepAliveInterval) return;
   keepAliveInterval = setInterval(() => {
-    if (matchEnded || !audioCtx) return;
+    if (!audioCtx) return;
     try {
       if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
         audioCtx.resume().catch(() => {});
@@ -73,6 +74,7 @@ async function loadSoundBuffer(filename) {
 }
 
 export function stopCaller() {
+  run++;
   audioQueue = [];
   isPlayingQueue = false;
   onQueueComplete = null;
@@ -96,6 +98,17 @@ export function stopCaller() {
   }
 }
 
+// Bricht das Warten ab, wenn das Gerät nicht antwortet (iPhone nach einer Pause)
+const withTimeout = (promise, ms) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("Zeitüberschreitung")), ms),
+    ),
+  ]);
+
+// Der DartBot wirft erst nach der Ansage. Deshalb muss es hier immer
+// weitergehen, auch wenn der Ton hängt und kein Ende meldet.
 async function playNextInQueue() {
   if (audioQueue.length === 0) {
     isPlayingQueue = false;
@@ -118,6 +131,14 @@ async function playNextInQueue() {
     return;
   }
 
+  const ownRun = run;
+  let finished = false;
+  const next = () => {
+    if (finished || ownRun !== run) return;
+    finished = true;
+    playNextInQueue();
+  };
+
   try {
     if (!audioCtx) {
       const AudioContextClass =
@@ -128,13 +149,14 @@ async function playNextInQueue() {
       audioCtx &&
       (audioCtx.state === "suspended" || audioCtx.state === "interrupted")
     ) {
-      await audioCtx.resume();
+      await withTimeout(audioCtx.resume(), 1000);
     }
     if (!audioCtx || audioCtx.state !== "running") {
       throw new Error("AudioContext nicht running: " + audioCtx?.state);
     }
 
-    const buffer = await loadSoundBuffer(item.file);
+    const buffer = await withTimeout(loadSoundBuffer(item.file), 4000);
+    if (ownRun !== run) return;
     const source = audioCtx.createBufferSource();
     source.buffer = buffer;
     source.connect(audioCtx.destination);
@@ -142,28 +164,41 @@ async function playNextInQueue() {
 
     source.onended = () => {
       currentSource = null;
-      playNextInQueue();
+      next();
     };
     source.start(0);
+    setTimeout(
+      () => {
+        if (finished || ownRun !== run) return;
+        // Ton hängt: Beim nächsten Tippen entsteht ein neuer AudioContext
+        currentSource = null;
+        audioCtx?.close().catch(() => {});
+        audioCtx = null;
+        next();
+      },
+      buffer.duration * 1000 + 1500,
+    );
   } catch (err) {
+    if (ownRun !== run) return;
     console.warn("WebAudio fehlgeschlagen, nutze HTML5 Audio:", item.file, err);
     currentSource = null;
-    fallbackAudioEl.onended = () => playNextInQueue();
-    fallbackAudioEl.onerror = () => {
-      if (item.fallbackText) {
-        speakFallback(item.fallbackText, playNextInQueue);
-      } else {
-        playNextInQueue();
-      }
+    const speak = () => {
+      if (finished || ownRun !== run) return;
+      speakFallback(item.fallbackText, next);
     };
+    fallbackAudioEl.onended = next;
+    fallbackAudioEl.onerror = speak;
     fallbackAudioEl.src = `${SOUND_BASE_PATH}${item.file}`;
-    fallbackAudioEl.play().catch(() => {
-      if (item.fallbackText) {
-        speakFallback(item.fallbackText, playNextInQueue);
-      } else {
-        playNextInQueue();
+    fallbackAudioEl.play().catch(speak);
+    setTimeout(() => {
+      if (finished || ownRun !== run) return;
+      if (fallbackAudioEl.currentTime > 0) {
+        setTimeout(next, 5000); // läuft noch
+        return;
       }
-    });
+      audioQueue = []; // Ton geht gerade nicht, Rest der Ansage auslassen
+      next();
+    }, 2500);
   }
 }
 

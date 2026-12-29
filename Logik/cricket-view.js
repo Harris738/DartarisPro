@@ -4,7 +4,12 @@
 import { currentUser } from "./auth.js";
 import { esc, toast, askConfirm } from "./ui.js";
 import { queueMatch } from "./outbox.js";
-import { unlockAudioContext, stopCaller, enqueueCaller } from "./caller.js";
+import {
+  unlockAudioContext,
+  startAudioKeepAlive,
+  stopCaller,
+  enqueueCaller,
+} from "./caller.js";
 import {
   NUMBERS,
   dartCode,
@@ -188,9 +193,12 @@ function renderResult(config, log) {
     </div>`;
 }
 
-// Wird von showView() aufgerufen
+// Wird von showView() aufgerufen. Beim Verlassen beendet pauseMatch() in
+// counter.js den Ansager.
 export function openCricket() {
-  if (loadSession()) render();
+  if (!loadSession()) return;
+  startAudioKeepAlive();
+  render();
 }
 
 function throwDart(code) {

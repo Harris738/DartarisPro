@@ -60,6 +60,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Es läuft immer nur ein Spiel:** Die Spielauswahl (`view-games`) führt zum laufenden Match, Cricket oder Training, solange es eines gibt.
 - **Bestes Leg getrennt für 501 und 301.** Diese Rekorde haben neu begonnen.
 - **Rekorde werden erst bei Match-Ende oder Abbruch gespeichert**, damit Rückgängig sie nicht verfälscht.
+- **Der Ansager darf das Spiel nie aufhalten:** Der DartBot wirft erst nach der Ansage. Hängt der Ton (iPhone), geht es in `caller.js` nach einer Frist trotzdem weiter.
 - **DartBot wirft einzelne Darts** mit zufälliger Streuung auf eine Scheibe mit echten Maßen. Er soll sich wie ein menschlicher Gegner anfühlen: typische Scores, Fehlwürfe, Busts, Schwankungen zwischen Matches. Keine Punktzahlen aus Listen wählen und den Average nicht nachregeln.
 - **Der angezeigte Bot-Average gilt in allen vier Modi** (501/301, Double/Single Out). Dafür gibt es die Tabelle `SPREADS` in `bot.js`. Wer Zielwahl oder Wurfmodell ändert, muss alle 40 Werte per Simulation neu bestimmen.
 - **Eigene Meldungen statt `alert()` und `confirm()`:** `toast()` und `askConfirm()` verwenden.
