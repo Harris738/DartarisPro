@@ -23,8 +23,13 @@ import {
   enqueueCaller,
 } from "./caller.js";
 import { queueMatch } from "./outbox.js";
-import { trainingStatus } from "./training-view.js";
-import { cricketStatus, startCricket } from "./cricket-view.js";
+import { trainingStatus, hasActiveTraining } from "./training-view.js";
+import {
+  cricketStatus,
+  startCricket,
+  hasActiveCricket,
+} from "./cricket-view.js";
+import { tournamentResult } from "./tournament.js";
 import { readCache, cachedPhoto } from "./cache.js";
 
 // ---Variablen für das Dart-Spiel---
@@ -37,7 +42,11 @@ let currentUserData = null;
 let matchEnded = false;
 
 // --- SETUP-EINSTELLUNGEN ---
-let setupGame = "x01"; // "x01" oder "cricket", beide nutzen dieselbe Seite
+let setupGame = "x01"; // "x01", "cricket" oder "tournament", alle auf einer Seite
+// Turnierspiel im Setup: { eventId, eventName, path, p1, p2 } und die Auswahl
+let tournamentMatch = null;
+let tournamentStarter = "p1"; // wer anwirft
+let tournamentSelf = null; // "p1", "p2" oder null, wenn andere spielen
 let selectedLengthMode = "firstto"; // "firstto" oder "bestof"
 let selectedLengthUnit = "legs"; // "legs" oder "sets"
 let selectedLegsCount = 3;
@@ -84,16 +93,21 @@ function announceScoreAndNext(
   enqueueCaller(queue, true, afterDone);
 }
 
-// Öffnet das Setup für X01 oder Cricket
+// Öffnet das Setup für X01, Cricket oder ein Turnierspiel
 window.openSetup = (game) => {
   setupGame = game;
   const isCricket = game === "cricket";
   document
     .getElementById("counter-setup")
     .classList.toggle("is-cricket", isCricket);
-  document.getElementById("setup-title").innerText = isCricket
-    ? "CRICKET SETUP"
-    : "MATCH SETUP";
+  document
+    .getElementById("counter-setup")
+    .classList.toggle("is-tournament", game === "tournament");
+  document.getElementById("setup-title").innerText = {
+    x01: "MATCH SETUP",
+    cricket: "CRICKET SETUP",
+    tournament: "TURNIERSPIEL",
+  }[game];
   document.getElementById("setup-settings-label").innerText = isCricket
     ? "LEGS ZUM SIEG"
     : "SPIELEINSTELLUNGEN";
@@ -106,6 +120,85 @@ window.openSetup = (game) => {
   }
   renderPlayerChips();
   window.showView("view-counter");
+};
+
+// Vom Spielplan aus. Der Profil-Inhaber wird am Namen erkannt.
+window.openTournamentSetup = (match) => {
+  if (
+    window.hasActiveMatch() ||
+    hasActiveCricket() ||
+    hasActiveTraining()
+  ) {
+    toast("Beende zuerst dein laufendes Spiel.", "error");
+    return;
+  }
+  tournamentMatch = match;
+  tournamentStarter = "p1";
+  const own = (currentUserData?.name || "").trim().toLowerCase();
+  const firstName = (name) => name.trim().toLowerCase().split(/\s+/)[0];
+  const isExact = (key) => match[key].trim().toLowerCase() === own;
+  const isSimilar = (key) => firstName(match[key]) === firstName(own);
+  tournamentSelf =
+    ["p1", "p2"].find(isExact) ?? ["p1", "p2"].find(isSimilar) ?? null;
+  renderTournamentPanel();
+  window.openSetup("tournament");
+  window.scrollTo(0, 0);
+};
+
+function renderTournamentPanel() {
+  const { p1, p2, eventName } = tournamentMatch;
+  const button = (group, value, label, active) =>
+    `<button type="button" class="fc-pill-btn ${active ? "active" : ""}" data-group="${group}" data-value="${value}">${esc(label)}</button>`;
+  document.getElementById("tournament-panel").innerHTML = `
+    <div class="tm-event">${esc(eventName)}</div>
+    <div class="tm-players">${esc(p1)} <span>gegen</span> ${esc(p2)}</div>
+    <div class="fc-setting-label">WER WIRFT AN?</div>
+    <div class="fc-toggle-row">
+      ${button("starter", "p1", p1, tournamentStarter === "p1")}
+      ${button("starter", "p2", p2, tournamentStarter === "p2")}
+    </div>
+    <div class="fc-setting-label">WER BIST DU?</div>
+    <div class="fc-toggle-row tm-self">
+      ${button("self", "p1", p1, tournamentSelf === "p1")}
+      ${button("self", "p2", p2, tournamentSelf === "p2")}
+      ${button("self", "", "Keiner", tournamentSelf === null)}
+    </div>
+    <p class="tm-note">${
+      tournamentSelf
+        ? "Zählt auch für deine Statistik."
+        : "Zählt nur fürs Turnier."
+    }</p>`;
+}
+
+document
+  .getElementById("tournament-panel")
+  .addEventListener("click", (event) => {
+    const { group, value } = event.target.closest("button")?.dataset ?? {};
+    if (group === "starter") tournamentStarter = value;
+    else if (group === "self") tournamentSelf = value || null;
+    else return;
+    renderTournamentPanel();
+  });
+
+function startTournamentMatch() {
+  const { p1, p2 } = tournamentMatch;
+  // Spieler 0 ist im Counter immer der Profil-Inhaber, falls er mitspielt
+  const names = tournamentSelf === "p2" ? [p2, p1] : [p1, p2];
+  startMatch({
+    ...lengthSettings(),
+    players: names.map((name) => ({ name, isBot: false })),
+    starter: names.indexOf(tournamentMatch[tournamentStarter]),
+    tournament: { ...tournamentMatch, counts: tournamentSelf !== null },
+  });
+}
+
+// Zurück-Pfeil im Setup
+window.leaveSetup = () => {
+  if (setupGame === "tournament") {
+    window.returnToEvent(tournamentMatch.eventId);
+  } else {
+    window.showView("view-games");
+  }
 };
 
 window.toggleDartBot = (forcedState) => {
@@ -180,7 +273,7 @@ window.setLengthUnit = (unit) => {
 };
 
 window.changeLegsCount = (delta) => {
-  const isBestOf = setupGame === "x01" && selectedLengthMode === "bestof";
+  const isBestOf = setupGame !== "cricket" && selectedLengthMode === "bestof";
   const step = isBestOf ? delta * 2 : delta;
   let next = selectedLegsCount + step;
   if (next < 1) next = 1;
@@ -723,7 +816,19 @@ function setupArena() {
   }
 }
 
+const lengthSettings = () => ({
+  startScore: parseInt(document.getElementById("start-score").value, 10),
+  outMode: selectedOutMode,
+  lengthMode: selectedLengthMode,
+  lengthUnit: selectedLengthUnit,
+  targetLegs: selectedLegsCount,
+});
+
 window.startDartGame = () => {
+  if (setupGame === "tournament") {
+    startTournamentMatch();
+    return;
+  }
   if (selectedPlayers.length === 0) {
     toast("Bitte füge mindestens einen Spieler hinzu!", "error");
     return;
@@ -746,14 +851,7 @@ window.startDartGame = () => {
     });
   }
 
-  startMatch({
-    players,
-    startScore: parseInt(document.getElementById("start-score").value, 10),
-    outMode: selectedOutMode,
-    lengthMode: selectedLengthMode,
-    lengthUnit: selectedLengthUnit,
-    targetLegs: selectedLegsCount,
-  });
+  startMatch({ players, ...lengthSettings() });
 };
 
 function startMatch(config) {
@@ -775,6 +873,14 @@ function startMatch(config) {
   );
 }
 
+// Turnierspiele anderer Spieler gehen nicht in die eigene Statistik
+const countsForHost = () => dartGame.config.tournament?.counts !== false;
+
+function leaveArena(tournament) {
+  if (tournament) window.returnToEvent(tournament.eventId);
+  else window.showView("view-counter");
+}
+
 window.resetDartGame = async () => {
   const confirmed = await askConfirm(
     "Match abbrechen? Der Spielstand geht verloren.",
@@ -782,12 +888,13 @@ window.resetDartGame = async () => {
     "Weiterspielen",
   );
   if (!confirmed || !window.hasActiveMatch()) return;
-  if (currentUser) {
+  const { tournament } = dartGame.config;
+  if (currentUser && countsForHost()) {
     queueMatch(currentUser.uid, { records: hostRecords(dartGame) });
   }
   clearSavedMatch();
   endMatchSession();
-  window.showView("view-counter");
+  leaveArena(tournament);
 };
 
 // --- 1. HAUPTFUNKTION: PUNKTE EINGEBEN ---
@@ -839,7 +946,7 @@ window.submitPoints = () => {
 function bookVisit(visit) {
   const { activePlayerIndex, players, outMode } = dartGame;
   const max =
-    activePlayerIndex === 0 && outMode === "double"
+    activePlayerIndex === 0 && outMode === "double" && countsForHost()
       ? maxMissedDoubles(players[0].score, visit)
       : 0;
   if (max === 0) {
@@ -938,8 +1045,13 @@ function finishMatch(winner) {
   // Erst in die Warteschlange, dann das laufende Match löschen
   if (currentUser) {
     queueMatch(currentUser.uid, {
-      stats: matchStats(winner),
-      records: hostRecords(dartGame),
+      ...(countsForHost() && {
+        stats: matchStats(winner),
+        records: hostRecords(dartGame),
+      }),
+      ...(dartGame.config.tournament && {
+        tournament: tournamentResult(dartGame),
+      }),
     });
   }
   clearSavedMatch();
@@ -1000,6 +1112,9 @@ function matchStats(winner) {
     createdAt: Date.now(),
     checkoutDart: host.lastCheckoutDart,
     log: encodeLog(dartGame.log),
+    ...(dartGame.config.tournament && {
+      tournament: dartGame.config.tournament.eventName,
+    }),
   };
 }
 
@@ -1059,6 +1174,11 @@ function showMatchSummary(winner) {
       .join("");
   }
 
+  // Ein Turnierspiel zählt genau einmal
+  document.getElementById("summary-rematch-btn").style.display = dartGame.config
+    .tournament
+    ? "none"
+    : "";
   modal.style.display = "flex";
 }
 
@@ -1067,10 +1187,11 @@ window.rematchDartGame = () => {
 };
 
 window.closeMatchSummary = () => {
+  const tournament = dartGame?.config.tournament;
   endMatchSession();
   const modal = document.getElementById("match-summary-modal");
   if (modal) modal.style.display = "none";
-  window.showView("view-counter");
+  leaveArena(tournament);
 };
 
 document.addEventListener("DOMContentLoaded", () => {

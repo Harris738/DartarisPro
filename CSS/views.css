@@ -537,3 +537,188 @@
     font-size: 1rem !important;
   }
 }
+
+/* --- TURNIERSPIELE IM COUNTER --- */
+/* Ohne Rematch nutzt „Schließen“ die ganze Breite */
+.summary-actions:has(#summary-rematch-btn[style*="none"]) {
+  grid-template-columns: 1fr;
+}
+
+.play-row {
+  margin: 8px 0 14px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #a8a8a8;
+}
+
+.play-btn {
+  min-height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  background: none;
+  color: var(--gold);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.play-btn:active {
+  background: var(--gold);
+  color: #1a1400;
+}
+
+.records-hint {
+  margin: 0 0 10px;
+  font-size: 0.75rem;
+  color: #a8a8a8;
+}
+
+/* Setup für ein Turnierspiel: kompakt, damit alles auf einen Bildschirm passt */
+#tournament-panel {
+  display: none;
+}
+
+.is-tournament #tournament-panel {
+  display: block;
+}
+
+.is-tournament #player-chips-container,
+.is-tournament #dartbot-panel,
+.is-tournament .setup-subtitle {
+  display: none;
+}
+
+.setup-box.is-tournament {
+  padding: 18px;
+}
+
+.is-tournament .setup-header {
+  margin-bottom: 12px;
+}
+
+.is-tournament .setup-title {
+  font-size: 1.25rem;
+}
+
+.is-tournament .fc-settings-panel {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 14px;
+}
+
+.is-tournament .fc-setting-label {
+  margin: 0 0 6px 2px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #a8a8a8;
+}
+
+.is-tournament #tournament-panel .fc-setting-label {
+  margin-top: 12px;
+}
+
+/* Schmale Umschalter wie in der Statistik */
+.is-tournament .fc-toggle-row,
+.is-tournament .fc-length-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  border: none;
+  border-radius: 10px;
+  background: #252525;
+}
+
+.is-tournament .fc-pill-btn {
+  min-width: 0;
+  height: 38px;
+  padding: 0 4px;
+  font-family: inherit;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-tournament .fc-pill-btn.active {
+  background: var(--gold);
+  color: #1a1400;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.is-tournament .tm-self {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 70px;
+}
+
+/* Gleiche Anordnung wie im X01-Setup, nur flacher */
+.is-tournament .fc-length-modes {
+  grid-template-columns: 1fr;
+}
+
+.is-tournament .fc-settings-panel > .fc-toggle-row {
+  margin-top: 8px !important;
+}
+
+.is-tournament .fc-length-grid.fc-length-grid-3 {
+  grid-template-columns: 1fr 70px 1fr;
+  gap: 8px;
+}
+
+.is-tournament .fc-leg-spinner {
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: #252525;
+  box-shadow: none;
+}
+
+.is-tournament .fc-spinner-arrow {
+  height: 30px;
+  color: var(--gold);
+}
+
+.is-tournament .fc-spinner-value {
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: #efefef;
+}
+
+.is-tournament .primary-gold-btn {
+  margin-top: 0;
+  padding: 14px;
+  font-size: 1rem;
+}
+
+.tm-event {
+  font-size: 0.75rem;
+  color: #a8a8a8;
+  text-align: center;
+}
+
+.tm-players {
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tm-players span {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: #a8a8a8;
+}
+
+.tm-note {
+  margin: 8px 2px 0;
+  font-size: 0.75rem;
+  color: #a8a8a8;
+}

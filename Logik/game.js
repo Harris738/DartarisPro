@@ -85,8 +85,9 @@ export function createGame(config) {
     targetLegs: config.targetLegs,
     legsToWin: isSetMode ? null : target,
     setsToWin: isSetMode ? target : null,
-    activePlayerIndex: 0,
-    legStarterIndex: 0,
+    // Im Turnier kann auch der zweite Spieler anwerfen
+    activePlayerIndex: config.starter ?? 0,
+    legStarterIndex: config.starter ?? 0,
     hostLegs: [], // gewonnene Legs des Profil-Inhabers (für Rekorde)
     players: config.players.map((p) => ({
       ...p,

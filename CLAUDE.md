@@ -22,6 +22,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/event.js` | Turniere: Liga, Gruppe, K.o., Finaltag |
 | `Logik/app.js` | Navigation (`showView`), Dashboard, Daten laden |
 | `Logik/stats.js` | Auswertung der Matches, ohne Oberfläche und Datenbank |
+| `Logik/tournament.js` | Turnierspiele: Sieger, Bestleistungen und einzutragende Änderungen, ohne Oberfläche und Datenbank |
 | `Logik/caller.js` | Ansager: spielt die MP3s nacheinander, von X01 und Cricket genutzt |
 | `Logik/cricket.js` | Cricket: Regeln und Auswertung, ohne Oberfläche und Datenbank |
 | `Logik/cricket-view.js`, `CSS/cricket.css` | Cricket spielen, laufendes Match sichern (Setup liegt in `counter.js`, `openSetup`) |
@@ -41,7 +42,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 
 - `users/{uid}`: Profil und Rekorde (`highFinish`, `bestLeg501`, `bestLeg301`). Das alte Feld `bestLeg` wird nicht mehr verwendet.
 - `user_stats/{id}`: ein Eintrag pro Match, mit `uid`. Ab `v: 2` gilt die neue Average-Berechnung. `log` enthält alle Aufnahmen als `Spieler.Punkte.Darts`, optional gefolgt von `.Fehlversuche auf Doppel`; `b` statt Punkten bedeutet überworfen.
-- `all_events/{id}`: Turniere, mit `uid` des Erstellers
+- `all_events/{id}`: Turniere, mit `uid` des Erstellers. `applied/{id}` merkt sich schon eingetragene Counter-Spiele, damit Bestleistungen nicht doppelt zählen.
 - `localStorage`, Schlüssel `fc_match_{uid}`: laufendes Match
 - `localStorage`, `fc_training_{uid}`: laufendes Training. Beendete Durchgänge stehen in `user_stats` mit `mode` `atc` oder `doubles`, `hits`, `darts` und `log` (eine Ziffer pro Eingabe).
 - `localStorage`, `fc_cricket_{uid}`: laufendes Cricket-Match. Beendete stehen in `user_stats` mit `mode` `cricket`, `marks`, `darts` (beide nur Spieler 0) und `log`: ein Eintrag pro Dart, Treffer * 100 + Feld, 0 = daneben (320 = T20, 125 = SB, 225 = Bull). `bestLeg`: wenigste Darts in einem gewonnenen Leg.
@@ -61,6 +62,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Bestes Leg getrennt für 501 und 301.** Diese Rekorde haben neu begonnen.
 - **Rekorde werden erst bei Match-Ende oder Abbruch gespeichert**, damit Rückgängig sie nicht verfälscht.
 - **Der Ansager darf das Spiel nie aufhalten:** Der DartBot wirft erst nach der Ansage. Hängt der Ton (iPhone), geht es in `caller.js` nach einer Frist trotzdem weiter.
+- **Turnierspiele:** Einstellungen stehen im Match unter `config.tournament`, der Anwurf in `config.starter`. Spieler 0 bleibt der Profil-Inhaber, `counts: false` heißt, dass er nicht mitspielt (keine Statistik, keine Rekorde). Das Ergebnis geht über `queueMatch` in die Warteschlange. Passt es beim Eintragen nicht mehr (`resultChanges` liefert `null`), wird es gemeldet und nichts überschrieben. Von selbst zählen 180er, Finishes ab 100 und 501-Legs bis 18 Darts, im K.o. keine Bestleistungen.
 - **DartBot wirft einzelne Darts** mit zufälliger Streuung auf eine Scheibe mit echten Maßen. Er soll sich wie ein menschlicher Gegner anfühlen: typische Scores, Fehlwürfe, Busts, Schwankungen zwischen Matches. Keine Punktzahlen aus Listen wählen und den Average nicht nachregeln.
 - **Der angezeigte Bot-Average gilt in allen vier Modi** (501/301, Double/Single Out). Dafür gibt es die Tabelle `SPREADS` in `bot.js`. Wer Zielwahl oder Wurfmodell ändert, muss alle 40 Werte per Simulation neu bestimmen.
 - **Eigene Meldungen statt `alert()` und `confirm()`:** `toast()` und `askConfirm()` verwenden.
@@ -125,10 +127,16 @@ Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Regeln in 630 Zuf
 
 - Cricket ohne Mitspieler, mit eigenen Werten in der Statistik: wenigste Darts, Darts pro Leg, MPR
 
+## Fertig (Stufe 4, Turnierspiele im Counter, auf `main`)
+
+- „Spielen“ neben offenen Spielen in Liga, Gruppe, K.o. und Finaltag, Ergebnis und Weiterkommen von selbst, von Hand bleibt möglich
+- Ergebnis wartet ohne Internet auf dem Gerät
+
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+
 ## Als Nächstes
 
 1. **Stufe 4, Teil 2:** Mit dem Nutzer als Entwurf abgestimmt:
-   - Turnierspiele: „Spielen“ neben offenen Spielen im Spielplan, Ergebnis, 180er, High Finish und Short Leg automatisch eintragen, von Hand bleibt möglich. Zählt nur für die eigene Statistik, wenn der Profil-Inhaber mitspielt (der Counter hält Spieler 0 immer für ihn). Ergebnis muss ohne Internet warten können.
    - DartBot für Cricket: eigene Zielwahl, Stufen über MPR einstellen
 2. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
 

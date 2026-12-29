@@ -530,6 +530,9 @@ function gameDetails(match) {
   const balanceText = balance
     ? `<p class="st-label">Gegen ${opponentName(match)} insgesamt: ${balance.wins} gewonnen, ${balance.losses} verloren</p>`
     : "";
+  const eventText = match.tournament
+    ? `<p class="st-label">Turnier: ${esc(match.tournament)}</p>`
+    : "";
   if (isCricket(match)) return balanceText + cricketDetails(match);
 
   const replay = replayMatch(match);
@@ -540,7 +543,7 @@ function gameDetails(match) {
       ["Bestes Leg", match.bestLeg ? `${match.bestLeg} Darts` : null],
       ["Höchste Aufnahme", match.highScore || null],
     ].filter(([, value]) => value);
-    return `${balanceText}
+    return `${eventText}${balanceText}
       <table>${values.map(([label, value]) => `<tr><td>${label}</td><td>${value}</td></tr>`).join("")}</table>
       <p class="st-label">Die einzelnen Würfe wurden bei diesem Spiel noch nicht gespeichert.</p>`;
   }
@@ -555,7 +558,7 @@ function gameDetails(match) {
   const { hits, attempts } = doubles([match]);
 
   const legList = legs.map((leg, i) => gameLeg(match, leg, i)).join("");
-  return `${balanceText}
+  return `${eventText}${balanceText}
     <table>
       <tr><th></th>${heads.slice(0, players.length).map((h) => `<th>${h}</th>`).join("")}</tr>
       ${row("Average", (p) => num(p.average))}

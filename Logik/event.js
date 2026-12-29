@@ -2,17 +2,14 @@ import { db, auth, ref, push, get, update, remove, set } from "./config.js";
 import { currentUser } from "./auth.js";
 import { esc, toast, askConfirm } from "./ui.js";
 import { isOnline } from "./online.js";
+import { pendingEntries } from "./outbox.js";
+import { recordKey, getWinner, isPlayable } from "./tournament.js";
 
 // Variable für das aktuell geöffnete Event (wird innerhalb dieser Datei genutzt)
 let currentId = null;
 let currentPlayers = []; // Spieler des geöffneten Events
-
-// Firebase verbietet . # $ [ ] / in Schlüsseln
-const recordKey = (name) =>
-  name.replace(
-    /[.#$[\]/%]/g,
-    (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
-  );
+let currentName = "";
+let returnScroll = null; // Stelle im Spielplan, an der „Spielen“ getippt wurde
 
 // Meldet abgelehnte oder fehlgeschlagene Datenbankzugriffe (nicht beim Abmelden)
 const reportError = (message) => (error) => {
@@ -25,14 +22,6 @@ const saveFailed = reportError("Turnier konnte nicht gespeichert werden.");
 function requireOnline(message = "Turniere brauchen eine Internetverbindung.") {
   if (!isOnline()) toast(message, "error");
   return isOnline();
-}
-
-// Sieger eines Matches. null, solange ein Ergebnis fehlt oder Gleichstand ist.
-function getWinner(m) {
-  const s1 = parseInt(m.s1),
-    s2 = parseInt(m.s2);
-  if (isNaN(s1) || isNaN(s2) || s1 === s2) return null;
-  return s1 > s2 ? m.p1 : m.p2;
 }
 
 function warnIfDraw(m) {
@@ -222,6 +211,7 @@ window.openEvent = (id) => {
     const ev = snap.val();
     if (!ev) return;
     currentPlayers = ev.players;
+    currentName = ev.name;
     document.getElementById("active-event-title").innerHTML =
       `<span>${esc(ev.name)}</span>`;
 
@@ -234,8 +224,60 @@ window.openEvent = (id) => {
       document.getElementById("ko-container").style.display = "none";
       renderLeague(ev); // Baut den Spielplan einmalig auf
     }
+    if (returnScroll !== null) window.scrollTo(0, returnScroll);
+    returnScroll = null;
   }).catch(loadFailed);
 };
+
+// --- SPIELEN IM COUNTER ---
+// Zeile unter einem offenen Spiel: „Spielen“ oder das wartende Ergebnis
+function playRow(path, m) {
+  const waiting = Object.values(pendingEntries(currentUser.uid)).find(
+    ({ tournament: t }) => t && t.eventId === currentId && t.path === path,
+  )?.tournament;
+  if (waiting) {
+    return `<div class="play-row">⏳ ${esc(waiting.s1)} : ${esc(waiting.s2)} wird eingetragen</div>`;
+  }
+  if (!isPlayable(m)) return "";
+  return `<div class="play-row"><button type="button" class="play-btn" data-path="${esc(path)}" data-p1="${esc(m.p1)}" data-p2="${esc(m.p2)}">🎯 Spielen</button></div>`;
+}
+
+const eventView = document.getElementById("view-event");
+eventView.addEventListener("click", (event) => {
+  const button = event.target.closest(".play-btn");
+  if (!button) return;
+  const { path, p1, p2 } = button.dataset;
+  returnScroll = window.scrollY;
+  window.openTournamentSetup({
+    eventId: currentId,
+    eventName: currentName,
+    path,
+    p1,
+    p2,
+  });
+});
+
+// Ist ein Ergebnis von Hand eingetragen, verschwindet „Spielen“
+eventView.addEventListener("input", (event) => {
+  const row = event.target.closest(".match-row");
+  const playRowEl = row?.nextElementSibling;
+  if (!playRowEl?.classList.contains("play-row")) return;
+  playRowEl.hidden = [...row.querySelectorAll("input")].every((i) => i.value);
+});
+
+// Nach einem Turnierspiel oder aus dem Setup zurück zum Spielplan
+window.returnToEvent = (id) => {
+  if (isOnline()) window.openEvent(id);
+  else window.showView("view-creator");
+};
+
+// Ein Ergebnis aus der Warteschlange ist angekommen
+window.addEventListener("tournamentresult", ({ detail }) => {
+  if (detail === currentId && eventView.classList.contains("active")) {
+    window.openEvent(detail);
+  }
+});
+
 // Tabelle aus allen eingetragenen Ergebnissen
 function calculateTable(ev) {
   const stats = ev.players.map((p) => ({ name: p, sp: 0, diff: 0, pkt: 0 }));
@@ -318,7 +360,8 @@ function renderLeague(ev) {
                       <input type="number" value="${esc(m.s2)}" oninput="updateScore(${dIdx}, ${mIdx}, 's2', this.value)">
                     </div>
                     <div>${esc(m.p2)}</div>
-                  </div>`,
+                  </div>
+                  ${playRow(`days/${dIdx}/matches/${mIdx}`, m)}`,
                   )
                   .join("")}
               </div>
@@ -444,6 +487,7 @@ function renderFinalMatches(f) {
                     </div>
                     <span class="player-name right">${esc(f[key].p2)}</span>
                 </div>
+                ${playRow(`finals/${key}`, f[key])}
                 <div class="match-info-label">HALBFINALE ${i + 1}</div>
             </div>`,
     )
@@ -469,6 +513,7 @@ function renderFinalMatches(f) {
                     </div>
                     <span class="player-name right" style="font-size: 1.3rem; color: var(--gold);">${esc(f.final.p2)}</span>
                 </div>
+                ${playRow("finals/final", f.final)}
                 <div class="match-info-label" style="font-size: 1rem;">🏆 FINALE 🏆</div>
             </div>
 
@@ -530,7 +575,7 @@ function renderKO(rounds) {
     .forEach((r) => {
       h += `<div class="section-title" style="text-align:center; color:var(--gold); font-weight:bold; text-transform:uppercase;">${r.replace("_", " ")}</div>`;
       rounds[r].forEach((m, i) => {
-        h += `<div class="match-row"><div>${esc(m.p1)}</div><div class="score-box"><input type="number" value="${esc(m.s1)}" oninput="updateKO('${r}', ${i}, 's1', this.value)">:<input type="number" value="${esc(m.s2)}" oninput="updateKO('${r}', ${i}, 's2', this.value)"></div><div>${esc(m.p2)}</div></div>`;
+        h += `<div class="match-row"><div>${esc(m.p1)}</div><div class="score-box"><input type="number" value="${esc(m.s1)}" oninput="updateKO('${r}', ${i}, 's1', this.value)">:<input type="number" value="${esc(m.s2)}" oninput="updateKO('${r}', ${i}, 's2', this.value)"></div><div>${esc(m.p2)}</div></div>${playRow(`koRounds/${r}/${i}`, m)}`;
       });
     });
   document.getElementById("ko-container").innerHTML = h;

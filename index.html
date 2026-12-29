@@ -152,6 +152,8 @@
             </div>
           </div>
 
+          <div id="tournament-panel" class="fc-settings-panel"></div>
+
           <!-- DARTBOT KÄSTCHEN MIT AUSKLAPPBAREM LEVEL-MENÜ -->
           <div class="fc-bot-panel x01-only" id="dartbot-panel">
             <div class="fc-bot-header" onclick="toggleDartBot()">
@@ -884,6 +886,10 @@
             <div class="section-title">
               ⭐ Bestleistungen (Tippen: +1 | Zahl: -1)
             </div>
+            <p class="records-hint">
+              Mit „Spielen“ zählen 180er, Finishes ab 100 und 501-Legs bis 18
+              Darts von selbst.
+            </p>
             <div class="table-wrapper">
               <table id="records-table">
                 <thead>
@@ -972,6 +978,7 @@
           </button>
           <button
             type="button"
+            id="summary-rematch-btn"
             class="summary-btn-rematch"
             onclick="rematchDartGame()"
           >

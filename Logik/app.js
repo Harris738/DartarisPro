@@ -276,7 +276,7 @@ window.goBack = () => {
   if (activeView.id === "view-setup" || activeView.id === "view-event") {
     window.showView("view-creator");
   } else if (activeView.id === "view-counter") {
-    window.showView("view-games");
+    window.leaveSetup();
   } else {
     window.showView("view-dashboard");
   }

@@ -3,11 +3,12 @@
 import { auth, db, ref, push, set, get, update } from "./config.js";
 import { isOnline, isConnected, onConnectionChange } from "./online.js";
 import { toast } from "./ui.js";
+import { resultChanges } from "./tournament.js";
 
 const storageKey = (uid) => `fc_outbox_${uid}`;
 let sending = false;
 
-// Wartende Einträge: { [id]: { stats, records } }
+// Wartende Einträge: { [id]: { stats, records, tournament } }
 export function pendingEntries(uid) {
   try {
     return JSON.parse(localStorage.getItem(storageKey(uid))) || {};
@@ -41,12 +42,37 @@ export function betterRecords(profile, records) {
 }
 
 // Die feste id sorgt dafür, dass wiederholtes Senden nichts doppelt anlegt
-async function sendEntry(uid, id, { stats, records }) {
+async function sendEntry(uid, id, { stats, records, tournament }) {
   if (stats) await set(ref(db, `user_stats/${id}`), stats);
   if (records) {
     const userRef = ref(db, `users/${uid}`);
     const changes = betterRecords((await get(userRef)).val(), records);
     if (Object.keys(changes).length > 0) await update(userRef, changes);
+  }
+  if (tournament) await sendTournamentResult(id, tournament);
+}
+
+// Trägt ein Turnierspiel ein. Passt es nicht mehr zum Turnier, wird es
+// verworfen und gemeldet, statt etwas zu überschreiben.
+async function sendTournamentResult(id, result) {
+  const eventRef = ref(db, `all_events/${result.eventId}`);
+  let event = null;
+  try {
+    event = (await get(eventRef)).val();
+  } catch (error) {
+    // Gelöschte Turniere darf man laut Firebase-Regeln nicht mehr lesen
+    if (!/permission.denied/i.test(`${error.code} ${error.message}`)) {
+      throw error;
+    }
+  }
+  const changes = event && resultChanges(event, id, result);
+  if (!changes) {
+    toast(
+      `${result.p1} – ${result.p2} ${result.s1}:${result.s2} passt nicht mehr zum Turnier und wurde nicht eingetragen.`,
+      "error",
+    );
+  } else if (Object.keys(changes).length > 0) {
+    await update(eventRef, changes);
   }
 }
 
@@ -68,7 +94,13 @@ export async function sendPending(uid) {
       tried.add(id);
       try {
         await sendEntry(uid, id, pendingEntries(uid)[id]);
+        const { tournament } = pendingEntries(uid)[id];
         removeEntry(uid, id);
+        if (tournament) {
+          window.dispatchEvent(
+            new CustomEvent("tournamentresult", { detail: tournament.eventId }),
+          );
+        }
       } catch (error) {
         reportSendError(error);
       }
@@ -78,16 +110,21 @@ export async function sendPending(uid) {
   }
 }
 
-// stats: Eintrag für user_stats, records: { highFinish, bestLeg501, bestLeg301 }
-export function queueMatch(uid, { stats = null, records = null }) {
-  if (!stats && !records) return;
+// stats: Eintrag für user_stats, records: { highFinish, bestLeg501, bestLeg301 },
+// tournament: Ergebnis aus tournamentResult()
+export function queueMatch(
+  uid,
+  { stats = null, records = null, tournament = null },
+) {
+  if (!stats && !records && !tournament) return;
+  const entry = { stats, records, tournament };
   const id = push(ref(db, "user_stats")).key;
   try {
-    writeEntries(uid, { ...pendingEntries(uid), [id]: { stats, records } });
+    writeEntries(uid, { ...pendingEntries(uid), [id]: entry });
   } catch (error) {
     // Speicher voll oder gesperrt: direkt senden
     console.warn("Match konnte nicht zwischengespeichert werden:", error);
-    sendEntry(uid, id, { stats, records }).catch(reportSendError);
+    sendEntry(uid, id, entry).catch(reportSendError);
     return;
   }
   if (!isOnline()) {
