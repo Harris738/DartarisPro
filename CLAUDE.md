@@ -46,7 +46,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **K.o. und Finaltag:** Bei Gleichstand kommt niemand weiter, der nächste Platz bleibt „?“ (`getWinner` in `event.js`).
 - **Fehlgeschlagenes Laden und Speichern melden:** Datenbankzugriffe in `event.js`, `app.js` und bei den Statistiken in `counter.js` immer mit Fehlerbehandlung.
 - **Namen immer mit `esc()` in HTML einsetzen.** Für Firebase-Schlüssel aus Namen `recordKey()` in `event.js` nutzen.
-- **Versionsnummern (`?v=`)** in `index.html` und `style.css` erhöhen, wenn sich die Dateien ändern. Per `import` geladene Module haben keine Versionsnummer. `auth.js` und `config.js` dürfen nicht nur an einer Stelle eine bekommen, sonst werden sie doppelt geladen.
+- **Versionsnummern (`?v=`)** in `index.html` erhöhen (CSS und Skripte), wenn sich die Dateien ändern. Per `import` geladene Module haben keine Versionsnummer. `auth.js` und `config.js` dürfen nicht nur an einer Stelle eine bekommen, sonst werden sie doppelt geladen.
 
 ## Fertig (Stufe 1, auf `main`)
 
@@ -66,7 +66,7 @@ Geprüft mit einer nachgebauten Datenbank. Am 29.12.2026 außerdem online mit ec
 
 ## Als Nächstes
 
-1. **Stufe 2, echte App:** auf dem Handy installierbar (PWA), offline nutzbar, schneller laden. Bekannt: `icon.png` ist 7 MB groß (Ziel etwa 100 KB), der Ladebildschirm wartet immer mindestens 2 Sekunden.
+1. **Stufe 2, echte App:** auf dem Handy installierbar (PWA), offline nutzbar, schneller laden. Schritte: 1. Ladezeit (erledigt), 2. Matches vor dem Senden auf dem Gerät sichern (sonst Verlust, wenn die App offline geschlossen wird), 3. Manifest und Service Worker, 4. Anzeige ohne Internet, 5. Test auf dem iPhone. Muss auf iPhone und Android laufen, der Nutzer hat ein iPhone. Turniere brauchen weiter Internet. `icon.png` ist nur noch die Vorlage für die Dateien in `icons/`.
 2. **Stufe 3, Statistiken:** Doppelquote (`missedDoubles` wird schon gespeichert), Formkurve, 100+/140+/180, Bilanz gegen Gegner
 3. **Stufe 4, mehr Spiel:** Cricket, Around the Clock, Trainingsmodi, Turnierspiele direkt im Counter
 4. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten

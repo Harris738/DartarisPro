@@ -105,7 +105,6 @@ window.handleLogout = async () => {
 
 onAuthStateChanged(auth, (user) => {
   authReady = true;
-  const loader = document.getElementById("app-loader");
 
   if (user) {
     currentUser = user;
@@ -151,16 +150,20 @@ onAuthStateChanged(auth, (user) => {
     if (window.showView) window.showView("view-login");
   }
 
-  // Loader-Logik bleibt gleich
-  if (loader) {
-    setTimeout(() => {
-      loader.classList.add("loader-hidden");
-      setTimeout(() => {
-        loader.style.display = "none";
-      }, 500);
-    }, 2000);
-  }
+  // Ist app.js noch nicht geladen, stünde hier noch die Login-Seite.
+  // Dann bis zum Ende des Ladens warten, damit sie nicht kurz aufblitzt.
+  if (window.showView) hideLoader();
+  else window.addEventListener("load", hideLoader, { once: true });
 });
+
+function hideLoader() {
+  const loader = document.getElementById("app-loader");
+  if (!loader) return;
+  loader.classList.add("loader-hidden");
+  setTimeout(() => {
+    loader.style.display = "none";
+  }, 200); // Dauer der Ausblendung, siehe index.html
+}
 
 // Profil-Funktionen
 window.handleImageUpload = (input) => {
