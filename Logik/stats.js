@@ -9,6 +9,7 @@ import {
   matchAverage,
   first9Average,
 } from "./game.js";
+import { TRAININGS, isTraining } from "./training.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -16,17 +17,22 @@ const DAY = 24 * 60 * 60 * 1000;
 export const MODES = [
   { id: "501", label: "501" },
   { id: "301", label: "301" },
+  ...Object.entries(TRAININGS).map(([id, { label }]) => ({ id, label })),
 ];
 
 export const matchMode = (match) =>
-  String(match.startScore || match.name?.match(/\b(501|301)\b/)?.[1] || "");
+  isTraining(match)
+    ? match.mode
+    : String(match.startScore || match.name?.match(/\b(501|301)\b/)?.[1] || "");
 
 // Matches vor Version 2 haben überworfene Aufnahmen nicht mitgezählt. Sobald es
 // neue Matches gibt, zählen für die Gesamtwerte deshalb nur noch diese.
+// Training hat keinen Average und zählt nie mit.
 export const isOldMatch = (match) => !(match.v >= 2);
 export function matchesForTotals(matches) {
-  const current = matches.filter((m) => !isOldMatch(m));
-  return current.length > 0 ? current : matches;
+  const x01 = matches.filter((m) => !isTraining(m));
+  const current = x01.filter((m) => !isOldMatch(m));
+  return current.length > 0 ? current : x01;
 }
 
 // days = 0: alle. skipDays überspringt die letzten Tage (für den Vergleich davor)
@@ -192,11 +198,12 @@ export function averageTrend(matches, days) {
   return now === null || before === null ? null : now - before;
 }
 
-// Average je Match (älteste zuerst) mit gleitendem Schnitt aus 5. Alte und neue
-// Matches werden getrennt gemittelt, weil sie verschieden berechnet sind.
-export function formCurve(matches, limit = 30) {
+// Wert je Match (älteste zuerst), sonst der Average, mit gleitendem Schnitt
+// aus 5. Alte und neue Matches werden getrennt gemittelt, weil sie
+// verschieden berechnet sind.
+export function formCurve(matches, value = (m) => m.finalAvg, limit = 30) {
   const sorted = matches
-    .filter((m) => m.finalAvg > 0)
+    .filter((m) => value(m) >= 0)
     .sort((a, b) => a.createdAt - b.createdAt);
   return sorted
     .map((match, i) => {
@@ -206,8 +213,8 @@ export function formCurve(matches, limit = 30) {
         .filter((m) => isOldMatch(m) === old)
         .slice(-5);
       return {
-        average: match.finalAvg,
-        smooth: mean(group.map((m) => m.finalAvg)),
+        value: value(match),
+        smooth: mean(group.map(value)),
         createdAt: match.createdAt,
         old,
       };

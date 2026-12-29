@@ -118,7 +118,7 @@
 
 .st-seg-days button {
   height: 28px;
-  padding: 0 10px;
+  padding: 0 8px;
   font-size: 0.75rem;
 }
 
@@ -137,16 +137,19 @@
   appearance: none;
   -webkit-appearance: none;
   width: auto;
-  max-width: 45%;
+  min-width: 0;
+  text-overflow: ellipsis;
   height: 34px;
   margin: 0;
-  padding: 0 28px 0 12px;
+  padding: 0 22px 0 10px;
   border: 1px solid #3a3a3a;
   border-radius: 10px;
   background: #191919
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23d4af37' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E")
-    no-repeat right 10px center;
+    no-repeat right 8px center;
   color: #efefef;
+  font-family: inherit;
+  letter-spacing: -0.3px;
   /* ab 16px zoomt das iPhone beim Antippen nicht hinein */
   font-size: 16px;
 }

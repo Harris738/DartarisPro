@@ -22,6 +22,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/event.js` | Turniere: Liga, Gruppe, K.o., Finaltag |
 | `Logik/app.js` | Navigation (`showView`), Dashboard, Daten laden |
 | `Logik/stats.js` | Auswertung der Matches, ohne Oberfläche und Datenbank |
+| `Logik/training.js` | Trainingsmodi: Regeln und Auswertung, ohne Oberfläche und Datenbank |
+| `Logik/training-view.js`, `CSS/training.css` | Training spielen, laufenden Durchgang sichern, Stile der Spielauswahl |
 | `Logik/stats-view.js`, `CSS/stats.css` | Statistikseite: Übersicht, Scoring, Doppel, Spiele |
 | `Logik/auth.js` | Login, Registrierung, Profil |
 | `Logik/config.js` | Firebase-Start, `ownEntries()` für Abfragen eigener Daten |
@@ -38,6 +40,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - `user_stats/{id}`: ein Eintrag pro Match, mit `uid`. Ab `v: 2` gilt die neue Average-Berechnung. `log` enthält alle Aufnahmen als `Spieler.Punkte.Darts`, optional gefolgt von `.Fehlversuche auf Doppel`; `b` statt Punkten bedeutet überworfen.
 - `all_events/{id}`: Turniere, mit `uid` des Erstellers
 - `localStorage`, Schlüssel `fc_match_{uid}`: laufendes Match
+- `localStorage`, `fc_training_{uid}`: laufendes Training. Beendete Durchgänge stehen in `user_stats` mit `mode` `atc` oder `doubles`, `hits`, `darts` und `log` (eine Ziffer pro Eingabe).
 - `localStorage`, `fc_outbox_{uid}`: beendete Matches, die Firebase noch nicht bestätigt hat
 - `localStorage`, `fc_cache_{profile|matches|events}_{uid}`: letzter Stand für die Anzeige ohne Internet, wird beim Abmelden gelöscht
 
@@ -47,7 +50,9 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Average pro geworfenem Dart.** Überworfene Aufnahmen zählen als 3 Darts mit 0 Punkten.
 - **Alte Matches** (ohne `v: 2`) bleiben sichtbar und sind mit * markiert. Sobald es neue gibt, zählen sie nicht mehr zu den Gesamtwerten.
 - **Doppelquote nur aus Matches ab `v: 3`.** Erst dort sind alle Fehlversuche erfasst (`maxMissedDoubles` in `game.js`), ältere würden die Quote zu gut machen.
-- **Statistikseite:** Öffnet immer mit „Übersicht“ und „Alle“. Der Bereich „Spiele“ zeigt alle Modi. Neue Spielarten in `MODES` und `matchMode` in `stats.js` ergänzen, dann stehen sie im Menü. Die Bereiche rechnen bisher nur X01, Trainingsmodi brauchen eigene Werte.
+- **Statistikseite:** Öffnet immer mit „Übersicht“ und „Alle“. Der Bereich „Spiele“ zeigt alle Modi. Neue Spielarten in `MODES` und `matchMode` in `stats.js` ergänzen, neue Trainingsmodi in `TRAININGS` in `training.js`. Scoring und Doppel gibt es nur für X01.
+- **Training zählt nie zu Average, Siegquote oder Rekorden** (`matchesForTotals`, `isTraining`).
+- **Es läuft immer nur ein Spiel:** Die Spielauswahl (`view-games`) führt zum laufenden Match oder Training, solange es eines gibt.
 - **Bestes Leg getrennt für 501 und 301.** Diese Rekorde haben neu begonnen.
 - **Rekorde werden erst bei Match-Ende oder Abbruch gespeichert**, damit Rückgängig sie nicht verfälscht.
 - **DartBot wirft einzelne Darts** mit zufälliger Streuung auf eine Scheibe mit echten Maßen. Er soll sich wie ein menschlicher Gegner anfühlen: typische Scores, Fehlwürfe, Busts, Schwankungen zwischen Matches. Keine Punktzahlen aus Listen wählen und den Average nicht nachregeln.
@@ -93,13 +98,22 @@ Geprüft in Chrome mit nachgebauter Datenbank und am 29.12.2026 vom Nutzer auf d
 - Formkurve, Verteilung der Aufnahmen, Doppelquote, Checkout-Chancen, Bilanz gegen Gegner, Spiele zum Aufklappen mit allen Legs
 - Nachfrage nach Fehlversuchen auf Doppel auch nach Checkout und Überwerfen, nur wenn welche möglich waren
 
-Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Werte mit einer unabhängigen Rechnung verglichen. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Werte mit einer unabhängigen Rechnung verglichen. Am 29.12.2026 online mit echtem Firebase am PC und vom Nutzer auf dem iPhone geprüft. Android steht noch aus.
+
+## Fertig (Stufe 4, Teil 1, auf `main`)
+
+- Spielauswahl vor dem Match: X01, Around the Clock, Doppeltraining
+- Training mit Rückgängig, Fortsetzen und Speichern ohne Internet
+- Training im Modus-Menü der Statistik (Verlauf, Quote pro Feld) und unter „Spiele“
+
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
 
 ## Als Nächstes
 
-1. **Stufe 3 auf dem iPhone testen:** Statistikseite und Doppel-Abfrage
-2. **Stufe 4, mehr Spiel:** Cricket, Around the Clock, Trainingsmodi, Turnierspiele direkt im Counter
-3. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
+1. **Stufe 4, Teil 2:** Mit dem Nutzer als Entwurf abgestimmt:
+   - Turnierspiele: „Spielen“ neben offenen Spielen im Spielplan, Ergebnis, 180er, High Finish und Short Leg automatisch eintragen, von Hand bleibt möglich. Zählt nur für die eigene Statistik, wenn der Profil-Inhaber mitspielt (der Counter hält Spieler 0 immer für ihn). Ergebnis muss ohne Internet warten können.
+   - Cricket: 2 bis 4 Spieler, Setup mit Mitspielern und Legs zum Sieg, 15 bis 20 und Bull. Eingabe pro Dart: Single/Doppel/Triple für die Zahlen, eigene Knöpfe „SB“ (1 Treffer) und „Bull“ (2 Treffer), „Daneben“ breit unten. Statistik: MPR und Siegquote. DartBot erst danach.
+2. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
 
 ## Offene Fragen
 

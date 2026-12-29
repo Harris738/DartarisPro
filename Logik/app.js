@@ -5,6 +5,7 @@ import { pendingEntries, betterRecords } from "./outbox.js";
 import { readCache, writeCache } from "./cache.js";
 import { matchesForTotals } from "./stats.js";
 import { openStats, updateStats } from "./stats-view.js";
+import { hasActiveTraining, openTraining } from "./training-view.js";
 
 // Meldet abgelehnte oder fehlgeschlagene Abfragen (nicht beim Abmelden)
 const loadFailed = (error) => {
@@ -166,9 +167,10 @@ window.toggleSidebar = function () {
 };
 
 window.showView = function (viewId) {
-  // 1. Check: Wenn der User zum Setup will, aber ein Spiel läuft -> Arena erzwingen
-  if (viewId === "view-counter" && window.hasActiveMatch?.()) {
-    viewId = "counter-arena";
+  // 1. Check: Wenn der User spielen will, aber schon etwas läuft -> dort weiter
+  if (viewId === "view-games" || viewId === "view-counter") {
+    if (window.hasActiveMatch?.()) viewId = "counter-arena";
+    else if (hasActiveTraining()) viewId = "view-training";
   }
 
   // 2. Alle Standard-Views verstecken
@@ -209,6 +211,8 @@ window.showView = function (viewId) {
   // --- DATEN FÜR STATISTIK LADEN ---
   if (viewId === "view-stats" && currentUser) openStats(statsData());
 
+  if (viewId === "view-training") openTraining();
+
   // --- HEADER TITEL LOGIK ---
   const headerTitle = document.getElementById("current-view-title");
   if (headerTitle) {
@@ -217,6 +221,10 @@ window.showView = function (viewId) {
         '<span class="gold-part">FLIGHTCLUB</span><span class="white-part">PRO</span>',
       "view-counter":
         '<span class="gold-part">DART</span><span class="white-part">COUNTER</span>',
+      "view-games":
+        '<span class="gold-part">NEUES</span><span class="white-part">SPIEL</span>',
+      "view-training":
+        '<span class="gold-part">DART</span><span class="white-part">TRAINING</span>',
       "view-creator":
         '<span class="gold-part">EVENT</span><span class="white-part">MANAGER</span>',
       "view-profile":
@@ -236,20 +244,11 @@ window.showView = function (viewId) {
   const backBtn = document.getElementById("header-back-btn");
   const abortBtn = document.getElementById("abort-btn");
 
-  if (menuBtn)
-    menuBtn.style.display =
-      viewId === "view-setup" ||
-      viewId === "view-event" ||
-      viewId === "counter-arena"
-        ? "none"
-        : "flex";
-
-  if (backBtn)
-    backBtn.style.display =
-      viewId === "view-setup" || viewId === "view-event" ? "flex" : "none";
-
-  if (abortBtn)
-    abortBtn.style.display = viewId === "counter-arena" ? "flex" : "none";
+  const hasBack = ["view-setup", "view-event", "view-counter"].includes(viewId);
+  const isPlaying = ["counter-arena", "view-training"].includes(viewId);
+  if (menuBtn) menuBtn.style.display = hasBack || isPlaying ? "none" : "flex";
+  if (backBtn) backBtn.style.display = hasBack ? "flex" : "none";
+  if (abortBtn) abortBtn.style.display = isPlaying ? "flex" : "none";
 
   // --- SIDEBAR RESET ---
   const sidebar = document.getElementById("sidebar");
@@ -263,9 +262,20 @@ window.goBack = () => {
   if (!activeView) return;
   if (activeView.id === "view-setup" || activeView.id === "view-event") {
     window.showView("view-creator");
+  } else if (activeView.id === "view-counter") {
+    window.showView("view-games");
   } else {
     window.showView("view-dashboard");
   }
+};
+
+// Knopf oben links während eines Spiels
+window.abortGame = () => {
+  const inTraining = document
+    .getElementById("view-training")
+    .classList.contains("active");
+  if (inTraining) window.abortTraining();
+  else window.resetDartGame();
 };
 
 // --- DASHBOARD NAVIGATION ---

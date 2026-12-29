@@ -1,0 +1,222 @@
+/* --- SPIELAUSWAHL UND TRAINING --- */
+#games-content,
+#training-content {
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.game-group {
+  margin: 18px 2px 8px;
+  font-size: 0.75rem;
+  color: #a8a8a8;
+}
+
+.game-group:first-child {
+  margin-top: 0;
+}
+
+/* Feste Spalte fürs Icon: Die Namen stehen auch ohne Icon gleichmäßig */
+.game-option {
+  display: grid;
+  grid-template-columns: 40px 1fr 16px;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 14px;
+  border: 1px solid #2a2a2a;
+  border-radius: 14px;
+  background: #171717;
+  color: #efefef;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-option:active {
+  border-color: var(--gold);
+}
+
+.game-option svg {
+  grid-column: 1;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.game-option span {
+  grid-column: 2;
+  font-size: 0.8rem;
+  color: #a8a8a8;
+}
+
+.game-option b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #efefef;
+}
+
+.game-option::after {
+  content: "";
+  grid-column: 3;
+  width: 7px;
+  height: 7px;
+  border: solid #a8a8a8;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+
+/* Training */
+#training-content {
+  font-variant-numeric: tabular-nums;
+}
+
+.tr-title {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.tr-center {
+  text-align: center;
+}
+
+.tr-target {
+  font-size: 5rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.tr-darts {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  margin-bottom: 8px;
+}
+
+.tr-darts span {
+  min-width: 54px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #262626;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.tr-darts .hit {
+  background: #173d26;
+  color: #8fe3ae;
+}
+
+.tr-question {
+  margin: 0 2px 6px;
+}
+
+.tr-buttons {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tr-buttons.two {
+  grid-template-columns: 1fr 1fr;
+}
+
+.tr-buttons.four {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.tr-buttons button,
+.tr-undo {
+  border: 1px solid #343434;
+  border-radius: 12px;
+  background: #1c1c1c;
+  color: #efefef;
+  font: inherit;
+  cursor: pointer;
+  /* schnelles Tippen soll auf dem Handy nicht zoomen */
+  touch-action: manipulation;
+}
+
+.tr-buttons button {
+  min-height: 72px;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.tr-buttons .gold {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #1a1400;
+}
+
+.tr-buttons button:active {
+  filter: brightness(1.25);
+}
+
+.tr-undo {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+  color: #ccc;
+}
+
+.tr-undo:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.game-option:focus-visible,
+#training-content button:focus-visible {
+  outline: 2px solid var(--bright-gold);
+  outline-offset: 2px;
+}
+
+/* Raster mit allen Feldern: je mehr Gold, desto besser */
+.tr-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tr-cell {
+  padding: 5px 0;
+  border-radius: 6px;
+  background: #262626;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.tr-cell b {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.tr-cell.level-none {
+  background: #101010;
+  color: #8a8a8a;
+}
+
+.tr-cell.level-1 {
+  background: #4a3d12;
+}
+
+.tr-cell.level-2 {
+  background: #7a6523;
+}
+
+.tr-cell.level-3 {
+  background: var(--gold);
+  color: #1a1400;
+}

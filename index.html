@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="CSS/views.css" />
     <link rel="stylesheet" href="CSS/arena.css" />
     <link rel="stylesheet" href="CSS/stats.css" />
+    <link rel="stylesheet" href="CSS/training.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#0d0d0d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -72,7 +73,7 @@
       <div
         id="abort-btn"
         class="exit-btn"
-        onclick="resetDartGame()"
+        onclick="abortGame()"
         style="display: none"
       >
         <svg
@@ -126,7 +127,7 @@
       </div>
       <ul class="sidebar-menu">
         <li onclick="showView('view-dashboard')">🏠 Dashboard</li>
-        <li onclick="showView('view-counter')">🎯 Dart Counter</li>
+        <li onclick="showView('view-games')">🎯 Dart Counter</li>
         <li onclick="showView('view-creator')">🏆 Turnier erstellen</li>
         <li onclick="showView('view-profile')">👤 Profil</li>
       </ul>
@@ -602,11 +603,11 @@
           <div class="dashboard-actions-grid">
             <div
               class="action-tile main-tile"
-              onclick="showView('view-counter')"
+              onclick="showView('view-games')"
             >
               <div class="tile-icon">🎯</div>
               <div class="tile-content">
-                <h3 id="match-tile-title">MATCH STARTEN</h3>
+                <h3 id="match-tile-title">SPIEL STARTEN</h3>
                 <p id="match-tile-text">X01 Counter & Training</p>
               </div>
               <div class="tile-arrow">→</div>
@@ -780,6 +781,35 @@
             ABMELDEN
           </button>
         </div>
+      </div>
+
+      <div id="view-games" class="view">
+        <div id="games-content">
+          <div class="game-group">Match</div>
+          <button type="button" class="game-option" onclick="showView('view-counter')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" />
+            </svg>
+            <span><b>X01</b>501 oder 301, mit Freunden oder DartBot</span>
+          </button>
+          <div class="game-group">Training</div>
+          <button type="button" class="game-option" onclick="startTraining('atc')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+            </svg>
+            <span><b>Around the Clock</b>Von 1 bis 20, dann Bull. Zählt deine Darts</span>
+          </button>
+          <button type="button" class="game-option" onclick="startTraining('doubles')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="6.5" />
+            </svg>
+            <span><b>Doppeltraining</b>Je drei Darts, mit Quote pro Doppel</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="view-training" class="view">
+        <div id="training-content"></div>
       </div>
 
       <div id="view-stats" class="view">

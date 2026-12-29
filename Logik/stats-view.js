@@ -1,7 +1,14 @@
 // --- STATISTIKSEITE ---
 // Zeichnet die Bereiche Übersicht, Scoring, Doppel und Spiele. Die Werte dafür
-// berechnet stats.js.
+// berechnen stats.js und training.js.
 import { esc } from "./ui.js";
+import {
+  TRAININGS,
+  isTraining,
+  fieldLabel,
+  summarizeTraining,
+} from "./training.js";
+import { fieldGrid, sessionGrid } from "./training-view.js";
 import {
   MODES,
   matchMode,
@@ -29,6 +36,7 @@ const PERIODS = [
 ];
 const PAGE_SIZE = 10;
 const MIN_DOUBLE_ATTEMPTS = 10; // darunter wäre die Quote reiner Zufall
+const MIN_FIELD_DARTS = 9; // so viele Darts braucht ein Feld als bestes Doppel
 const MAX_OPEN_LEGS = 3; // längere Matches zeigen ihre Legs erst auf Wunsch
 
 const state = { tab: "overview", days: 0, mode: null };
@@ -36,6 +44,7 @@ let shownGames = PAGE_SIZE;
 let openGame = null;
 let data = { matches: [], profile: {}, loaded: false };
 let curve = [];
+let curveText = String; // Wert der Formkurve als Text
 
 const container = document.getElementById("stats-content");
 
@@ -60,6 +69,7 @@ const shortDate = (time) =>
 const playerName = (name) =>
   esc(name.replace(/^DartBot \(Lvl (\d+)\)$/, "DartBot Stufe $1"));
 function opponentName(match) {
+  if (isTraining(match)) return TRAININGS[match.mode].label;
   const opponents = (match.players || []).slice(1);
   if (opponents.length) return opponents.map(playerName).join(", ");
   // Ganz alte Matches haben ein Ergebnis, aber keinen Gegner gespeichert
@@ -105,14 +115,19 @@ const resultBadge = (match) =>
 const CHART = { width: 320, height: 120, left: 26, right: 8, top: 8, bottom: 8 };
 
 function chartScale() {
-  const values = curve.map((p) => p.average);
-  const min = Math.floor((Math.min(...values) - 1) / 10) * 10;
-  const max = Math.ceil((Math.max(...values) + 1) / 10) * 10;
+  const values = curve.map((p) => p.value);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  // Höchstens etwa fünf Linien, egal wie weit die Werte auseinanderliegen
+  const step = [10, 20, 50, 100].find((s) => high - low <= s * 4) || 200;
+  const min = Math.max(0, Math.floor((low - 1) / step) * step);
+  const max = Math.ceil((high + 1) / step) * step;
   const plotWidth = CHART.width - CHART.left - CHART.right;
   const plotHeight = CHART.height - CHART.top - CHART.bottom;
   return {
     min,
     max,
+    step,
     x: (i) => CHART.left + 4 + (i * (plotWidth - 8)) / (curve.length - 1),
     y: (v) => CHART.top + (1 - (v - min) / (max - min)) * plotHeight,
   };
@@ -122,8 +137,7 @@ function formChart() {
   if (curve.length < 2) {
     return '<p class="st-label">Die Formkurve erscheint ab zwei Spielen.</p>';
   }
-  const { min, max, x, y } = chartScale();
-  const step = max - min > 40 ? 20 : 10;
+  const { min, max, step, x, y } = chartScale();
   let grid = "";
   for (let v = min; v <= max; v += step) {
     grid += `<line x1="${CHART.left}" x2="${CHART.width - CHART.right}" y1="${y(v)}" y2="${y(v)}" class="st-grid"/>
@@ -140,13 +154,13 @@ function formChart() {
   const dots = curve
     .map(
       (p, i) =>
-        `<circle cx="${x(i).toFixed(1)}" cy="${y(p.average).toFixed(1)}" r="3" class="st-dot ${p.old ? "old" : ""}"/>`,
+        `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3" class="st-dot ${p.old ? "old" : ""}"/>`,
     )
     .join("");
   const last = curve[curve.length - 1];
   return `
     <svg id="stats-chart" viewBox="0 0 ${CHART.width} ${CHART.height}" role="img"
-      aria-label="Formkurve der letzten ${curve.length} Spiele, zuletzt Average ${num(last.average)}">
+      aria-label="Formkurve der letzten ${curve.length} Spiele, zuletzt ${curveText(last.value)}">
       ${grid}${line(true)}${line(false)}${dots}
       <circle id="stats-chart-marker" r="5" class="st-marker" visibility="hidden"/>
     </svg>
@@ -171,10 +185,10 @@ function showChartPoint(event) {
   const point = curve[index];
   const marker = document.getElementById("stats-chart-marker");
   marker.setAttribute("cx", x(index));
-  marker.setAttribute("cy", y(point.average));
+  marker.setAttribute("cy", y(point.value));
   marker.setAttribute("visibility", "visible");
   document.getElementById("stats-chart-info").textContent =
-    `${shortDate(point.createdAt)}: Average ${num(point.average)}, Schnitt ${num(point.smooth)}`;
+    `${shortDate(point.createdAt)}: ${curveText(point.value)}, Schnitt ${num(point.smooth)}`;
 }
 
 // --- BEREICHE ---
@@ -200,6 +214,7 @@ function overview(matches, modeMatches) {
   const { bestLeg, highFinish } = records(stats);
   const { hits, attempts } = stats.doubles;
   curve = formCurve(matches);
+  curveText = (value) => `Average ${num(value)}`;
   const last = [...stats.results]
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 5)
@@ -240,6 +255,52 @@ function overview(matches, modeMatches) {
     </div>`
         : ""
     }`;
+}
+
+// Übersicht für Around the Clock und Doppeltraining
+function trainingOverview(matches) {
+  const stats = summarizeTraining(matches);
+  const isClock = state.mode === "atc";
+  const share = (f) => (f.darts ? f.hits / f.darts : null);
+  const top = Math.max(...stats.fields.map(share));
+  const label = (f) => fieldLabel(state.mode, f.field);
+
+  if (isClock) {
+    curve = formCurve(matches, (m) => m.darts);
+    curveText = (value) => `${value} Darts`;
+  } else {
+    curve = formCurve(matches, (m) => (m.hits / m.darts) * 100);
+    curveText = (value) => `${num(value)} %`;
+  }
+  const best = stats.fields
+    .filter((f) => f.hits && f.darts >= MIN_FIELD_DARTS)
+    .sort((a, b) => share(b) - share(a))[0];
+
+  return `
+    <div class="st-card">
+      <div class="st-label">${isClock ? "Wenigste Darts" : "Trefferquote auf Doppel"}</div>
+      <div class="st-hero">${isClock ? stats.fewestDarts : percent(stats.hits, stats.darts)}</div>
+      ${formChart()}
+    </div>
+    ${tiles([
+      ["Durchgänge", stats.count],
+      isClock
+        ? ["Ø Darts", num(stats.darts / stats.count)]
+        : ["Bestwert", percent(stats.bestQuote, 1)],
+      isClock
+        ? ["Trefferquote", percent(stats.hits, stats.darts)]
+        : ["Bestes Doppel", best ? label(best) : "–"],
+    ])}
+    <div class="st-card">
+      <div class="st-label st-heading">Trefferquote pro ${isClock ? "Zahl" : "Doppel"}</div>
+      ${fieldGrid(
+        stats.fields.map((f) => ({
+          label: label(f),
+          value: percent(f.hits, f.darts).replace(" ", ""),
+          share: f.darts && top ? share(f) / top : null,
+        })),
+      )}
+    </div>`;
 }
 
 const basisNote = (stats, matches) =>
@@ -368,11 +429,18 @@ function gamesTab(matches) {
 
 function gameItem(match) {
   const score = match.legsScore || match.name?.match(/\d+:\d+/)?.[0];
-  const facts = [
-    `Ø ${num(match.finalAvg)}${isOldMatch(match) ? "*" : ""}`,
-    shortDate(match.createdAt),
-    matchMode(match),
-  ].filter(Boolean);
+  const facts = isTraining(match)
+    ? [
+        match.mode === "atc"
+          ? `<b>${match.darts} Darts</b>`
+          : `<b>${percent(match.hits, match.darts)}</b>`,
+        shortDate(match.createdAt),
+      ]
+    : [
+        `Ø ${num(match.finalAvg)}${isOldMatch(match) ? "*" : ""}`,
+        shortDate(match.createdAt),
+        matchMode(match),
+      ].filter(Boolean);
   const isOpen = match.id === openGame;
   return `
     <details class="st-game" data-game="${esc(match.id)}" ${isOpen ? "open" : ""}>
@@ -391,6 +459,7 @@ function gameItem(match) {
 }
 
 function gameDetails(match) {
+  if (isTraining(match)) return trainingDetails(match);
   const replay = replayMatch(match);
   const balance = headToHead(data.matches, match);
   const balanceText = balance
@@ -436,6 +505,13 @@ function gameDetails(match) {
     }`;
 }
 
+function trainingDetails(match) {
+  const heading = match.mode === "atc" ? "Darts pro Zahl" : "Treffer pro Feld";
+  return `
+    <p class="st-label">${match.hits} Treffer mit ${match.darts} Darts, Quote ${percent(match.hits, match.darts)}</p>
+    ${match.log ? `<p class="st-label">${heading}</p>${sessionGrid(match.mode, [...match.log].map(Number))}` : ""}`;
+}
+
 function gameLeg(match, leg, index) {
   const own = leg.visits.filter((v) => v.p === 0);
   const won = leg.winner === 0;
@@ -454,12 +530,19 @@ function gameLeg(match, leg, index) {
 }
 
 // --- SEITE ---
+// Scoring und Doppel gibt es nur für X01
+const isX01Tab = () => state.tab === "scoring" || state.tab === "doubles";
+const currentMode = () =>
+  isX01Tab() && state.mode in TRAININGS ? "501" : state.mode;
+
 function availableModes() {
   const known = new Set(MODES.map((mode) => mode.id));
   const others = [...new Set(data.matches.map(matchMode))]
     .filter((id) => id && !known.has(id))
     .map((id) => ({ id, label: id }));
-  return [...MODES, ...others];
+  return [...MODES, ...others].filter(
+    (mode) => !(isX01Tab() && mode.id in TRAININGS),
+  );
 }
 
 function render() {
@@ -472,9 +555,10 @@ function render() {
   }
 
   const isGames = state.tab === "games";
+  const activeMode = currentMode();
   const modeMatches = isGames
     ? data.matches
-    : data.matches.filter((m) => matchMode(m) === state.mode);
+    : data.matches.filter((m) => matchMode(m) === activeMode);
   const matches = inPeriod(modeMatches, state.days);
 
   let content;
@@ -486,10 +570,13 @@ function render() {
     );
   } else if (matches.length === 0) {
     content = hint(
-      `Keine ${isGames ? "" : esc(modes.find((m) => m.id === state.mode).label) + "-"}Spiele${state.days ? " in diesem Zeitraum" : ""}.`,
+      `Keine Spiele${isGames ? "" : ` „${esc(modes.find((m) => m.id === activeMode).label)}“`}${state.days ? " in diesem Zeitraum" : ""}.`,
     );
   } else if (state.tab === "overview") {
-    content = overview(matches, modeMatches);
+    content =
+      activeMode in TRAININGS
+        ? trainingOverview(matches)
+        : overview(matches, modeMatches);
   } else if (state.tab === "scoring") {
     content = scoringTab(matches);
   } else if (state.tab === "doubles") {
@@ -506,7 +593,7 @@ function render() {
         isGames
           ? ""
           : `<select id="stats-mode" aria-label="Spielmodus">
-        ${modes.map(({ id, label }) => `<option value="${esc(id)}" ${id === state.mode ? "selected" : ""}>${esc(label)}</option>`).join("")}
+        ${modes.map(({ id, label }) => `<option value="${esc(id)}" ${id === activeMode ? "selected" : ""}>${esc(label)}</option>`).join("")}
       </select>`
       }
     </div>

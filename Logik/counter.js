@@ -16,6 +16,7 @@ import {
 } from "./game.js";
 import { DARTBOT_LEVELS, throwBotVisit } from "./bot.js";
 import { queueMatch } from "./outbox.js";
+import { trainingStatus } from "./training-view.js";
 import { readCache, cachedPhoto } from "./cache.js";
 
 // ---Variablen für das Dart-Spiel---
@@ -839,12 +840,14 @@ function restoreMatch(uid) {
 // Kachel auf dem Dashboard: "Match starten" oder "Match fortsetzen"
 function updateMatchTile() {
   const active = window.hasActiveMatch();
-  document.getElementById("match-tile-title").innerText = active
-    ? "MATCH FORTSETZEN"
-    : "MATCH STARTEN";
+  const training = active ? null : trainingStatus();
+  let title = "SPIEL STARTEN";
+  if (active) title = "MATCH FORTSETZEN";
+  else if (training) title = "TRAINING FORTSETZEN";
+  document.getElementById("match-tile-title").innerText = title;
   document.getElementById("match-tile-text").innerText = active
     ? dartGame.players.map((p) => `${p.name} ${p.score}`).join(" • ")
-    : "X01 Counter & Training";
+    : training || "X01 Counter & Training";
 }
 
 window.hasActiveMatch = () => !!dartGame && !matchEnded;
