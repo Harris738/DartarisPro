@@ -1,4 +1,4 @@
-import { db, ref, push, get, update, remove, set } from "./config.js";
+import { db, auth, ref, push, get, update, remove, set } from "./config.js";
 import { currentUser } from "./auth.js";
 import { esc, toast, askConfirm } from "./ui.js";
 
@@ -12,6 +12,29 @@ const recordKey = (name) =>
     /[.#$[\]/%]/g,
     (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
   );
+
+// Meldet abgelehnte oder fehlgeschlagene Datenbankzugriffe (nicht beim Abmelden)
+const reportError = (message) => (error) => {
+  console.error(message, error);
+  if (auth.currentUser) toast(message, "error");
+};
+const loadFailed = reportError("Turnier konnte nicht geladen werden.");
+const saveFailed = reportError("Turnier konnte nicht gespeichert werden.");
+
+// Sieger eines Matches. null, solange ein Ergebnis fehlt oder Gleichstand ist.
+function getWinner(m) {
+  const s1 = parseInt(m.s1),
+    s2 = parseInt(m.s2);
+  if (isNaN(s1) || isNaN(s2) || s1 === s2) return null;
+  return s1 > s2 ? m.p1 : m.p2;
+}
+
+function warnIfDraw(m) {
+  const s1 = parseInt(m.s1);
+  if (!isNaN(s1) && s1 === parseInt(m.s2)) {
+    toast("Gleichstand: Hier braucht es einen Sieger.", "error");
+  }
+}
 
 // --- 3. EVENT-MANAGER LOGIK (Aus all_events) ---
 window.generateEvent = () => {
@@ -114,7 +137,9 @@ window.generateEvent = () => {
     }
   }
 
-  push(ref(db, "all_events"), eventData).then(() => showView("view-creator"));
+  push(ref(db, "all_events"), eventData)
+    .then(() => showView("view-creator"))
+    .catch(saveFailed);
 };
 
 window.toggleGroupOptions = () => {
@@ -125,7 +150,9 @@ window.toggleGroupOptions = () => {
 
 window.deleteEvent = async (id) => {
   if (await askConfirm("Event wirklich löschen?", "Löschen", "Abbrechen")) {
-    remove(ref(db, "all_events/" + id));
+    remove(ref(db, "all_events/" + id)).catch(
+      reportError("Turnier konnte nicht gelöscht werden."),
+    );
   }
 };
 
@@ -198,7 +225,7 @@ window.openEvent = (id) => {
       document.getElementById("ko-container").style.display = "none";
       renderLeague(ev); // Baut den Spielplan einmalig auf
     }
-  });
+  }).catch(loadFailed);
 };
 // Tabelle aus allen eingetragenen Ergebnissen
 function calculateTable(ev) {
@@ -321,14 +348,14 @@ window.modRec = (playerIndex, type, val) => {
       if (newVal < 0) newVal = 0;
 
       // Nur das eine Feld updaten
-      update(playerRecordRef, { [type]: newVal }).then(() => {
+      return update(playerRecordRef, { [type]: newVal }).then(() => {
         // Wichtig: Wir laden das Event neu, um die Tabelle zu refreshen
-        get(ref(db, "all_events/" + currentId)).then((eventSnap) => {
+        return get(ref(db, "all_events/" + currentId)).then((eventSnap) => {
           updateOnlyStatsAndRecords(eventSnap.val());
         });
       });
     })
-    .catch((err) => console.error("Firebase Fehler:", err));
+    .catch(saveFailed);
 };
 window.toggleDay = (idx) => {
   const el = document.getElementById(`day-content-${idx}`);
@@ -339,7 +366,7 @@ window.toggleDay = (idx) => {
 window.updateScore = (dIdx, mIdx, side, val) => {
   update(ref(db, `all_events/${currentId}/days/${dIdx}/matches/${mIdx}`), {
     [side]: val,
-  });
+  }).catch(saveFailed);
 
   get(ref(db, "all_events/" + currentId)).then((snap) => {
     const ev = snap.val();
@@ -371,7 +398,7 @@ window.updateScore = (dIdx, mIdx, side, val) => {
         percentLabel.innerText = percent + "%";
       }
     }
-  });
+  }).catch(loadFailed);
 };
 window.unlockLeagueFinals = () => {
   get(ref(db, "all_events/" + currentId)).then((snap) => {
@@ -385,10 +412,10 @@ window.unlockLeagueFinals = () => {
           final: { p1: "?", p2: "?", s1: "", s2: "" },
         }
       : { unlocked: true, final: { p1, p2, s1: "", s2: "" } };
-    set(ref(db, `all_events/${currentId}/finals`), finals).then(() =>
+    return set(ref(db, `all_events/${currentId}/finals`), finals).then(() =>
       openEvent(currentId),
     );
-  });
+  }).catch(saveFailed);
 };
 function renderFinalMatches(f) {
   const semis = ["semi1", "semi2"]
@@ -444,67 +471,26 @@ function renderFinalMatches(f) {
     </div>`;
 }
 window.updateF = (m, s, v) => {
-  // 1. Speichern in Firebase (Hintergrund-Update)
-  update(ref(db, `all_events/${currentId}/finals/${m}`), { [s]: v }).then(
-    () => {
-      // 2. Aktuelle Final-Daten abrufen
-      get(ref(db, `all_events/${currentId}/finals`)).then((snap) => {
-        const f = snap.val();
+  const finalsRef = ref(db, `all_events/${currentId}/finals`);
+  update(ref(db, `all_events/${currentId}/finals/${m}`), { [s]: v })
+    .then(() => get(finalsRef))
+    .then((snap) => {
+      const f = snap.val();
+      warnIfDraw(f[m]);
 
-        // Direktes Finale ohne Halbfinale: nichts weiter zu berechnen
-        if (!f.semi1 || !f.semi2) return;
+      // Direktes Finale ohne Halbfinale: nichts weiter zu berechnen
+      if (!f.semi1 || !f.semi2) return;
 
-        // PRÜFUNG: Wenn ein Score im Halbfinale gelöscht oder geleert wurde
-        if (m.startsWith("semi")) {
-          if (v === "" || f[m].s1 === "" || f[m].s2 === "") {
-            const finalSlot = m === "semi1" ? "p1" : "p2";
-            // Den entsprechenden Platz im Finale wieder auf "?" zurücksetzen
-            update(ref(db, `all_events/${currentId}/finals/final`), {
-              [finalSlot]: "?",
-            }).then(() => {
-              // Ansicht der Final-Box aktualisieren
-              get(ref(db, `all_events/${currentId}/finals`)).then((s) =>
-                renderFinalMatches(s.val()),
-              );
-            });
-            return; // Abbrechen, da kein Sieger ermittelt werden kann
-          }
-        }
+      // Ohne Sieger (Ergebnis fehlt oder Gleichstand) bleibt der Platz offen
+      const p1 = getWinner(f.semi1) ?? "?";
+      const p2 = getWinner(f.semi2) ?? "?";
+      if (f.final.p1 === p1 && f.final.p2 === p2) return;
 
-        // REGULÄRE LOGIK: Gewinner für das Finale ermitteln
-        let w1 = "?",
-          w2 = "?";
-        if (f.semi1.s1 && f.semi1.s2) {
-          w1 =
-            parseInt(f.semi1.s1) > parseInt(f.semi1.s2)
-              ? f.semi1.p1
-              : f.semi1.p2;
-        }
-        if (f.semi2.s1 && f.semi2.s2) {
-          w2 =
-            parseInt(f.semi2.s1) > parseInt(f.semi2.s2)
-              ? f.semi2.p1
-              : f.semi2.p2;
-        }
-
-        // 3. Finale-Teilnehmer aktualisieren, wenn sie feststehen
-        if (f.final.p1 !== w1 || f.final.p2 !== w2) {
-          update(ref(db, `all_events/${currentId}/finals/final`), {
-            p1: w1,
-            p2: w2,
-          }).then(() => {
-            // Ansicht nach dem Update der Finalisten erneuern
-            get(ref(db, `all_events/${currentId}/finals`)).then((s) =>
-              renderFinalMatches(s.val()),
-            );
-          });
-        } else {
-          // Nur die geänderten Zahlen in der Ansicht spiegeln
-          renderFinalMatches(f);
-        }
-      });
-    },
-  );
+      return update(ref(db, `all_events/${currentId}/finals/final`), { p1, p2 })
+        .then(() => get(finalsRef))
+        .then((updated) => renderFinalMatches(updated.val()));
+    })
+    .catch(saveFailed);
 };
 window.resetFinals = async () => {
   if (await askConfirm("Finaltag wirklich abbrechen?")) {
@@ -536,55 +522,32 @@ function renderKO(rounds) {
   document.getElementById("ko-container").innerHTML = h;
 }
 window.updateKO = (r, i, s, v) => {
-  // 1. Ergebnis in Firebase speichern
-  update(ref(db, `all_events/${currentId}/koRounds/${r}/${i}`), {
-    [s]: v,
-  }).then(() => {
-    get(ref(db, `all_events/${currentId}/koRounds`)).then((snap) => {
-      const allRounds = snap.val();
-      const m = allRounds[r][i];
+  const roundsPath = `all_events/${currentId}/koRounds`;
+  update(ref(db, `${roundsPath}/${r}/${i}`), { [s]: v })
+    .then(() => get(ref(db, roundsPath)))
+    .then((snap) => {
+      const rounds = snap.val();
+      const m = rounds[r][i];
+      warnIfDraw(m);
 
       const nextRKey = "Runde_" + (parseInt(r.split("_")[1]) + 1);
       const nextIdx = Math.floor(i / 2);
       const slot = i % 2 === 0 ? "p1" : "p2";
+      if (!rounds[nextRKey]) return;
 
-      // PRÜFUNG: Wenn ein Score gelöscht wurde (leer ist), setzen wir die nächste Runde zurück
-      if (v === "" || m.s1 === "" || m.s2 === "") {
-        if (allRounds[nextRKey]) {
-          update(
-            ref(db, `all_events/${currentId}/koRounds/${nextRKey}/${nextIdx}`),
-            {
-              [slot]: "?",
-            },
-          ).then(() => openEvent(currentId));
-        } else {
-          openEvent(currentId);
-        }
-        return; // Funktion hier abbrechen
-      }
+      // Ohne Sieger (Ergebnis fehlt oder Gleichstand) bleibt der Platz offen
+      const winner =
+        m.p1 !== "?" && m.p2 !== "?" ? (getWinner(m) ?? "?") : "?";
+      if (rounds[nextRKey][nextIdx][slot] === winner) return;
 
-      // REGULÄRE LOGIK: Gewinner ermitteln, wenn beide Scores da sind
-      if (m.s1 !== "" && m.s2 !== "" && m.p1 !== "?" && m.p2 !== "?") {
-        const winner = parseInt(m.s1) > parseInt(m.s2) ? m.p1 : m.p2;
-
-        if (allRounds[nextRKey]) {
-          update(
-            ref(db, `all_events/${currentId}/koRounds/${nextRKey}/${nextIdx}`),
-            {
-              [slot]: winner,
-            },
-          ).then(() => {
-            triggerFreilosCheck(nextRKey, nextIdx);
-            openEvent(currentId);
-          });
-        } else {
-          openEvent(currentId);
-        }
-      } else {
+      return update(ref(db, `${roundsPath}/${nextRKey}/${nextIdx}`), {
+        [slot]: winner,
+      }).then(() => {
+        triggerFreilosCheck(nextRKey, nextIdx);
         openEvent(currentId);
-      }
-    });
-  });
+      });
+    })
+    .catch(saveFailed);
 };
 
 function triggerFreilosCheck(rKey, i) {
@@ -618,11 +581,13 @@ function triggerFreilosCheck(rKey, i) {
                 `all_events/${currentId}/koRounds/${nextRKey}/${nextIdx}`,
               ),
               { [slot]: winner },
-            ).then(() => triggerFreilosCheck(nextRKey, nextIdx));
+            )
+              .then(() => triggerFreilosCheck(nextRKey, nextIdx))
+              .catch(saveFailed);
         },
       );
     }
-  });
+  }).catch(saveFailed);
 }
 function updateOnlyStatsAndRecords(ev) {
   // 1. Stats berechnen (Bleibt gleich)

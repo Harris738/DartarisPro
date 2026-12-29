@@ -1,6 +1,14 @@
-import { db, ref, onValue, get, ownEntries } from "./config.js";
+import { db, auth, ref, onValue, get, ownEntries } from "./config.js";
 import { currentUser, authReady } from "./auth.js";
-import { esc } from "./ui.js";
+import { esc, toast } from "./ui.js";
+
+// Meldet abgelehnte oder fehlgeschlagene Abfragen (nicht beim Abmelden)
+const loadFailed = (error) => {
+  console.error("Laden fehlgeschlagen:", error);
+  if (auth.currentUser) {
+    toast("Deine Daten konnten nicht geladen werden.", "error");
+  }
+};
 
 // Matches vor Version 2 haben überworfene Aufnahmen nicht mitgezählt. Sobald es
 // neue Matches gibt, zählen für die Gesamtwerte deshalb nur noch diese.
@@ -23,7 +31,7 @@ window.initDashboard = () => {
       dashBestEl.innerText =
         userData && userData.highFinish ? userData.highFinish : "--";
     }
-  });
+  }, loadFailed);
 
   // 2. GESAMT-AVERAGE
   onValue(ownEntries("user_stats", currentUser.uid), (snap) => {
@@ -43,7 +51,7 @@ window.initDashboard = () => {
       dashAvgEl.innerText =
         countAvg > 0 ? (totalAvg / countAvg).toFixed(2) : "--";
     }
-  });
+  }, loadFailed);
 
   // 3. EVENT-LISTE (Turniere auf dem Dashboard)
   onValue(ownEntries("all_events", currentUser.uid), (snap) => {
@@ -88,7 +96,7 @@ window.initDashboard = () => {
         list.appendChild(item);
       });
     }
-  });
+  }, loadFailed);
 };
 
 // --- NAVIGATION & SIDEBAR ---
@@ -229,7 +237,7 @@ window.loadProStats = () => {
     if (bestLegEl) {
       bestLegEl.innerText = `${userData?.bestLeg501 || "--"} / ${userData?.bestLeg301 || "--"}`;
     }
-  });
+  }).catch(loadFailed);
 
   // 2. Aktueller Dashboard-Average für den Trend-Vergleich
   const dashAvgEl = document.getElementById("dash-avg");
@@ -334,7 +342,7 @@ window.loadProStats = () => {
         "* Alte Berechnung ohne überworfene Aufnahmen. Zählt nicht mehr zum Gesamt-Average, sobald neue Matches da sind.";
       historyContainer.appendChild(note);
     }
-  });
+  }).catch(loadFailed);
 };
 
 // Falls der Login schneller war als das Laden dieser Datei: Ansicht jetzt zeigen

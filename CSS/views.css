@@ -130,27 +130,6 @@
   text-transform: uppercase;
 }
 
-.hero-badges {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.badge {
-  font-size: 0.55rem;
-  padding: 3px 8px;
-  border-radius: 50px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
-}
-
-.gold-badge {
-  background: var(--btn-grad);
-  color: #000;
-  border: none;
-  font-weight: 900;
-}
-
 /* --- STATS BANNER --- */
 .stats-banner {
   display: flex;
