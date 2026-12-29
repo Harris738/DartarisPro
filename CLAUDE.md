@@ -22,6 +22,9 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/event.js` | Turniere: Liga, Gruppe, K.o., Finaltag |
 | `Logik/app.js` | Navigation (`showView`), Dashboard, Daten laden |
 | `Logik/stats.js` | Auswertung der Matches, ohne Oberfläche und Datenbank |
+| `Logik/caller.js` | Ansager: spielt die MP3s nacheinander, von X01 und Cricket genutzt |
+| `Logik/cricket.js` | Cricket: Regeln und Auswertung, ohne Oberfläche und Datenbank |
+| `Logik/cricket-view.js`, `CSS/cricket.css` | Cricket spielen, laufendes Match sichern (Setup liegt in `counter.js`, `openSetup`) |
 | `Logik/training.js` | Trainingsmodi: Regeln und Auswertung, ohne Oberfläche und Datenbank |
 | `Logik/training-view.js`, `CSS/training.css` | Training spielen, laufenden Durchgang sichern, Stile der Spielauswahl |
 | `Logik/stats-view.js`, `CSS/stats.css` | Statistikseite: Übersicht, Scoring, Doppel, Spiele |
@@ -41,6 +44,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - `all_events/{id}`: Turniere, mit `uid` des Erstellers
 - `localStorage`, Schlüssel `fc_match_{uid}`: laufendes Match
 - `localStorage`, `fc_training_{uid}`: laufendes Training. Beendete Durchgänge stehen in `user_stats` mit `mode` `atc` oder `doubles`, `hits`, `darts` und `log` (eine Ziffer pro Eingabe).
+- `localStorage`, `fc_cricket_{uid}`: laufendes Cricket-Match. Beendete stehen in `user_stats` mit `mode` `cricket`, `marks`, `darts` (beide nur Spieler 0) und `log`: ein Eintrag pro Dart, Treffer * 100 + Feld, 0 = daneben (320 = T20, 125 = SB, 225 = Bull).
 - `localStorage`, `fc_outbox_{uid}`: beendete Matches, die Firebase noch nicht bestätigt hat
 - `localStorage`, `fc_cache_{profile|matches|events}_{uid}`: letzter Stand für die Anzeige ohne Internet, wird beim Abmelden gelöscht
 
@@ -52,7 +56,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Doppelquote nur aus Matches ab `v: 3`.** Erst dort sind alle Fehlversuche erfasst (`maxMissedDoubles` in `game.js`), ältere würden die Quote zu gut machen.
 - **Statistikseite:** Öffnet immer mit „Übersicht“ und „Alle“. Der Bereich „Spiele“ zeigt alle Modi. Neue Spielarten in `MODES` und `matchMode` in `stats.js` ergänzen, neue Trainingsmodi in `TRAININGS` in `training.js`. Scoring und Doppel gibt es nur für X01.
 - **Training zählt nie zu Average, Siegquote oder Rekorden** (`matchesForTotals`, `isTraining`).
-- **Es läuft immer nur ein Spiel:** Die Spielauswahl (`view-games`) führt zum laufenden Match oder Training, solange es eines gibt.
+- **Cricket zählt nie zum Average**, aber zur Bilanz unter „Spiele“ und gegen Gegner. MPR = gewertete Treffer pro drei Darts. Treffer auf Zahlen, die bei allen zu sind, werden nicht gewertet. Ein Leg gewinnt, wer alles zu hat und mindestens gleich viele Punkte hat.
+- **Es läuft immer nur ein Spiel:** Die Spielauswahl (`view-games`) führt zum laufenden Match, Cricket oder Training, solange es eines gibt.
 - **Bestes Leg getrennt für 501 und 301.** Diese Rekorde haben neu begonnen.
 - **Rekorde werden erst bei Match-Ende oder Abbruch gespeichert**, damit Rückgängig sie nicht verfälscht.
 - **DartBot wirft einzelne Darts** mit zufälliger Streuung auf eine Scheibe mit echten Maßen. Er soll sich wie ein menschlicher Gegner anfühlen: typische Scores, Fehlwürfe, Busts, Schwankungen zwischen Matches. Keine Punktzahlen aus Listen wählen und den Average nicht nachregeln.
@@ -106,13 +111,20 @@ Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Werte mit einer u
 - Training mit Rückgängig, Fortsetzen und Speichern ohne Internet
 - Training im Modus-Menü der Statistik (Verlauf, Quote pro Feld) und unter „Spiele“
 
-Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank. Am 29.12.2026 vom Nutzer auf dem iPhone mit echtem Firebase geprüft.
+
+## Fertig (Stufe 4, Cricket, auf `main`)
+
+- Cricket für 2 bis 4 Spieler mit eigenem Setup, Rückgängig, Fortsetzen, Revanche und Speichern ohne Internet
+- Statistik: MPR, Siegquote, Treffer pro Zahl, Details unter „Spiele“
+
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Regeln in 630 Zufallsmatches mit einer unabhängigen Rechnung verglichen. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
 
 ## Als Nächstes
 
 1. **Stufe 4, Teil 2:** Mit dem Nutzer als Entwurf abgestimmt:
    - Turnierspiele: „Spielen“ neben offenen Spielen im Spielplan, Ergebnis, 180er, High Finish und Short Leg automatisch eintragen, von Hand bleibt möglich. Zählt nur für die eigene Statistik, wenn der Profil-Inhaber mitspielt (der Counter hält Spieler 0 immer für ihn). Ergebnis muss ohne Internet warten können.
-   - Cricket: 2 bis 4 Spieler, Setup mit Mitspielern und Legs zum Sieg, 15 bis 20 und Bull. Eingabe pro Dart: Single/Doppel/Triple für die Zahlen, eigene Knöpfe „SB“ (1 Treffer) und „Bull“ (2 Treffer), „Daneben“ breit unten. Statistik: MPR und Siegquote. DartBot erst danach.
+   - DartBot für Cricket: eigene Zielwahl, Stufen über MPR einstellen
 2. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
 
 ## Offene Fragen

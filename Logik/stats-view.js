@@ -1,6 +1,6 @@
 // --- STATISTIKSEITE ---
 // Zeichnet die Bereiche Übersicht, Scoring, Doppel und Spiele. Die Werte dafür
-// berechnen stats.js und training.js.
+// berechnen stats.js, training.js und cricket.js.
 import { esc } from "./ui.js";
 import {
   TRAININGS,
@@ -10,8 +10,16 @@ import {
 } from "./training.js";
 import { fieldGrid, sessionGrid } from "./training-view.js";
 import {
+  NUMBERS,
+  isCricket,
+  marksPerRound,
+  replayCricket,
+  summarizeCricket,
+} from "./cricket.js";
+import {
   MODES,
   matchMode,
+  isX01Mode,
   isOldMatch,
   inPeriod,
   hasResult,
@@ -45,6 +53,7 @@ let openGame = null;
 let data = { matches: [], profile: {}, loaded: false };
 let curve = [];
 let curveText = String; // Wert der Formkurve als Text
+let curveStep = 10; // kleinster Abstand der Linien in der Formkurve
 
 const container = document.getElementById("stats-content");
 
@@ -119,9 +128,11 @@ function chartScale() {
   const low = Math.min(...values);
   const high = Math.max(...values);
   // Höchstens etwa fünf Linien, egal wie weit die Werte auseinanderliegen
-  const step = [10, 20, 50, 100].find((s) => high - low <= s * 4) || 200;
-  const min = Math.max(0, Math.floor((low - 1) / step) * step);
-  const max = Math.ceil((high + 1) / step) * step;
+  const steps = [1, 2, 10, 20, 50, 100].filter((s) => s >= curveStep);
+  const step = steps.find((s) => high - low <= s * 4) || 200;
+  const margin = curveStep / 10;
+  const min = Math.max(0, Math.floor((low - margin) / step) * step);
+  const max = Math.ceil((high + margin) / step) * step;
   const plotWidth = CHART.width - CHART.left - CHART.right;
   const plotHeight = CHART.height - CHART.top - CHART.bottom;
   return {
@@ -215,6 +226,7 @@ function overview(matches, modeMatches) {
   const { hits, attempts } = stats.doubles;
   curve = formCurve(matches);
   curveText = (value) => `Average ${num(value)}`;
+  curveStep = 10;
   const last = [...stats.results]
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 5)
@@ -265,6 +277,7 @@ function trainingOverview(matches) {
   const top = Math.max(...stats.fields.map(share));
   const label = (f) => fieldLabel(state.mode, f.field);
 
+  curveStep = 10;
   if (isClock) {
     curve = formCurve(matches, (m) => m.darts);
     curveText = (value) => `${value} Darts`;
@@ -298,6 +311,36 @@ function trainingOverview(matches) {
           label: label(f),
           value: percent(f.hits, f.darts).replace(" ", ""),
           share: f.darts && top ? share(f) / top : null,
+        })),
+      )}
+    </div>`;
+}
+
+function cricketOverview(matches) {
+  const stats = summarizeCricket(matches);
+  const mostHits = Math.max(...Object.values(stats.hits));
+  curve = formCurve(matches, marksPerRound);
+  curveText = (value) => `MPR ${num(value, 2)}`;
+  curveStep = 1;
+
+  return `
+    <div class="st-card">
+      <div class="st-label">MPR, Treffer pro Aufnahme</div>
+      <div class="st-hero">${num(stats.mpr, 2)}</div>
+      ${formChart()}
+    </div>
+    ${tiles([
+      ["Siegquote", percent(stats.wins, stats.count)],
+      ["Spiele", stats.count],
+      ["Bester MPR", num(stats.bestMpr, 2)],
+    ])}
+    <div class="st-card">
+      <div class="st-label st-heading">Gewertete Treffer pro Zahl</div>
+      ${fieldGrid(
+        NUMBERS.map((n) => ({
+          label: n === 25 ? "Bull" : n,
+          value: stats.hits[n],
+          share: mostHits ? stats.hits[n] / mostHits : null,
         })),
       )}
     </div>`;
@@ -429,18 +472,17 @@ function gamesTab(matches) {
 
 function gameItem(match) {
   const score = match.legsScore || match.name?.match(/\d+:\d+/)?.[0];
-  const facts = isTraining(match)
-    ? [
-        match.mode === "atc"
-          ? `<b>${match.darts} Darts</b>`
-          : `<b>${percent(match.hits, match.darts)}</b>`,
-        shortDate(match.createdAt),
-      ]
-    : [
-        `Ø ${num(match.finalAvg)}${isOldMatch(match) ? "*" : ""}`,
-        shortDate(match.createdAt),
-        matchMode(match),
-      ].filter(Boolean);
+  let value; // die wichtigste Zahl des Spiels
+  if (isCricket(match)) value = `MPR ${num(marksPerRound(match), 2)}`;
+  else if (match.mode === "atc") value = `<b>${match.darts} Darts</b>`;
+  else if (match.mode === "doubles")
+    value = `<b>${percent(match.hits, match.darts)}</b>`;
+  else value = `Ø ${num(match.finalAvg)}${isOldMatch(match) ? "*" : ""}`;
+
+  let mode = matchMode(match);
+  if (isCricket(match)) mode = "Cricket";
+  if (isTraining(match)) mode = ""; // steht schon als Name da
+  const facts = [value, shortDate(match.createdAt), mode].filter(Boolean);
   const isOpen = match.id === openGame;
   return `
     <details class="st-game" data-game="${esc(match.id)}" ${isOpen ? "open" : ""}>
@@ -460,12 +502,13 @@ function gameItem(match) {
 
 function gameDetails(match) {
   if (isTraining(match)) return trainingDetails(match);
-  const replay = replayMatch(match);
   const balance = headToHead(data.matches, match);
   const balanceText = balance
     ? `<p class="st-label">Gegen ${opponentName(match)} insgesamt: ${balance.wins} gewonnen, ${balance.losses} verloren</p>`
     : "";
+  if (isCricket(match)) return balanceText + cricketDetails(match);
 
+  const replay = replayMatch(match);
   if (!replay) {
     const values = [
       ["Average", num(match.finalAvg)],
@@ -512,6 +555,39 @@ function trainingDetails(match) {
     ${match.log ? `<p class="st-label">${heading}</p>${sessionGrid(match.mode, [...match.log].map(Number))}` : ""}`;
 }
 
+function cricketDetails(match) {
+  const replay = replayCricket(match);
+  if (!replay) return "";
+  const { players, legs } = replay;
+  const heads = [
+    "Du",
+    ...(players.length === 2
+      ? ["Gegner"]
+      : match.players.slice(1).map(playerName)),
+  ];
+  const row = (label, value) =>
+    `<tr><td>${label}</td>${players.map((p) => `<td>${value(p)}</td>`).join("")}</tr>`;
+  const legList = legs
+    .map(({ winner, scores }, i) => {
+      const won = winner === 0;
+      return `
+    <div class="st-leg st-row">
+      <span>Leg ${i + 1} <span class="${won ? "st-won" : "st-lost"}">${won ? "gewonnen" : "verloren"}</span></span>
+      <span class="st-label">${scores.join(" : ")} Punkte</span>
+    </div>`;
+    })
+    .join("");
+  return `
+    <table>
+      <tr><th></th>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>
+      ${row("MPR", (p) => num(marksPerRound(p), 2))}
+      ${row("Treffer", (p) => p.marks)}
+      ${row("Darts", (p) => p.darts)}
+      ${NUMBERS.map((n) => row(n === 25 ? "Bull" : n, (p) => p.hits[n])).join("")}
+    </table>
+    ${legList}`;
+}
+
 function gameLeg(match, leg, index) {
   const own = leg.visits.filter((v) => v.p === 0);
   const won = leg.winner === 0;
@@ -533,7 +609,7 @@ function gameLeg(match, leg, index) {
 // Scoring und Doppel gibt es nur für X01
 const isX01Tab = () => state.tab === "scoring" || state.tab === "doubles";
 const currentMode = () =>
-  isX01Tab() && state.mode in TRAININGS ? "501" : state.mode;
+  isX01Tab() && !isX01Mode(state.mode) ? "501" : state.mode;
 
 function availableModes() {
   const known = new Set(MODES.map((mode) => mode.id));
@@ -541,7 +617,7 @@ function availableModes() {
     .filter((id) => id && !known.has(id))
     .map((id) => ({ id, label: id }));
   return [...MODES, ...others].filter(
-    (mode) => !(isX01Tab() && mode.id in TRAININGS),
+    (mode) => !isX01Tab() || isX01Mode(mode.id),
   );
 }
 
@@ -573,10 +649,9 @@ function render() {
       `Keine Spiele${isGames ? "" : ` „${esc(modes.find((m) => m.id === activeMode).label)}“`}${state.days ? " in diesem Zeitraum" : ""}.`,
     );
   } else if (state.tab === "overview") {
-    content =
-      activeMode in TRAININGS
-        ? trainingOverview(matches)
-        : overview(matches, modeMatches);
+    if (activeMode === "cricket") content = cricketOverview(matches);
+    else if (activeMode in TRAININGS) content = trainingOverview(matches);
+    else content = overview(matches, modeMatches);
   } else if (state.tab === "scoring") {
     content = scoringTab(matches);
   } else if (state.tab === "doubles") {

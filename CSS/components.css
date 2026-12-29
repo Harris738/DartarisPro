@@ -643,7 +643,7 @@ body.is-offline #view-event .rec-num {
 
 /* Nie während eines Matches stören */
 body.update-ready:has(#counter-arena[style*="none"]):not(
-    :has(#view-training.active)
+    :has(#view-training.active, #view-cricket.active)
   )
   .update-hint {
   display: flex;

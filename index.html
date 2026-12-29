@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="CSS/arena.css" />
     <link rel="stylesheet" href="CSS/stats.css" />
     <link rel="stylesheet" href="CSS/training.css" />
+    <link rel="stylesheet" href="CSS/cricket.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#0d0d0d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -135,7 +136,7 @@
     <div id="view-counter" class="view">
       <div id="counter-setup" class="setup-box">
         <div class="setup-header">
-          <h2 class="setup-title">MATCH SETUP</h2>
+          <h2 class="setup-title" id="setup-title">MATCH SETUP</h2>
           <p class="setup-subtitle">Spielerdetails & Einstellungen</p>
         </div>
 
@@ -152,7 +153,7 @@
           </div>
 
           <!-- DARTBOT KÄSTCHEN MIT AUSKLAPPBAREM LEVEL-MENÜ -->
-          <div class="fc-bot-panel" id="dartbot-panel">
+          <div class="fc-bot-panel x01-only" id="dartbot-panel">
             <div class="fc-bot-header" onclick="toggleDartBot()">
               <div class="fc-bot-title-wrap">
                 <span class="fc-bot-icon">🤖</span>
@@ -231,11 +232,13 @@
 
           <!-- SPIELEINSTELLUNGEN IM FLIGHTCLUB PRO STYLE -->
           <div class="fc-settings-panel">
-            <div class="fc-setting-label">SPIELEINSTELLUNGEN</div>
+            <div class="fc-setting-label" id="setup-settings-label">
+              SPIELEINSTELLUNGEN
+            </div>
 
             <div class="fc-length-grid fc-length-grid-3">
               <!-- Links: Best of / First to -->
-              <div class="fc-length-modes">
+              <div class="fc-length-modes x01-only">
                 <button
                   type="button"
                   id="btn-mode-bestof"
@@ -298,7 +301,7 @@
               </div>
 
               <!-- Rechts: Legs / Sets -->
-              <div class="fc-length-modes">
+              <div class="fc-length-modes x01-only">
                 <button
                   type="button"
                   id="btn-unit-legs"
@@ -318,7 +321,7 @@
               </div>
             </div>
 
-            <div class="fc-toggle-row" style="margin-top: 12px">
+            <div class="fc-toggle-row x01-only" style="margin-top: 12px">
               <button
                 type="button"
                 id="btn-score-301"
@@ -341,7 +344,7 @@
               <option value="301">301</option>
             </select>
 
-            <div class="fc-toggle-row" style="margin-top: 12px">
+            <div class="fc-toggle-row x01-only" style="margin-top: 12px">
               <button
                 type="button"
                 id="btn-out-single"
@@ -786,11 +789,17 @@
       <div id="view-games" class="view">
         <div id="games-content">
           <div class="game-group">Match</div>
-          <button type="button" class="game-option" onclick="showView('view-counter')">
+          <button type="button" class="game-option" onclick="openSetup('x01')">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" />
             </svg>
             <span><b>X01</b>501 oder 301, mit Freunden oder DartBot</span>
+          </button>
+          <button type="button" class="game-option" onclick="openSetup('cricket')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M8.5 15.5l7-7M8.5 8.5l7 7" />
+            </svg>
+            <span><b>Cricket</b>15 bis 20 und Bull, für 2 bis 4 Spieler</span>
           </button>
           <div class="game-group">Training</div>
           <button type="button" class="game-option" onclick="startTraining('atc')">
@@ -806,6 +815,10 @@
             <span><b>Doppeltraining</b>Je drei Darts, mit Quote pro Doppel</span>
           </button>
         </div>
+      </div>
+
+      <div id="view-cricket" class="view">
+        <div id="cricket-content"></div>
       </div>
 
       <div id="view-training" class="view">

@@ -2,7 +2,7 @@
 //
 // WICHTIG: VERSION bei jeder Veröffentlichung erhöhen, sonst bleibt auf
 // installierten Geräten die alte Version. Neue Dateien in APP_FILES eintragen.
-const VERSION = "3.1.0";
+const VERSION = "3.2.0";
 
 // Nur ändern, wenn sich vorhandene Ansagen in sounds/ geändert haben
 const SOUND_CACHE = "fc-sounds-1";
@@ -17,6 +17,7 @@ const APP_FILES = [
   "CSS/arena.css",
   "CSS/stats.css",
   "CSS/training.css",
+  "CSS/cricket.css",
   "Logik/app.js",
   "Logik/auth.js",
   "Logik/bot.js",
@@ -31,6 +32,9 @@ const APP_FILES = [
   "Logik/stats.js",
   "Logik/stats-view.js",
   "Logik/training.js",
+  "Logik/caller.js",
+  "Logik/cricket.js",
+  "Logik/cricket-view.js",
   "Logik/training-view.js",
   "Logik/ui.js",
   "icons/icon-32.png",

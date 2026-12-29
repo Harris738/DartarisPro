@@ -15,8 +15,16 @@ import {
   encodeLog,
 } from "./game.js";
 import { DARTBOT_LEVELS, throwBotVisit } from "./bot.js";
+import {
+  unlockAudioContext,
+  startAudioKeepAlive,
+  stopAudioKeepAlive,
+  stopCaller,
+  enqueueCaller,
+} from "./caller.js";
 import { queueMatch } from "./outbox.js";
 import { trainingStatus } from "./training-view.js";
+import { cricketStatus, startCricket } from "./cricket-view.js";
 import { readCache, cachedPhoto } from "./cache.js";
 
 // ---Variablen für das Dart-Spiel---
@@ -29,6 +37,7 @@ let currentUserData = null;
 let matchEnded = false;
 
 // --- SETUP-EINSTELLUNGEN ---
+let setupGame = "x01"; // "x01" oder "cricket", beide nutzen dieselbe Seite
 let selectedLengthMode = "firstto"; // "firstto" oder "bestof"
 let selectedLengthUnit = "legs"; // "legs" oder "sets"
 let selectedLegsCount = 3;
@@ -37,213 +46,6 @@ let selectedOutMode = "double"; // "double" oder "single"
 let dartBotEnabled = false;
 let dartBotLevel = 5;
 let botTurnTimeout = null;
-
-// --- PRO AUDIO-CALLER (Web Audio API + Keep-Alive + sicherer Fallback) ---
-const SOUND_BASE_PATH = "sounds/";
-let audioCtx = null;
-const audioBufferCache = new Map();
-let audioQueue = [];
-let isPlayingQueue = false;
-let currentSource = null;
-let onQueueComplete = null;
-let queueDelayTimeout = null;
-let keepAliveInterval = null;
-let fallbackAudioEl = new Audio();
-fallbackAudioEl.preload = "auto";
-
-function unlockAudioContext() {
-  try {
-    if (!audioCtx) {
-      const AudioContextClass =
-        window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass) {
-        audioCtx = new AudioContextClass();
-      }
-    }
-    if (!audioCtx) return;
-
-    const buffer = audioCtx.createBuffer(1, 1, 22050);
-    const source = audioCtx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(audioCtx.destination);
-    source.start(0);
-
-    if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
-      audioCtx.resume().catch(() => {});
-    }
-  } catch (e) {
-    console.warn("AudioContext Unlock Fehler:", e);
-  }
-}
-
-function startAudioKeepAlive() {
-  if (keepAliveInterval) return;
-  keepAliveInterval = setInterval(() => {
-    if (matchEnded || !audioCtx) return;
-    try {
-      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
-        audioCtx.resume().catch(() => {});
-      }
-      const buffer = audioCtx.createBuffer(1, 1, 22050);
-      const source = audioCtx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(audioCtx.destination);
-      source.start(0);
-    } catch {}
-  }, 4000);
-}
-
-function stopAudioKeepAlive() {
-  if (keepAliveInterval) {
-    clearInterval(keepAliveInterval);
-    keepAliveInterval = null;
-  }
-}
-
-async function loadSoundBuffer(filename) {
-  if (audioBufferCache.has(filename)) {
-    return audioBufferCache.get(filename);
-  }
-  const response = await fetch(`${SOUND_BASE_PATH}${filename}`);
-  if (!response.ok) throw new Error(`HTTP ${response.status} für ${filename}`);
-  const arrayBuffer = await response.arrayBuffer();
-  const decoded = await audioCtx.decodeAudioData(arrayBuffer);
-  audioBufferCache.set(filename, decoded);
-  return decoded;
-}
-
-function stopCaller() {
-  audioQueue = [];
-  isPlayingQueue = false;
-  onQueueComplete = null;
-  if (queueDelayTimeout) {
-    clearTimeout(queueDelayTimeout);
-    queueDelayTimeout = null;
-  }
-  if (currentSource) {
-    try {
-      currentSource.onended = null;
-      currentSource.stop();
-    } catch {}
-    currentSource = null;
-  }
-  fallbackAudioEl.onended = null;
-  fallbackAudioEl.onerror = null;
-  fallbackAudioEl.pause();
-  fallbackAudioEl.currentTime = 0;
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-  }
-}
-
-async function playNextInQueue() {
-  if (audioQueue.length === 0) {
-    isPlayingQueue = false;
-    const cb = onQueueComplete;
-    onQueueComplete = null;
-    if (typeof cb === "function") {
-      cb();
-    }
-    return;
-  }
-
-  isPlayingQueue = true;
-  const item = audioQueue.shift();
-
-  if (item.delayMs) {
-    queueDelayTimeout = setTimeout(() => {
-      queueDelayTimeout = null;
-      playNextInQueue();
-    }, item.delayMs);
-    return;
-  }
-
-  try {
-    if (!audioCtx) {
-      const AudioContextClass =
-        window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass) audioCtx = new AudioContextClass();
-    }
-    if (
-      audioCtx &&
-      (audioCtx.state === "suspended" || audioCtx.state === "interrupted")
-    ) {
-      await audioCtx.resume();
-    }
-    if (!audioCtx || audioCtx.state !== "running") {
-      throw new Error("AudioContext nicht running: " + audioCtx?.state);
-    }
-
-    const buffer = await loadSoundBuffer(item.file);
-    const source = audioCtx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(audioCtx.destination);
-    currentSource = source;
-
-    source.onended = () => {
-      currentSource = null;
-      playNextInQueue();
-    };
-    source.start(0);
-  } catch (err) {
-    console.warn("WebAudio fehlgeschlagen, nutze HTML5 Audio:", item.file, err);
-    currentSource = null;
-    fallbackAudioEl.onended = () => playNextInQueue();
-    fallbackAudioEl.onerror = () => {
-      if (item.fallbackText) {
-        speakFallback(item.fallbackText, playNextInQueue);
-      } else {
-        playNextInQueue();
-      }
-    };
-    fallbackAudioEl.src = `${SOUND_BASE_PATH}${item.file}`;
-    fallbackAudioEl.play().catch(() => {
-      if (item.fallbackText) {
-        speakFallback(item.fallbackText, playNextInQueue);
-      } else {
-        playNextInQueue();
-      }
-    });
-  }
-}
-
-function enqueueCaller(items, interrupt = true, afterDone = null) {
-  if (interrupt) {
-    stopCaller();
-  }
-  if (typeof afterDone === "function") {
-    const prevCb = onQueueComplete;
-    onQueueComplete = prevCb
-      ? () => {
-          prevCb();
-          afterDone();
-        }
-      : afterDone;
-  }
-  audioQueue.push(...items);
-  if (!isPlayingQueue) {
-    playNextInQueue();
-  }
-}
-
-// Fallback über Browser-Sprachausgabe (nur falls eine MP3 fehlt oder blockiert wird)
-function speakFallback(text, onDone) {
-  if (!("speechSynthesis" in window) || !text) {
-    if (onDone) onDone();
-    return;
-  }
-  try {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-GB";
-    utterance.rate = 0.88;
-    utterance.pitch = 0.72;
-    utterance.onend = () => onDone && onDone();
-    utterance.onerror = () => onDone && onDone();
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    if (onDone) onDone();
-  }
-}
 
 function isCheckableFinish(score) {
   return minFinishDarts(score, dartGame.outMode) !== null;
@@ -281,6 +83,30 @@ function announceScoreAndNext(
 
   enqueueCaller(queue, true, afterDone);
 }
+
+// Öffnet das Setup für X01 oder Cricket
+window.openSetup = (game) => {
+  setupGame = game;
+  const isCricket = game === "cricket";
+  document
+    .getElementById("counter-setup")
+    .classList.toggle("is-cricket", isCricket);
+  document.getElementById("setup-title").innerText = isCricket
+    ? "CRICKET SETUP"
+    : "MATCH SETUP";
+  document.getElementById("setup-settings-label").innerText = isCricket
+    ? "GEWONNENE LEGS ZUM SIEG"
+    : "SPIELEINSTELLUNGEN";
+  if (!isCricket) {
+    // In Cricket sind andere Werte möglich: 4 Freunde, gerade Zahl bei Best of
+    if (selectedPlayers.length > getMaxHumanPlayers()) {
+      window.toggleDartBot(false);
+    }
+    window.setLengthMode(selectedLengthMode);
+  }
+  renderPlayerChips();
+  window.showView("view-counter");
+};
 
 window.toggleDartBot = (forcedState) => {
   const checkbox = document.getElementById("dartbot-toggle");
@@ -354,11 +180,12 @@ window.setLengthUnit = (unit) => {
 };
 
 window.changeLegsCount = (delta) => {
-  const step = selectedLengthMode === "bestof" ? delta * 2 : delta;
+  const isBestOf = setupGame === "x01" && selectedLengthMode === "bestof";
+  const step = isBestOf ? delta * 2 : delta;
   let next = selectedLegsCount + step;
   if (next < 1) next = 1;
   if (next > 35) next = 35;
-  if (selectedLengthMode === "bestof" && next % 2 === 0) {
+  if (isBestOf && next % 2 === 0) {
     next = delta > 0 ? next + 1 : Math.max(1, next - 1);
   }
   selectedLegsCount = next;
@@ -450,8 +277,11 @@ function updateHostData() {
   renderPlayerChips();
 }
 
+// Cricket kann der DartBot noch nicht
+const isBotInSetup = () => dartBotEnabled && setupGame === "x01";
+
 function getMaxHumanPlayers() {
-  return dartBotEnabled ? 3 : 4;
+  return isBotInSetup() ? 3 : 4;
 }
 
 window.triggerAddPlayer = () => {
@@ -533,7 +363,7 @@ function renderPlayerChips() {
     container.insertBefore(chip, plusStarter);
   });
 
-  if (dartBotEnabled) {
+  if (isBotInSetup()) {
     const botChip = document.createElement("div");
     botChip.className = "player-chip bot-chip";
     botChip.innerHTML = `
@@ -841,13 +671,14 @@ function restoreMatch(uid) {
 function updateMatchTile() {
   const active = window.hasActiveMatch();
   const training = active ? null : trainingStatus();
+  const cricket = active ? null : cricketStatus();
   let title = "SPIEL STARTEN";
-  if (active) title = "MATCH FORTSETZEN";
+  if (active || cricket) title = "MATCH FORTSETZEN";
   else if (training) title = "TRAINING FORTSETZEN";
   document.getElementById("match-tile-title").innerText = title;
   document.getElementById("match-tile-text").innerText = active
     ? dartGame.players.map((p) => `${p.name} ${p.score}`).join(" • ")
-    : training || "X01 Counter & Training";
+    : cricket || training || "X01, Cricket & Training";
 }
 
 window.hasActiveMatch = () => !!dartGame && !matchEnded;
@@ -895,6 +726,18 @@ function setupArena() {
 window.startDartGame = () => {
   if (selectedPlayers.length === 0) {
     toast("Bitte füge mindestens einen Spieler hinzu!", "error");
+    return;
+  }
+
+  if (setupGame === "cricket") {
+    if (selectedPlayers.length < 2) {
+      toast("Füge zuerst einen Freund hinzu.", "error");
+      return;
+    }
+    startCricket({
+      players: [...selectedPlayers],
+      targetLegs: selectedLegsCount,
+    });
     return;
   }
 

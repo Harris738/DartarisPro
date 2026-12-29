@@ -6,6 +6,11 @@ import { readCache, writeCache } from "./cache.js";
 import { matchesForTotals } from "./stats.js";
 import { openStats, updateStats } from "./stats-view.js";
 import { hasActiveTraining, openTraining } from "./training-view.js";
+import {
+  hasActiveCricket,
+  openCricket,
+  abortCricket,
+} from "./cricket-view.js";
 
 // Meldet abgelehnte oder fehlgeschlagene Abfragen (nicht beim Abmelden)
 const loadFailed = (error) => {
@@ -170,6 +175,7 @@ window.showView = function (viewId) {
   // 1. Check: Wenn der User spielen will, aber schon etwas läuft -> dort weiter
   if (viewId === "view-games" || viewId === "view-counter") {
     if (window.hasActiveMatch?.()) viewId = "counter-arena";
+    else if (hasActiveCricket()) viewId = "view-cricket";
     else if (hasActiveTraining()) viewId = "view-training";
   }
 
@@ -212,6 +218,7 @@ window.showView = function (viewId) {
   if (viewId === "view-stats" && currentUser) openStats(statsData());
 
   if (viewId === "view-training") openTraining();
+  if (viewId === "view-cricket") openCricket();
 
   // --- HEADER TITEL LOGIK ---
   const headerTitle = document.getElementById("current-view-title");
@@ -223,6 +230,8 @@ window.showView = function (viewId) {
         '<span class="gold-part">DART</span><span class="white-part">COUNTER</span>',
       "view-games":
         '<span class="gold-part">NEUES</span><span class="white-part">SPIEL</span>',
+      "view-cricket":
+        '<span class="gold-part">DART</span><span class="white-part">CRICKET</span>',
       "view-training":
         '<span class="gold-part">DART</span><span class="white-part">TRAINING</span>',
       "view-creator":
@@ -245,7 +254,11 @@ window.showView = function (viewId) {
   const abortBtn = document.getElementById("abort-btn");
 
   const hasBack = ["view-setup", "view-event", "view-counter"].includes(viewId);
-  const isPlaying = ["counter-arena", "view-training"].includes(viewId);
+  const isPlaying = [
+    "counter-arena",
+    "view-training",
+    "view-cricket",
+  ].includes(viewId);
   if (menuBtn) menuBtn.style.display = hasBack || isPlaying ? "none" : "flex";
   if (backBtn) backBtn.style.display = hasBack ? "flex" : "none";
   if (abortBtn) abortBtn.style.display = isPlaying ? "flex" : "none";
@@ -271,10 +284,9 @@ window.goBack = () => {
 
 // Knopf oben links während eines Spiels
 window.abortGame = () => {
-  const inTraining = document
-    .getElementById("view-training")
-    .classList.contains("active");
-  if (inTraining) window.abortTraining();
+  const activeView = document.querySelector(".view.active")?.id;
+  if (activeView === "view-training") window.abortTraining();
+  else if (activeView === "view-cricket") abortCricket();
   else window.resetDartGame();
 };
 
