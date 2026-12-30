@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>FlightClub Pro Manager</title>
     <link rel="stylesheet" href="CSS/base.css" />
@@ -18,6 +18,10 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#14100a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
     <meta name="apple-mobile-web-app-title" content="FlightClub" />
     <link rel="apple-touch-icon" href="icons/icon-180.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png" />
@@ -324,7 +328,10 @@
               </div>
             </div>
 
-            <div class="fc-toggle-row x01-only" style="margin-top: 12px">
+            <div
+              class="fc-toggle-row fc-score-row x01-only"
+              style="margin-top: 12px"
+            >
               <button
                 type="button"
                 id="btn-score-301"
@@ -341,10 +348,19 @@
               >
                 501
               </button>
+              <button
+                type="button"
+                id="btn-score-701"
+                class="fc-pill-btn"
+                onclick="setStartScore(701)"
+              >
+                701
+              </button>
             </div>
             <select id="start-score" style="display: none">
               <option value="501" selected>501</option>
               <option value="301">301</option>
+              <option value="701">701</option>
             </select>
 
             <div class="fc-toggle-row x01-only" style="margin-top: 12px">
@@ -796,7 +812,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" />
             </svg>
-            <span><b>X01</b>501 oder 301, mit Freunden oder DartBot</span>
+            <span><b>X01</b>301, 501 oder 701, mit Freunden oder DartBot</span>
           </button>
           <button type="button" class="game-option" onclick="openSetup('cricket')">
             <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -631,11 +631,13 @@ function gameLeg(match, leg, index) {
   const won = leg.winner === 0;
   const last = own[own.length - 1];
   const rest = last ? last.from - (last.b ? 0 : last.s) : match.startScore;
+  const darts = own.reduce((sum, v) => sum + v.d, 0);
+  const average = darts ? ((match.startScore - rest) / darts) * 3 : null;
   return `
     <div class="st-leg">
       <div class="st-row">
         <span>Leg ${index + 1} <span class="${won ? "st-won" : "st-lost"}">${won ? "gewonnen" : "verloren"}</span></span>
-        <span class="st-label">${won ? `${leg.darts} Darts` : `${rest} Rest`}</span>
+        <span class="st-label">${average === null ? "" : `Ø ${num(average)} · `}${won ? `${leg.darts} Darts` : `${rest} Rest`}</span>
       </div>
       <div class="st-throws">
         ${own.map((v) => `<span class="${v.finish ? "finish" : !v.b && v.s >= 100 ? "high" : ""}">${v.b ? "Bust" : v.s}</span>`).join("")}

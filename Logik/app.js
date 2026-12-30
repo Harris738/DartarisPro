@@ -270,6 +270,29 @@ window.showView = function (viewId) {
   if (overlay) overlay.classList.remove("active");
 };
 
+// --- SEITE FESTHALTEN ---
+// Passt der Inhalt auf den Bildschirm, darf Wischen die Seite nicht bewegen (das
+// iPhone federt sonst nach). Bereiche mit eigenem Scrollen bleiben beweglich.
+function canScroll(element) {
+  for (let el = element; el && el !== document.body; el = el.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(el);
+    const scrolls = (value) => value === "auto" || value === "scroll";
+    if (scrolls(overflowY) && el.scrollHeight > el.clientHeight) return true;
+    if (scrolls(overflowX) && el.scrollWidth > el.clientWidth) return true;
+  }
+  // Offene Tastatur oder Zoom: Der sichtbare Teil ist kleiner als die Seite
+  const visible = window.visualViewport?.height ?? window.innerHeight;
+  return document.documentElement.scrollHeight > Math.ceil(visible) + 1;
+}
+
+document.addEventListener(
+  "touchmove",
+  (event) => {
+    if (event.cancelable && !canScroll(event.target)) event.preventDefault();
+  },
+  { passive: false },
+);
+
 window.goBack = () => {
   const activeView = document.querySelector(".view.active");
   if (!activeView) return;

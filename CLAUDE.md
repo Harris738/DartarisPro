@@ -1,6 +1,6 @@
 # FLIGHTCLUB PRO – Projektstand und Übergabe
 
-Stand: 29.12.2026. Repository: https://github.com/Harris738/FLIGHTCLUBPro (Branch `main`).
+Stand: 30.12.2026. Repository: https://github.com/Harris738/FLIGHTCLUBPro (Branch `main`).
 
 Bitte auf Deutsch antworten. Der Nutzer arbeitet mit VS Code.
 
@@ -42,7 +42,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 
 ### Datenbank
 
-- `users/{uid}`: Profil und Rekorde (`highFinish`, `bestLeg501`, `bestLeg301`). Das alte Feld `bestLeg` wird nicht mehr verwendet.
+- `users/{uid}`: Profil und Rekorde (`highFinish`, `bestLeg501`, `bestLeg301`, `bestLeg701`). Das alte Feld `bestLeg` wird nicht mehr verwendet.
 - `user_stats/{id}`: ein Eintrag pro Match, mit `uid`. Ab `v: 2` gilt die neue Average-Berechnung. `log` enthält alle Aufnahmen als `Spieler.Punkte.Darts`, optional gefolgt von `.Fehlversuche auf Doppel`; `b` statt Punkten bedeutet überworfen.
 - `all_events/{id}`: Turniere, mit `uid` des Erstellers. `applied/{id}` merkt sich schon eingetragene Counter-Spiele, damit Bestleistungen nicht doppelt zählen.
 - `localStorage`, Schlüssel `fc_match_{uid}`: laufendes Match
@@ -61,12 +61,12 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Training zählt nie zu Average, Siegquote oder Rekorden** (`matchesForTotals`, `isTraining`).
 - **Cricket zählt nie zum Average**, aber zur Bilanz unter „Spiele“ und gegen Gegner. MPR = gewertete Treffer pro drei Darts. Treffer auf Zahlen, die bei allen zu sind, werden nicht gewertet. Ein Leg gewinnt, wer alles zu hat und mindestens gleich viele Punkte hat. Allein gibt es keine Punkte, es zählen die Darts bis alles zu ist. Diese Spiele haben den eigenen Modus `cricket-solo` in der Statistik (nur in `matchMode`, gespeichert als `cricket`) und zählen nicht zur Bilanz.
 - **Es läuft immer nur ein Spiel:** Die Spielauswahl (`view-games`) führt zum laufenden Match, Cricket oder Training, solange es eines gibt.
-- **Bestes Leg getrennt für 501 und 301.** Diese Rekorde haben neu begonnen.
+- **Bestes Leg getrennt für 501, 301 und 701.** Diese Rekorde haben neu begonnen.
 - **Rekorde werden erst bei Match-Ende oder Abbruch gespeichert**, damit Rückgängig sie nicht verfälscht.
 - **Der Ansager darf das Spiel nie aufhalten:** Der DartBot wirft erst nach der Ansage. Hängt der Ton (iPhone), geht es in `caller.js` nach einer Frist trotzdem weiter.
 - **Turnierspiele:** Einstellungen stehen im Match unter `config.tournament`, der Anwurf in `config.starter`. Spieler 0 bleibt der Profil-Inhaber, `counts: false` heißt, dass er nicht mitspielt (keine Statistik, keine Rekorde). Das Ergebnis geht über `queueMatch` in die Warteschlange. Passt es beim Eintragen nicht mehr (`resultChanges` liefert `null`), wird es gemeldet und nichts überschrieben. Von selbst zählen 180er, Finishes ab 100 und 501-Legs bis 18 Darts, im K.o. keine Bestleistungen.
 - **DartBot wirft einzelne Darts** mit zufälliger Streuung auf eine Scheibe mit echten Maßen. Er soll sich wie ein menschlicher Gegner anfühlen: typische Scores, Fehlwürfe, Busts, Schwankungen zwischen Matches. Keine Punktzahlen aus Listen wählen und den Average nicht nachregeln.
-- **Der angezeigte Bot-Average gilt in allen vier Modi** (501/301, Double/Single Out). Dafür gibt es die Tabelle `SPREADS` in `bot.js`. Wer Zielwahl oder Wurfmodell ändert, muss alle 40 Werte per Simulation neu bestimmen.
+- **Der angezeigte Bot-Average gilt in allen sechs Modi** (501/301/701, Double/Single Out). Dafür gibt es die Tabelle `SPREADS` in `bot.js`. Wer Zielwahl oder Wurfmodell ändert, muss alle 60 Werte per Simulation neu bestimmen.
 - **Eigene Meldungen statt `alert()` und `confirm()`:** `toast()` und `askConfirm()` verwenden.
 - **K.o. und Finaltag:** Bei Gleichstand kommt niemand weiter, der nächste Platz bleibt „?“ (`getWinner` in `event.js`).
 - **Fehlgeschlagenes Laden und Speichern melden:** Datenbankzugriffe in `event.js`, `app.js` und bei den Statistiken in `counter.js` immer mit Fehlerbehandlung.
@@ -75,6 +75,10 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Service Worker läuft nicht auf `localhost` und `127.0.0.1`**, damit Live Server immer die aktuellen Dateien zeigt. Zum Testen `http://app.localhost:PORT` verwenden.
 - **Matches nur über `queueMatch()` speichern** (`outbox.js`). Die feste ID verhindert doppelte Einträge.
 - **Aussehen nur in `CSS/design.css` ändern:** Dort stehen Farben, Flächen, Knöpfe und Schriften als Variablen, die anderen CSS-Dateien regeln den Aufbau. Volles Gold bekommt nur, was gerade zählt: wichtigster Knopf, Spieler am Zug, Auswahl. Linien-Symbole statt Emojis, normale Schreibweise statt Großbuchstaben. Bei Änderungen am Aussehen darf keine Funktion oder Auswahl verloren gehen.
+- **Regeln des Nutzers für Änderungen:** Jede Änderung erst absprechen und nur nach seinem Okay beginnen. Nie etwas ändern oder weglassen, das er nicht genannt hat. Vor dem Veröffentlichen alles testen. Neue Spiele vorher als Vorschau zeigen.
+- **Randlos auf dem iPhone:** `viewport-fit=cover`, Abstände zu Uhrzeit und Home-Balken nur über `--safe-top` usw. aus `CSS/base.css`. Alles, was oben oder unten fest sitzt, muss sie einrechnen.
+- **Nichts scrollt, was auf den Bildschirm passt:** `canScroll` in `app.js` blockiert das Wischen dann. Bei neuen Seiten auf Handygröße prüfen, dass sie nicht unnötig höher als der Bildschirm sind.
+- **701 nur im normalen X01-Setup**, nicht bei Turnierspielen.
 - **Turniere brauchen Internet:** Funktionen, die sie laden oder ändern, beginnen mit `requireOnline()`.
 
 ## Fertig (Stufe 1, auf `main`)
@@ -142,10 +146,24 @@ Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank. Mit echtem Fireba
 - Schwarz & Gold mit Metallglanz auf allen Seiten, eigene Schrift, goldener Verlauf unter der Formkurve
 - × im Menü ist wieder erreichbar, auf kleinen Handys bleibt die Zeile „… ist am Zug“ frei
 
-Geprüft in Chrome (iPhone-, Tablet- und PC-Breite) mit nachgebauter Datenbank, alle Bedienelemente mit der Fassung davor verglichen. Auf dem Handy noch nicht geprüft.
+Geprüft in Chrome (iPhone-, Tablet- und PC-Breite) mit nachgebauter Datenbank, alle Bedienelemente mit der Fassung davor verglichen. Vom Nutzer auf dem iPhone mit echtem Firebase geprüft. Android steht noch aus.
+
+## Fertig (Änderungsliste, Paket 1, auf `main`)
+
+- Sidebar schließt als Ganzes, ohne nachhängende Schrift
+- Kein Verschieben der Seite beim schnellen Tippen, App füllt neuere iPhones bis zum oberen Rand
+- Score am PC über Ziffernblock oder Zahlenreihe, Enter und Rücktaste
+- Average pro Leg unter „Spiele“
+- 701 mit eigenem besten Leg, Eintrag im Modus-Menü und eingestelltem DartBot
+
+Geprüft in Chrome (sechs Handygrößen mit nachgestellten iPhone-Rändern) mit nachgebauter Datenbank, alle Bedienelemente mit der Fassung davor verglichen. Auf dem Handy noch nicht geprüft.
 
 ## Als Nächstes
 
+0. **Änderungsliste, Paket 2:** Trainingsspiele 170, 121 und Bob's 27, zuerst als Vorschau:
+   - 121: Setup wie X01, Darts pro Check 3/6/9/12/15 als Knöpfe nebeneinander, Safehouse-Regel als aufklappbares Menü („After Check with 3 Darts“ als Standard, „After each Check“, „Back to the Start“), 1 bis 4 Spieler
+   - 170: von 170 herunterspielen, Double oder Single Out, 1 bis 4 Spieler
+   - Bob's 27: Regeln noch mit dem Nutzer klären
 1. **Stufe 4, Teil 2:** Mit dem Nutzer als Entwurf abgestimmt:
    - DartBot für Cricket (vom Nutzer aufgeschoben): eigene Zielwahl, Stufen über MPR einstellen
 2. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten

@@ -27,6 +27,8 @@
   display: none;
   flex-direction: column;
   height: 100vh; /* Fest auf die volle verfügbare Bildschirmhöhe */
+  height: 100dvh;
+  box-sizing: border-box;
   justify-content: flex-start;
   overflow: hidden; /* Verhindert jegliches Scrollen der Seite */
   position: fixed; /* Fixiert die Ansicht gegen Handy-Browser-Scrollen */

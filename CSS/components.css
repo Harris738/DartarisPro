@@ -8,7 +8,7 @@
   top: 0;
   left: 0;
   width: 100%;
-  height: 60px;
+  height: calc(60px + var(--safe-top));
   background: rgba(13, 13, 13, 0.9);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -16,7 +16,8 @@
   align-items: center;
   /* Stellt sicher, dass die äußeren Elemente an den Rand gedrückt werden */
   justify-content: space-between;
-  padding: 0 15px;
+  padding: var(--safe-top) max(15px, var(--safe-right)) 0
+    max(15px, var(--safe-left));
   z-index: 5000;
   border-bottom: 1px solid rgba(212, 175, 55, 0.2);
   box-sizing: border-box;
@@ -26,7 +27,7 @@
   /* Absolute Positionierung für perfekte Zentrierung im Viewport */
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: calc(50% + var(--safe-top) / 2);
   transform: translate(-50%, -50%);
 
   display: flex;
@@ -65,13 +66,20 @@
 
 /* 2. Content-Abstand: Damit nichts hinter dem Header verschwindet */
 .view {
-  padding-top: 80px !important;
+  padding-top: calc(80px + var(--safe-top)) !important;
   padding-bottom: 30px;
+}
+
+/* Setup und Spiel: jeder Pixel zählt, damit möglichst nichts scrollt */
+#view-counter,
+#view-cricket,
+#view-training {
+  padding-bottom: 0;
 }
 
 /* 3. Ausnahmen & Korrekturen */
 #view-login {
-  padding-top: 20px !important; /* Login braucht keinen Header-Abstand */
+  padding-top: calc(20px + var(--safe-top)) !important; /* Login braucht keinen Header-Abstand */
 }
 
 /* Verstecke den Header beim Login */
@@ -96,14 +104,17 @@ body:has(#view-login.active) .app-header {
   background: var(--dark-bg);
   border-right: 1px solid rgba(212, 175, 55, 0.2);
   z-index: 2000;
-  padding: 20px;
+  padding: calc(20px + var(--safe-top)) 20px 20px
+    calc(20px + var(--safe-left));
   box-shadow: 10px 0 30px rgba(0, 0, 0, 0.5);
 
   /* Startposition: Genau um seine eigene Breite nach links aus dem Bild geschoben */
   transform: translateX(-100%);
 
-  /* Die Bewegung: cubic-bezier macht es "snappier" wie in einer echten App */
-  transition: transform 0.4s cubic-bezier(0.77, 0, 0.175, 1);
+  /* Beim Schließen wird sie erst unsichtbar, wenn sie ganz draußen ist */
+  transition:
+    transform 0.32s cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s linear 0.32s;
 
   /* Verhindert Blitzer am Rand */
   visibility: hidden;
@@ -114,6 +125,7 @@ body:has(#view-login.active) .app-header {
   /* Zielposition: Zurück auf Null schieben */
   transform: translateX(0);
   visibility: visible;
+  transition-delay: 0s;
 }
 
 .sidebar-header {
@@ -136,7 +148,10 @@ body:has(#view-login.active) .app-header {
   font-size: 1.1rem;
   cursor: pointer;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  transition: 0.2s;
+  /* Nur Farben: sonst bliebe die Schrift beim Schließen kurz stehen */
+  transition:
+    color 0.2s,
+    background-color 0.2s;
 }
 
 .sidebar-menu li:hover {
@@ -154,14 +169,17 @@ body:has(#view-login.active) .app-header {
   background: rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(4px); /* Schicker Unschärfe-Effekt */
   z-index: 1500;
-  display: none;
+  visibility: hidden;
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition:
+    opacity 0.32s ease,
+    visibility 0s linear 0.32s;
 }
 
 .sidebar-overlay.active {
-  display: block;
+  visibility: visible;
   opacity: 1;
+  transition-delay: 0s;
 }
 
 /* Buttons Styling */
@@ -490,7 +508,7 @@ textarea:focus {
 /* --- MELDUNGEN & RÜCKFRAGEN --- */
 .fc-toast {
   position: fixed;
-  top: 72px;
+  top: calc(72px + var(--safe-top));
   left: 50%;
   transform: translate(-50%, -20px);
   max-width: min(90vw, 420px);
@@ -587,7 +605,7 @@ textarea:focus {
 .offline-hint {
   display: none;
   position: fixed;
-  top: 50px;
+  top: calc(50px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
   padding: 2px 12px;
@@ -626,7 +644,7 @@ body.is-offline #view-event .rec-num {
 .update-hint {
   display: none;
   position: fixed;
-  bottom: 16px;
+  bottom: calc(16px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   align-items: center;

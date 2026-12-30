@@ -7,15 +7,37 @@
   --qualify-green: #27ae60;
   --danger: #e74c3c;
   --google-blue: #4285f4;
+
+  /* Platz für Uhrzeit, Kamera und Home-Balken. Die App füllt den ganzen
+     Bildschirm, Knöpfe und Texte bleiben außerhalb dieser Ränder. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* Schnelles Tippen darf die Seite nicht zoomen oder verschieben */
+html,
+button,
+a,
+label,
+select,
+summary,
+[onclick] {
+  touch-action: manipulation;
 }
 
 body {
   font-family: "Segoe UI", sans-serif;
   background-color: var(--dark-bg);
   color: #efefef;
-  padding: 15px;
+  padding: 15px max(15px, var(--safe-right)) max(15px, var(--safe-bottom))
+    max(15px, var(--safe-left));
   margin: 0;
+  /* Innenabstand mitgezählt, sonst ist jede Seite höher als der Bildschirm */
+  box-sizing: border-box;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 body::before {

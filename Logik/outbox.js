@@ -110,7 +110,7 @@ export async function sendPending(uid) {
   }
 }
 
-// stats: Eintrag für user_stats, records: { highFinish, bestLeg501, bestLeg301 },
+// stats: Eintrag für user_stats, records: { highFinish, bestLeg501 } (auch 301, 701),
 // tournament: Ergebnis aus tournamentResult()
 export function queueMatch(
   uid,

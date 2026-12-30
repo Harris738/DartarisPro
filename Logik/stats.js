@@ -18,6 +18,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const MODES = [
   { id: "501", label: "501" },
   { id: "301", label: "301" },
+  { id: "701", label: "701" },
   { id: "cricket", label: "Cricket" },
   { id: "cricket-solo", label: "Cricket solo" },
   ...Object.entries(TRAININGS).map(([id, { label }]) => ({ id, label })),

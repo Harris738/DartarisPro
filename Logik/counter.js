@@ -133,6 +133,10 @@ window.openTournamentSetup = (match) => {
     return;
   }
   tournamentMatch = match;
+  // 701 gibt es nur im normalen X01-Setup
+  if (document.getElementById("start-score").value === "701") {
+    window.setStartScore(501);
+  }
   tournamentStarter = "p1";
   const own = (currentUserData?.name || "").trim().toLowerCase();
   const firstName = (name) => name.trim().toLowerCase().split(/\s+/)[0];
@@ -299,6 +303,9 @@ window.setStartScore = (score) => {
   document
     .getElementById("btn-score-501")
     ?.classList.toggle("active", score === 501);
+  document
+    .getElementById("btn-score-701")
+    ?.classList.toggle("active", score === 701);
 };
 
 window.setOutMode = (mode) => {
@@ -1069,7 +1076,7 @@ function finishMatch(winner) {
   showMatchSummary(winner);
 }
 
-// Profil-Rekorde: höchstes Finish und bestes Leg (getrennt nach 501 und 301)
+// Profil-Rekorde: höchstes Finish und bestes Leg (getrennt nach Startwert)
 function hostRecords(game) {
   if (game.hostLegs.length === 0) return null;
   return {
@@ -1194,17 +1201,23 @@ window.closeMatchSummary = () => {
   leaveArena(tournament);
 };
 
-document.addEventListener("DOMContentLoaded", () => {
-  const pointsInput = document.getElementById("points-input");
+// Score am PC über die Tastatur: Ziffernblock und obere Zahlenreihe
+const isVisible = (id) => document.getElementById(id)?.offsetParent != null;
 
-  if (pointsInput) {
-    pointsInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        submitPoints();
-      }
-    });
-  }
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+  if (!window.hasActiveMatch() || !isVisible("points-input")) return;
+  // Offene Abfragen (Checkout, Doppel, Abbruch) gehen vor
+  if (pendingScore !== null || pendingVisit) return;
+  if (document.querySelector(".fc-confirm")) return;
+
+  if (/^[0-9]$/.test(event.key)) window.pressNum(event.key);
+  else if (event.key === "Backspace") window.pressNum("DEL");
+  else if (event.key === "Enter") {
+    if (!event.repeat) window.submitPoints();
+  } else return;
+  // Sonst löst Enter zusätzlich den zuletzt angeklickten Knopf aus
+  event.preventDefault();
 });
 
 window.undoLastMove = () => {
