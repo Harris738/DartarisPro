@@ -88,9 +88,11 @@ window.initDashboard = () => {
       isFresh.matches = true;
       const forCache = Object.entries(matches)
         .sort(([, a], [, b]) => b.createdAt - a.createdAt)
-        .map(([id, { log, ...match }], i) => [
+        .map(([id, { log, boardDarts, ...match }], i) => [
           id,
-          log && i < CACHED_LOGS ? { ...match, log } : match,
+          i < CACHED_LOGS
+            ? { ...match, ...(log && { log }), ...(boardDarts && { boardDarts }) }
+            : match,
         ]);
       writeCache(uid, "matches", Object.fromEntries(forCache));
       renderMatchData();

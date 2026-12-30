@@ -73,6 +73,7 @@ import {
   readDarts,
 } from "./dart-input.js";
 import { queueMatch } from "./outbox.js";
+import { encodeBoardDarts } from "./board-stats.js";
 import { isOnline, onConnectionChange } from "./online.js";
 import {
   startOnline,
@@ -1332,6 +1333,11 @@ const onlineGame = {
 function adoptOnlineLog(text, isConflict) {
   const log = text ? decodeLog(text) : [];
   const { length } = dartGame.log;
+  // Die Lage der Darts vom eigenen Board wird nicht übertragen, hier bleibt sie
+  log.forEach((visit, i) => {
+    const known = dartGame.log[i];
+    if (known?.t && encodeLog([known]) === encodeLog([visit])) visit.t = known.t;
+  });
   const isNext =
     log.length === length + 1 &&
     encodeLog(log.slice(0, -1)) === encodeLog(dartGame.log);
@@ -1478,6 +1484,12 @@ function finishTraining(createStats, createSummary) {
   document.getElementById("match-summary-modal").style.display = "flex";
 }
 
+// Lage der Darts vom eigenen Board (board-stats.js)
+function boardStats() {
+  const boardDarts = encodeBoardDarts(dartGame.log);
+  return boardDarts && { boardDarts };
+}
+
 function stats121() {
   const { config, players, log } = dartGame;
   const { attempts, checks, highCheck } = attemptStats(players[0].attempts);
@@ -1500,6 +1512,7 @@ function stats121() {
     ...(winner && { winner: winner.name, won: winner === players[0] }),
     createdAt: Date.now(),
     log: encodeLog(log),
+    ...boardStats(),
   };
 }
 
@@ -1623,6 +1636,7 @@ function matchStats(winner) {
     createdAt: Date.now(),
     checkoutDart: host.lastCheckoutDart,
     log: encodeLog(dartGame.log),
+    ...boardStats(),
     ...(dartGame.config.tournament && {
       tournament: dartGame.config.tournament.eventName,
     }),

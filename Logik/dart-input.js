@@ -4,6 +4,7 @@ import {
   createDart,
   createVisit,
   visitDarts,
+  visitEntries,
   waitsForOk,
   syncVisit,
   commitVisit,
@@ -12,6 +13,7 @@ import {
   removeVisitDart,
   countMissedDoubles,
 } from "./board-input.js";
+import { describeVisit } from "./board-stats.js";
 import {
   hasBoard,
   boardLive,
@@ -175,6 +177,12 @@ export function readDarts() {
     }
     // Hier ist jeder Dart bekannt, deshalb wird nicht nachgefragt
     result.missed = countMissedDoubles(player.score, thrown);
+    // Lage und Korrekturen für die Statistik
+    result.visit.t = describeVisit(visitEntries(visit), {
+      misses: thrown.length - darts.length,
+      canMiss: isBoardOnline() && !visit.isBlind,
+      now: Date.now(),
+    });
   }
   if (result.state === "open") {
     const open = 3 - darts.length;

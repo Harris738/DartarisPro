@@ -1,6 +1,6 @@
 // --- STATISTIKSEITE ---
-// Zeichnet die Bereiche Übersicht, Scoring, Doppel und Spiele. Die Werte dafür
-// berechnen stats.js, training.js und cricket.js.
+// Zeichnet die Bereiche Übersicht, Scoring, Doppel, Spiele und Board. Die Werte
+// dafür berechnen stats.js, training.js, cricket.js und board-stats.js.
 import { esc } from "./ui.js";
 import {
   TRAININGS,
@@ -28,6 +28,9 @@ import {
   summarize27,
 } from "./bob27.js";
 import { signed } from "./bob27-view.js";
+import { hasBoard } from "./board.js";
+import { summarizeBoard } from "./board-stats.js";
+import { drawHeatmap } from "./heatmap.js";
 import {
   MODES,
   matchMode,
@@ -55,6 +58,7 @@ const TABS = [
   ["doubles", "Doppel"],
   ["games", "Spiele"],
 ];
+const BOARD_TAB = ["board", "Board"]; // nur mit eigenem Board
 const PERIODS = [
   [30, "30 Tage"],
   [365, "12 Monate"],
@@ -70,6 +74,7 @@ let shownGames = PAGE_SIZE;
 let openGame = null;
 let data = { matches: [], profile: {}, loaded: false };
 let curve = [];
+let heatPositions = []; // Darts in der gezeigten Heatmap
 let curveText = String; // Wert der Formkurve als Text
 let curveStep = 10; // kleinster Abstand der Linien in der Formkurve
 
@@ -828,6 +833,70 @@ function gameLeg(match, leg, index) {
     </div>`;
 }
 
+// --- EIGENES BOARD ---
+const hasBoardDarts = (match) => !!match.boardDarts;
+const showsBoard = () => hasBoard() || data.matches.some(hasBoardDarts);
+
+function recognitionCard({ total, right, wrong, missed, extra, mixups }) {
+  if (!total) return "";
+  // Mit einer Nachkommastelle, sonst wird aus wenigen Fehlern schnell 100 %
+  const share =
+    right === total ? "100 %" : `${num(Math.min((right / total) * 100, 99.9))} %`;
+  const row = (label, value) =>
+    `<div class="st-row st-text"><span>${label}</span><b>${value}</b></div>`;
+  return `
+    <div class="st-card">
+      <div class="st-label">Erkennung</div>
+      <div class="st-number">${share} richtig</div>
+      ${row("Korrigiert", `${total - right} von ${plural(total, "Dart", "Darts")}`)}
+      ${row("Falsches Feld", wrong)}
+      ${row("Nicht erkannt", missed)}
+      ${row("Zu viel erkannt", extra)}
+      ${
+        mixups.length
+          ? `<div class="st-label st-mixups">Häufigste Verwechslungen</div>
+      ${mixups
+        .slice(0, 3)
+        .map(({ seen, label, times }) => {
+          const name = (field) => (field === "0" ? "Daneben" : field);
+          return row(`${name(seen)} erkannt, war ${name(label)}`, `${times}-mal`);
+        })
+        .join("")}`
+          : ""
+      }
+    </div>`;
+}
+
+function boardTab(matches) {
+  const stats = summarizeBoard(matches);
+  heatPositions = stats.positions;
+  const top = stats.fields.slice(0, 5);
+  return `
+    <div class="st-card">
+      <div class="st-row">
+        <span class="st-label">Wo deine Darts stecken</span>
+        <span class="st-label">${plural(stats.darts, "Dart", "Darts")}</span>
+      </div>
+      <canvas id="stats-heatmap" width="660" height="660" role="img"
+        aria-label="Heatmap deiner Darts auf der Dartscheibe"></canvas>
+      <div class="st-scale st-label"><span>selten</span><i></i><span>oft</span></div>
+    </div>
+    ${tiles([
+      ["Triple", percent(stats.trebles, stats.darts)],
+      ["Doppel", percent(stats.doubles, stats.darts)],
+      ["Daneben", percent(stats.misses, stats.darts)],
+    ])}
+    ${
+      top.length
+        ? `<div class="st-card">
+      <div class="st-label st-heading">Häufigste Felder</div>
+      ${top.map(([field, times]) => bar(field, times, times / top[0][1])).join("")}
+    </div>`
+        : ""
+    }
+    ${recognitionCard(stats.recognition)}`;
+}
+
 // --- SEITE ---
 // Scoring und Doppel gibt es nur für X01
 const isX01Tab = () => state.tab === "scoring" || state.tab === "doubles";
@@ -854,10 +923,13 @@ function render() {
   }
 
   const isGames = state.tab === "games";
+  const isBoardTab = state.tab === "board";
   const activeMode = currentMode();
-  const modeMatches = isGames
-    ? data.matches
-    : data.matches.filter((m) => matchMode(m) === activeMode);
+  let modeMatches = data.matches;
+  if (isBoardTab) modeMatches = data.matches.filter(hasBoardDarts);
+  else if (!isGames) {
+    modeMatches = data.matches.filter((m) => matchMode(m) === activeMode);
+  }
   const matches = inPeriod(modeMatches, state.days);
 
   let content;
@@ -867,9 +939,13 @@ function render() {
         ? "Noch keine Spiele aufgezeichnet."
         : "Noch keine Daten auf diesem Gerät.",
     );
+  } else if (isBoardTab && modeMatches.length === 0) {
+    content = hint(
+      "Spiele ein X01-Match mit der Eingabe „Board“. Danach siehst du hier, wo deine Darts stecken.",
+    );
   } else if (matches.length === 0) {
     content = hint(
-      `Keine Spiele${isGames ? "" : ` „${esc(modes.find((m) => m.id === activeMode).label)}“`}${state.days ? " in diesem Zeitraum" : ""}.`,
+      `Keine Spiele${isBoardTab ? " mit dem Board" : isGames ? "" : ` „${esc(modes.find((m) => m.id === activeMode).label)}“`}${state.days ? " in diesem Zeitraum" : ""}.`,
     );
   } else if (state.tab === "overview") {
     if (activeMode === "cricket") content = cricketOverview(matches);
@@ -884,16 +960,18 @@ function render() {
     content = scoringTab(matches);
   } else if (state.tab === "doubles") {
     content = doublesTab(matches);
+  } else if (isBoardTab) {
+    content = boardTab(matches);
   } else {
     content = gamesTab(matches);
   }
 
   container.innerHTML = `
-    ${segments("tab", TABS, state.tab)}
+    ${segments("tab", showsBoard() || isBoardTab ? [...TABS, BOARD_TAB] : TABS, state.tab)}
     <div class="st-row st-filter">
       ${segments("days", PERIODS, state.days)}
       ${
-        isGames
+        isGames || isBoardTab
           ? ""
           : `<select id="stats-mode" aria-label="Spielmodus">
         ${modes.map(({ id, label }) => `<option value="${esc(id)}" ${id === activeMode ? "selected" : ""}>${esc(label)}</option>`).join("")}
@@ -901,6 +979,8 @@ function render() {
       }
     </div>
     ${content}`;
+  const canvas = document.getElementById("stats-heatmap");
+  if (canvas) drawHeatmap(canvas, heatPositions);
 }
 
 // Neue Daten anzeigen, die Auswahl bleibt

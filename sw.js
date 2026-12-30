@@ -2,7 +2,7 @@
 //
 // WICHTIG: VERSION bei jeder Veröffentlichung erhöhen, sonst bleibt auf
 // installierten Geräten die alte Version. Neue Dateien in APP_FILES eintragen.
-const VERSION = "3.17.1";
+const VERSION = "3.18.0";
 
 // Nur ändern, wenn sich vorhandene Ansagen in sounds/ geändert haben
 const SOUND_CACHE = "fc-sounds-1";
@@ -35,6 +35,7 @@ const APP_FILES = [
   "Logik/auth.js",
   "Logik/board.js",
   "Logik/board-input.js",
+  "Logik/board-stats.js",
   "Logik/bob27.js",
   "Logik/bob27-view.js",
   "Logik/bot.js",
@@ -48,6 +49,7 @@ const APP_FILES = [
   "Logik/game.js",
   "Logik/game121.js",
   "Logik/game121-view.js",
+  "Logik/heatmap.js",
   "Logik/online.js",
   "Logik/online-match.js",
   "Logik/outbox.js",

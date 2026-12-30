@@ -42,7 +42,9 @@ export const parseDarts = (text) =>
 // visit: Nummer der Aufnahme am Board, die gerade gezeigt wird
 // done: Nummer der letzten eingetragenen, sie zählt nicht noch einmal
 // tried: gezogen, wartet aber noch auf eine Antwort oder auf OK
-// entries: { dart, index, isFixed, isRemoved }, ohne index von Hand ergänzt
+// entries: { dart, index, seen, isFixed, isRemoved }, ohne index von Hand ergänzt.
+// seen: was das Board erkannt hat, bleibt auch nach einer Korrektur erhalten
+// isBlind: zurückgenommen, ohne zu wissen, was das Board erkannt hatte
 export const createVisit = (done = 0) => ({
   visit: null,
   done,
@@ -50,6 +52,7 @@ export const createVisit = (done = 0) => ({
   entries: [],
   last: null,
   isCorrecting: false,
+  isBlind: false,
 });
 
 const shown = (state) => state.entries.filter((entry) => !entry.isRemoved);
@@ -65,8 +68,11 @@ export const waitsForOk = (state) =>
 function merge(state, text) {
   parseDarts(text).forEach((dart, index) => {
     const entry = state.entries.find((known) => known.index === index);
-    if (!entry) state.entries.push({ dart, index });
-    else if (!entry.isFixed) entry.dart = dart;
+    if (!entry) state.entries.push({ dart, index, seen: dart });
+    else {
+      entry.seen = dart;
+      if (!entry.isFixed) entry.dart = dart;
+    }
   });
 }
 
@@ -105,13 +111,22 @@ export function syncVisit(state, live, { isOwnTurn, isBusy, book }) {
   return message;
 }
 
+// Die gezeigten Darts und was entfernt wurde, für die Statistik zum Board
+export function visitEntries(state) {
+  const used = shown(state).slice(0, 3);
+  return state.entries
+    .filter((entry) => (entry.isRemoved ? entry.seen : used.includes(entry)))
+    .map(({ dart, seen, isRemoved }) => ({ dart, seen, isRemoved }));
+}
+
 // Die Aufnahme ist eingetragen, vom Board oder mit OK
 export function commitVisit(state) {
-  state.last = visitDarts(state);
+  state.last = visitDarts(state).length > 0 ? visitEntries(state) : [];
   const isFromBoard = state.entries.some((entry) => entry.index !== undefined);
   if (isFromBoard || state.tried === state.visit) state.done = state.visit;
   state.entries = [];
   state.isCorrecting = false;
+  state.isBlind = false;
 }
 
 // Rückgängig: Die letzte Aufnahme steht wieder da und lässt sich ändern.
@@ -121,6 +136,7 @@ export function undoVisitDarts(state, live) {
   state.last = null;
   state.entries = [];
   state.isCorrecting = false;
+  state.isBlind = !last;
   if (state.visit !== null && state.tried === state.visit) {
     state.done = state.visit;
   } else if (live?.darts && state.done === live.visit) {
@@ -128,7 +144,7 @@ export function undoVisitDarts(state, live) {
     return;
   }
   if (last?.length > 0) {
-    state.entries = last.map((dart) => ({ dart }));
+    state.entries = last;
     state.isCorrecting = true;
   } else if (live?.darts) state.isCorrecting = true;
 }
@@ -142,7 +158,7 @@ export function setVisitDart(state, position, dart) {
 export function removeVisitDart(state, position) {
   const entry = shown(state)[position];
   if (!entry) return;
-  if (entry.index === undefined) {
+  if (!entry.seen) {
     state.entries.splice(state.entries.indexOf(entry), 1);
   } else entry.isRemoved = true;
 }

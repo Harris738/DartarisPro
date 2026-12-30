@@ -22,6 +22,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/dart-input.js` | Eingabe im Counter: Menü „Punkte“, „Darts“ oder „Board“, Tasten für einzelne Darts, Ansicht des eigenen Boards |
 | `Logik/board-input.js` | Eigenes Board: Aufnahme aus den gemeldeten Darts, Korrekturen, Eintragen beim Ziehen, ohne Oberfläche und Datenbank |
 | `Logik/board.js`, `CSS/board.css` | Eigenes Board: Kopplung per Code, Verbindung, Seite „Mein Board“, Bildschirm anlassen |
+| `Logik/board-stats.js` | Eigenes Board: Lage der Darts und Korrekturen als Text, Auswertung, ohne Oberfläche und Datenbank |
+| `Logik/heatmap.js` | Zeichnet die Heatmap auf der Dartscheibe |
 | `Logik/event.js` | Turniere: Liga, Gruppe, K.o., Finaltag |
 | `Logik/app.js` | Navigation (`showView`), Dashboard, Daten laden |
 | `Logik/stats.js` | Auswertung der Matches, ohne Oberfläche und Datenbank |
@@ -35,7 +37,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/bob27-view.js` | Bob's 27: Einstellungen, Spielerkarte, Eingabe, Ergebnis (der Ablauf liegt in `counter.js`) |
 | `Logik/training.js` | Trainingsmodi: Regeln und Auswertung, ohne Oberfläche und Datenbank |
 | `Logik/training-view.js`, `CSS/training.css` | Training spielen, laufenden Durchgang sichern, Stile der Spielauswahl |
-| `Logik/stats-view.js`, `CSS/stats.css` | Statistikseite: Übersicht, Scoring, Doppel, Spiele |
+| `Logik/stats-view.js`, `CSS/stats.css` | Statistikseite: Übersicht, Scoring, Doppel, Spiele, Board |
 | `CSS/design.css` | Aussehen der ganzen App (Schwarz & Gold), lädt nach allen anderen Stilen |
 | `fonts/` | Schriften Barlow und Barlow Condensed (OFL), für den Start ohne Internet |
 | `Logik/friends.js`, `CSS/friends.css` | Freunde: Freundescode, Anfragen, Liste, eigenes Profil für Freunde |
@@ -54,6 +56,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 
 - `users/{uid}`: Profil und Rekorde (`highFinish`, `bestLeg501`, `bestLeg301`, `bestLeg701`). Das alte Feld `bestLeg` wird nicht mehr verwendet.
 - `user_stats/{id}`: ein Eintrag pro Match, mit `uid`. Ab `v: 2` gilt die neue Average-Berechnung. `log` enthält alle Aufnahmen als `Spieler.Punkte.Darts`, optional gefolgt von `.Fehlversuche auf Doppel`; `b` statt Punkten bedeutet überworfen.
+- `user_stats/{id}/boardDarts` (nur bei Matches mit dem eigenen Board): Lage und Korrekturen der Darts des Profil-Inhabers, ein Eintrag pro Aufnahme, mit `;` getrennt, leer bei anderer Eingabe. Aufbau siehe oben in `board-stats.js`. Im laufenden Match steht der Text als `t` an der Aufnahme
 - `all_events/{id}`: Turniere, mit `uid` des Erstellers. `applied/{id}` merkt sich schon eingetragene Counter-Spiele, damit Bestleistungen nicht doppelt zählen.
 - `profiles/{uid}`: was Freunde sehen (`name`, `photo`, `avg`, `code`). Entsteht erst beim ersten Öffnen der Freunde-Seite, danach hält `updateOwnProfile` es aktuell.
 - `friend_codes/{code}`: uid, einzeln lesbar, nie als Liste
@@ -90,6 +93,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Einzelne Darts eingeben:** Jedes Match beginnt mit dem Ziffernblock. „Darts“ gilt bis zum Zurückschalten oder zum nächsten Match und steht als `dartInput` im gesicherten Match, nicht in `config`. Aus den Darts wird eine normale Aufnahme (`dartsVisit` in `game.js`), gespeichert und angesagt wird nur die Summe. Check-Dart und Überwerfen stehen damit fest, nach Darts auf Doppel wird weiter gefragt. Gilt für X01, 170, 121, Turnierspiele und zwei Geräte (jeder wählt selbst), nicht für Bob's 27 und Cricket.
 - **Eigenes Board (Auto-Scoring):** Dritte Eingabe „Board“, sichtbar erst nach der Kopplung. Eine Aufnahme zählt, wenn alle Darts gezogen sind, auch Check und Überwerfen. Bis dahin lässt sich jeder Dart antippen und ändern, fehlende zählen als daneben. Steckt keiner, trägt OK 0 ein. OK bei steckenden Darts trägt sofort ein, das Ziehen zählt dann nicht noch einmal (`done`, im gesicherten Match `boardDone`). Rückgängig zeigt die letzte Aufnahme zum Ändern, danach OK. Was gezogen wird, bevor man dran ist, zählt nicht und wird gemeldet. Gilt wie „Darts“ nicht für Bob's 27 und Cricket. Der Bildschirm bleibt dabei an (`keepAwake`). Die Darts stehen groß unter der Eingabe (`#board-darts`), damit man sie von der Abwurflinie lesen kann.
 - **Fehlversuche auf Doppel beim eigenen Board:** werden ohne Nachfrage gezählt (`countMissedDoubles` in `board-input.js`). Bei geradem Rest bis 40 zählt ein Dart, der höchstens 60 mm neben dem passenden Doppel steckt, bei Rest 50 höchstens 45 mm neben dem Bull. Alles andere gilt als gestellt. Steckt ein Dart gar nicht, zählt er bei geradem Rest bis 40 als Versuch. „Punkte“ und „Darts“ fragen weiter nach.
+- **Bereich „Board“ in der Statistik:** sichtbar mit gekoppeltem Board oder vorhandenen Board-Darts, für alle Spiele zusammen (kein Modus-Menü). Ältere Matches fehlen, weil die Lage dort nicht gespeichert wurde. Als Korrektur zählt, was sich am Ende vom Erkannten unterscheidet: falsches Feld, nicht erkannt, zu viel erkannt. Abpraller und Darts von Hand bei getrenntem Board sind kein Fehler. Darts mit falschem Feld kommen nicht in die Heatmap, zählen bei den Feldern aber mit dem richtigen Wert. Bei zwei Geräten wird die Lage nicht übertragen, jeder speichert nur seine. Die anderen Bereiche nutzen `boardDarts` nicht.
 - **Programm auf dem Pi:** liegt nicht im Repository, sondern auf dem Pi unter `~/dartaris` (`board.py`, `verbindung.py`, `erkennen.py`, `vermessen.py`, `startpruef.py`), Sicherung auf dem PC des Nutzers in `Dartaris-Kamera/sicherung`. Es startet beim Einschalten von selbst (crontab, `start.sh`) und meldet sich anonym bei Firebase an. Kameras nicht verschieben, sonst neu vermessen. Beim Start vergleicht `startpruef.py` mit dem gemerkten leeren Board, ob noch Darts stecken. Kleine Verschiebungen gleicht es aus, sonst wartet der Pi fälschlich auf das Ziehen. Aus- und Einschalten mit echten Würfen am 30.12.2026 vom Nutzer geprüft.
 - **Turnierspiele:** Einstellungen stehen im Match unter `config.tournament`, der Anwurf in `config.starter`. Spieler 0 bleibt der Profil-Inhaber, `counts: false` heißt, dass er nicht mitspielt (keine Statistik, keine Rekorde). Das Ergebnis geht über `queueMatch` in die Warteschlange. Passt es beim Eintragen nicht mehr (`resultChanges` liefert `null`), wird es gemeldet und nichts überschrieben. Von selbst zählen 180er, Finishes ab 100 und 501-Legs bis 18 Darts, im K.o. keine Bestleistungen.
 - **DartBot wirft einzelne Darts** mit zufälliger Streuung auf eine Scheibe mit echten Maßen. Er soll sich wie ein menschlicher Gegner anfühlen: typische Scores, Fehlwürfe, Busts, Schwankungen zwischen Matches. Keine Punktzahlen aus Listen wählen und den Average nicht nachregeln.
@@ -276,7 +280,16 @@ Geprüft in Chrome auf neun Bildschirmgrößen mit nachgebauter Datenbank, Doppe
 
 Geprüft in Chrome auf neun Bildschirmgrößen mit nachgebauter Datenbank. Auf dem iPhone noch nicht geprüft.
 
+## Fertig (Board-Statistik: Heatmap und Erkennung, 3.18.0, auf `main`)
+
+- Neuer Bereich „Board“ in der Statistik mit Heatmap, Triple, Doppel, Daneben, häufigsten Feldern und der Karte „Erkennung“ mit allen korrigierten Würfen
+
+Geprüft in Chrome auf sieben Bildschirmgrößen mit nachgebauter Datenbank, Auswertung in 400 Zufallslisten und Korrekturen in 3.000 Zufallsabläufen mit einer unabhängigen Rechnung verglichen. Am Board und auf dem iPhone noch nicht geprüft.
+
 ## Als Nächstes
+
+Board-Statistik, zweiter Schritt (vom Nutzer als Vorschau gutgeheißen): Treffsicherheit rund um die T20 und Würfe auf Doppel, sobald genug Darts gesammelt sind.
+
 
 Heimnetz des Pi: Er meldet jede Stunde gegen Viertel nach einen falschen Adresskonflikt und verliert dabei die IPv4-Route ins Heimnetz (Internet und Board laufen weiter, IPv6 auch). Abhilfe, vom Nutzer noch nicht ausgeführt: `sudo nmcli connection modify netplan-wlan0-WLAN-963064 ipv4.dad-timeout 0`, dann Neustart. Die anonyme Anmeldung in Firebase ist dafür eingeschaltet und muss es bleiben. Möglich wären danach Board-Eingabe für Cricket und Trainings, Cricket von zwei Geräten.
 
