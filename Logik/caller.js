@@ -12,8 +12,42 @@ let run = 0; // steigt bei jedem Abbruch, damit alte Ansagen nicht weiterlaufen
 let fallbackAudioEl = new Audio();
 fallbackAudioEl.preload = "auto";
 
+// Nach einer anderen App, einem Anruf oder der Bildschirmsperre bleibt der Ton
+// auf dem iPhone oft stumm, obwohl er sich als laufend meldet. Deshalb gibt es
+// beim ersten Tippen danach einen frischen AudioContext.
+let needsFreshContext = false;
+
+function closeContext() {
+  audioCtx?.close().catch(() => {});
+  audioCtx = null;
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    needsFreshContext = audioCtx !== null;
+  } else if (audioCtx && audioCtx.state !== "running") {
+    // Klappt auf manchen Geräten schon ohne Tippen, etwa für den DartBot
+    audioCtx.resume().catch(() => {});
+  }
+});
+
+// Wartet, bis der Ton läuft. Beim Berühren einer Taste gibt ihn das iPhone erst
+// mit dem Loslassen frei.
+async function waitUntilRunning(ms) {
+  audioCtx.resume().catch(() => {});
+  const end = performance.now() + ms;
+  while (audioCtx?.state !== "running" && performance.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
 export function unlockAudioContext() {
   try {
+    if (audioCtx?.state === "interrupted") needsFreshContext = true;
+    if (needsFreshContext) {
+      needsFreshContext = false;
+      closeContext();
+    }
     if (!audioCtx) {
       const AudioContextClass =
         window.AudioContext || window.webkitAudioContext;
@@ -149,7 +183,8 @@ async function playNextInQueue() {
       audioCtx &&
       (audioCtx.state === "suspended" || audioCtx.state === "interrupted")
     ) {
-      await withTimeout(audioCtx.resume(), 1000);
+      await waitUntilRunning(1000);
+      if (ownRun !== run) return;
     }
     if (!audioCtx || audioCtx.state !== "running") {
       throw new Error("AudioContext nicht running: " + audioCtx?.state);
@@ -157,9 +192,10 @@ async function playNextInQueue() {
 
     const buffer = await withTimeout(loadSoundBuffer(item.file), 4000);
     if (ownRun !== run) return;
-    const source = audioCtx.createBufferSource();
+    const context = audioCtx;
+    const source = context.createBufferSource();
     source.buffer = buffer;
-    source.connect(audioCtx.destination);
+    source.connect(context.destination);
     currentSource = source;
 
     source.onended = () => {
@@ -172,8 +208,7 @@ async function playNextInQueue() {
         if (finished || ownRun !== run) return;
         // Ton hängt: Beim nächsten Tippen entsteht ein neuer AudioContext
         currentSource = null;
-        audioCtx?.close().catch(() => {});
-        audioCtx = null;
+        if (audioCtx === context) closeContext();
         next();
       },
       buffer.duration * 1000 + 1500,

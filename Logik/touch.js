@@ -4,14 +4,14 @@ import { unlockAudioContext } from "./caller.js";
 // Der Browser meldet einen Klick erst beim Loslassen. Überlappen sich zwei
 // Finger oder rutscht einer, meldet er gar keinen. Deshalb:
 // - Spieltasten reagieren beim Berühren, jeder Finger zählt einzeln.
+// - OK und Rückgängig im Counter reagieren beim Loslassen, damit kein
+//   versehentlicher Tipper zählt, leuchten aber schon beim Berühren.
 // - Alle anderen Knöpfe reagieren beim Loslassen und verzeihen leichtes Rutschen.
 // Maus und Tastatur laufen unverändert über den normalen Klick.
 
 const GAME_KEYS = [
   ".numpad-grid button",
-  ".send-btn-green",
-  ".undo-btn",
-  "#input-27 button",
+  "#input-27 [data-hits]",
   "#cricket-content [data-field]",
   "#cricket-content [data-multiplier]",
   "#cricket-content [data-miss]",
@@ -19,6 +19,7 @@ const GAME_KEYS = [
   "#training-content [data-input]",
   "#training-content [data-undo]",
 ].join(",");
+const RELEASE_KEYS = ".send-btn-green, .undo-btn, #input-27 [data-undo]";
 const BUTTONS = "button, summary, [onclick], #btn-dashboard-tournaments";
 // Diese Felder bedient der Browser selbst
 const NATIVE = "input, select, textarea, label, a";
@@ -63,11 +64,8 @@ function unlockOnRelease(target) {
 function pressGameKey(event, touch, key) {
   event.preventDefault(); // sonst folgt beim Loslassen ein zweiter Klick
   unlockOnRelease(touch.target);
-  if (key.matches(".send-btn-green")) {
-    if (event.timeStamp - lastOk < OK_PAUSE_MS) return;
-    lastOk = event.timeStamp;
-  }
   flash(key);
+  unlockAudioContext(); // vor der Ansage, die der Tipper auslöst
   click(touch.target, touch);
   // Cricket und Training zeichnen ihre Tasten neu, die neue leuchtet weiter
   if (!key.isConnected) {
@@ -83,9 +81,17 @@ function onTouchEnd(event) {
     const tap = taps.get(touch.identifier);
     taps.delete(touch.identifier);
     if (!tap) continue;
+    tap.button.classList.remove("is-pressed");
     const slip = Math.hypot(touch.clientX - tap.x, touch.clientY - tap.y);
     if (slip > MAX_SLIP || !tap.button.isConnected) continue;
     if (tap.button.matches(":disabled")) continue;
+    if (tap.button.matches(".send-btn-green")) {
+      if (event.timeStamp - lastOk < OK_PAUSE_MS) {
+        if (event.cancelable) event.preventDefault();
+        continue;
+      }
+      lastOk = event.timeStamp;
+    }
     flash(tap.button);
     // Ein ruhiger, einzelner Finger: Den Klick meldet der Browser zuverlässig
     if (!tap.moved && !tap.shared) continue;
@@ -113,6 +119,9 @@ document.addEventListener(
       }
       const button = target.closest?.(BUTTONS);
       if (!button || target.closest(NATIVE)) continue;
+      if (button.matches(RELEASE_KEYS) && !button.matches(":disabled")) {
+        button.classList.add("is-pressed");
+      }
       taps.set(touch.identifier, {
         button,
         x: touch.clientX,
@@ -138,10 +147,17 @@ document.addEventListener(
 
 document.addEventListener("touchend", onTouchEnd, { passive: false });
 document.addEventListener("touchcancel", (event) => {
-  for (const touch of event.changedTouches) taps.delete(touch.identifier);
+  for (const touch of event.changedTouches) {
+    taps.get(touch.identifier)?.button.classList.remove("is-pressed");
+    taps.delete(touch.identifier);
+  }
 });
 // Wer scrollt, tippt nicht
-document.addEventListener("scroll", () => taps.clear(), {
-  capture: true,
-  passive: true,
-});
+document.addEventListener(
+  "scroll",
+  () => {
+    taps.forEach(({ button }) => button.classList.remove("is-pressed"));
+    taps.clear();
+  },
+  { capture: true, passive: true },
+);
