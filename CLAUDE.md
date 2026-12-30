@@ -39,6 +39,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/online-match.js` | Match von zwei Geräten: Einladung und Abgleich mit Firebase (das Spiel läuft in `counter.js`, `onlineGame`) |
 | `Logik/auth.js` | Login, Registrierung, Profil |
 | `Logik/config.js` | Firebase-Start, `ownEntries()` für Abfragen eigener Daten |
+| `Logik/touch.js` | Tippen auf Handy und Tablet: Spieltasten sofort, übrige Knöpfe toleranter, Aufleuchten |
 | `Logik/ui.js` | `esc()`, `toast()`, `askConfirm()`, Standard-Profilbild |
 | `Logik/outbox.js` | Warteschlange für beendete Matches, sendet an Firebase |
 | `Logik/online.js` | Verbindungsstatus (`isOnline`), setzt `is-offline` am `body` |
@@ -95,6 +96,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Randlos auf dem iPhone:** `viewport-fit=cover`, Abstände zu Uhrzeit und Home-Balken nur über `--safe-top` usw. aus `CSS/base.css`. Alles, was oben oder unten fest sitzt, muss sie einrechnen. iOS 27.2 zeichnet darunter noch etwa 30 Punkte weich (WebKit-Fehler 301994). Deshalb rückt die Kopfzeile in der installierten iPhone-App um `--bar-gap` tiefer. Behebt Apple das, den Block in `base.css` entfernen.
 - **Bildschirmhöhe auf dem iPhone:** iOS meldet installierten Apps manchmal eine Höhe ohne die Leiste der Uhrzeit (verwandt mit WebKit-Fehler 254868). `refreshScreenHeight` in `app.js` stößt bei jedem Seitenwechsel ein Neurechnen an, und die Spielerkarten werden bei wenig Höhe flacher.
 - **Ergebnis nach dem Spiel:** Das Fenster beginnt unter der Kopfzeile. Bei vielen Spielern rollt nur die Liste, die Knöpfe bleiben sichtbar. „Verlassen“ oben links ist beim Ergebnis aller Spiele ausgeblendet (`CSS/arena.css`), auch neue Ergebnisseiten brauchen dafür `data-close` am Schließen-Knopf.
+- **Tippen auf Handy und Tablet** (`touch.js`): Der Browser verschluckt Klicks, wenn sich zwei Finger überlappen oder einer rutscht. Spieltasten (`GAME_KEYS`, neue Spiele dort ergänzen) reagieren deshalb beim Berühren, außer die Seite lässt sich scrollen. Alle anderen Knöpfe reagieren beim Loslassen und verzeihen 24 Punkte Rutschen. Ein zweiter Tipper auf OK innerhalb von 0,3 Sekunden zählt nicht, sonst stünde eine 0 im Match. Das Aufleuchten ist `.is-pressed` in `design.css`.
 - **Nichts scrollt, was auf den Bildschirm passt:** `canScroll` in `app.js` blockiert das Wischen dann (Schieberegler sind ausgenommen, neue Elemente zum Ziehen ebenso ausnehmen). Bei neuen Seiten auf Handygröße prüfen, dass sie nicht unnötig höher als der Bildschirm sind.
 - **701 nur im normalen X01-Setup**, nicht bei Turnierspielen.
 - **Freunde nur über Code und Anfrage**, keine öffentliche Suche. Freunde sehen Name, Bild und Average, bei offenen Anfragen sehen beide nur Name und Bild. Beim Entfernen auch alte Anfragen löschen, sonst könnte man sich damit wieder verbinden. Fremde Bilder nur über `SAFE_PHOTO` anzeigen.

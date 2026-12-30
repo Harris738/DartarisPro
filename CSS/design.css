@@ -422,3 +422,13 @@ tr:last-child td { border-bottom: none; }
 .play-row { margin: 0; padding: 0 0 14px; border-bottom: 1px solid var(--hair); }
 .day-content > :last-child, .final-match-card .match-row, .final-match-card .play-row { border-bottom: none; }
 .final-match-card .play-row { padding-bottom: 0; }
+
+/* Tippen: Tasten leuchten beim Berühren sofort auf (Logik/touch.js) */
+html { -webkit-tap-highlight-color: transparent; }
+button, summary, [onclick] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.is-pressed { filter: brightness(1.3); transition: none !important; }
+.numpad-grid button.is-pressed, .ck-buttons button.is-pressed, .ck-miss.is-pressed, .ck-head button.is-pressed, .tr-undo.is-pressed, .tr-buttons button.is-pressed {
+  background: var(--pressed) !important; color: var(--on-gold) !important; filter: none;
+}
+/* Goldene Tasten werden fast weiß, sonst fiele das Aufleuchten nicht auf */
+.tr-buttons button.gold.is-pressed, .send-btn-green.is-pressed, .ck-buttons button[aria-pressed="true"].is-pressed { background: #fff3cf !important; filter: none; }
