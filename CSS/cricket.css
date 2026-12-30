@@ -233,6 +233,22 @@
   width: 100%;
 }
 
+/* Während der DartBot wirft, sind die Tasten gesperrt */
+.ck-input {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ck-input:disabled {
+  opacity: 0.35;
+}
+
+.ck-input:disabled button {
+  cursor: default;
+}
+
 #cricket-content button:focus-visible {
   outline: 2px solid var(--bright-gold);
   outline-offset: 2px;

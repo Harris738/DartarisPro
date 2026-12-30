@@ -2,7 +2,7 @@
 //
 // WICHTIG: VERSION bei jeder Veröffentlichung erhöhen, sonst bleibt auf
 // installierten Geräten die alte Version. Neue Dateien in APP_FILES eintragen.
-const VERSION = "3.9.0";
+const VERSION = "3.10.0";
 
 // Nur ändern, wenn sich vorhandene Ansagen in sounds/ geändert haben
 const SOUND_CACHE = "fc-sounds-1";

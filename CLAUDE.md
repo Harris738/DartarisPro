@@ -17,7 +17,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | Datei | Aufgabe |
 |---|---|
 | `Logik/game.js` | Reine Spielregeln, ohne Oberfläche und Datenbank |
-| `Logik/bot.js` | DartBot: Zielwahl, Wurfsimulation, Streuung je Stufe und Modus |
+| `Logik/bot.js` | DartBot: Zielwahl, Wurfsimulation, Streuung je Stufe und Modus, auch für Cricket |
 | `Logik/counter.js` | Match-Setup, Arena, Ansager, Speichern von Match und Statistik |
 | `Logik/event.js` | Turniere: Liga, Gruppe, K.o., Finaltag |
 | `Logik/app.js` | Navigation (`showView`), Dashboard, Daten laden |
@@ -67,6 +67,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **121 ist Training und nutzt die Spielseite von X01, hat aber eigene Regeln** (`game121.js`, im Counter über `is121` und `replay` getrennt): Start bei 121, nach jedem Check eine Zahl höher. Reichen die Darts pro Check nicht, geht es zurück zum Safehouse, der zuletzt gesicherten gecheckten Zahl. „After Check with 3 Darts“ (Standard) sichert nur Finishes mit höchstens 3 Darts. Eine Runde ist ein Versuch, jeder wirft seinen ganzen Versuch. Schluss nach 10 oder 25 Runden, nach gecheckter 170 (die Runde wird fertig gespielt) oder von Hand, auch dann wird gespeichert, ohne den angefangenen Versuch. Höchstes Finish gewinnt, sonst unentschieden. Bei 3 Darts pro Check fallen Zahlen ohne 3-Dart-Finish weg. In `user_stats` mit `mode` `121`, `dartsPerCheck`, `safehouseRule` (`three`, `each`, `start`), `rounds` (0 = unendlich), `highCheck` und `log`.
 - **Bob's 27 ist Training und nutzt die Spielseite von X01 mit eigener Eingabe** (`bob27.js`, im Counter über `is27` getrennt, `startScore: 27`): Start mit 27 Punkten, je drei Darts auf D1 bis D20, zum Schluss Bull (50, Single Bull zählt nicht). Jeder Treffer bringt den Wert des Doppels, ohne Treffer wird er einmal abgezogen. „Schwierig“ (Standard): bei 0 Punkten oder weniger scheidet man aus, die anderen spielen weiter. „Einfach“: auch im Minus bis Bull. Die meisten Punkte gewinnen, sind alle ausgeschieden, wer am weitesten kam, sonst unentschieden. Abgebrochene Spiele werden nicht gespeichert. In `user_stats` mit `mode` `bob27`, `hard`, `points`, `out`, `hits`, `darts` und `log` (Treffer 0 bis 3 statt Punkten). In der Statistik zwei Modi (`bob27-easy`, `bob27-hard`), weil sich die Punkte nicht vergleichen lassen.
 - **Cricket zählt nie zum Average**, aber zur Bilanz unter „Spiele“ und gegen Gegner. MPR = gewertete Treffer pro drei Darts. Treffer auf Zahlen, die bei allen zu sind, werden nicht gewertet. Ein Leg gewinnt, wer alles zu hat und mindestens gleich viele Punkte hat. Allein gibt es keine Punkte, es zählen die Darts bis alles zu ist. Diese Spiele haben den eigenen Modus `cricket-solo` in der Statistik (nur in `matchMode`, gespeichert als `cricket`) und zählen nicht zur Bilanz.
+- **DartBot in Cricket:** wirft so genau wie bei 501 Double Out, angezeigt wird sein MPR (`CRICKET_MPR` in `bot.js`, 10 Werte per Simulation gegen einen gleich starken Bot). Taktik in `chooseCricketTarget`: von der 20 abwärts schließen, Bull zuletzt, bei Rückstand punkten, ab Stufe 5 auch einen kleinen Vorsprung ausbauen. Er sitzt immer auf dem letzten Platz (`config.botLevel`), wirft jeden Dart einzeln und ist im `log` ein normaler Spieler. Rückgängig nimmt den letzten eigenen Dart samt allen Bot-Darts danach zurück.
 - **Es läuft immer nur ein Spiel:** Die Spielauswahl (`view-games`) führt zum laufenden Match, Cricket oder Training, solange es eines gibt.
 - **Bestes Leg getrennt für 501, 301 und 701.** Diese Rekorde haben neu begonnen.
 - **Rekorde werden erst bei Match-Ende oder Abbruch gespeichert**, damit Rückgängig sie nicht verfälscht.
@@ -186,11 +187,15 @@ Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Regeln in 900 Zuf
 
 Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Regeln in 1.000 Zufallsspielen mit einer unabhängigen Rechnung verglichen. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
 
+## Fertig (Stufe 4, DartBot für Cricket, auf `main`)
+
+- DartBot als Gegner in Cricket, Stufen 1 bis 10, mit bis zu drei Menschen
+
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Stärke mit 20.000 simulierten Legs je Stufe bestimmt. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+
 ## Als Nächstes
 
-1. **Stufe 4, Teil 2:** Mit dem Nutzer als Entwurf abgestimmt:
-   - DartBot für Cricket (vom Nutzer aufgeschoben): eigene Zielwahl, Stufen über MPR einstellen
-2. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
+1. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
 
 ## Offene Fragen
 

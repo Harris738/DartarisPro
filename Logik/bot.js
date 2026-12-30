@@ -3,6 +3,7 @@
 // weniger genau. Typische Scores (26, 45, 60, 100, 180), verfehlte Doppel und
 // überworfene Aufnahmen entstehen dadurch von selbst.
 import { minFinishDarts } from "./game.js";
+import { NUMBERS as CRICKET_NUMBERS, dartCode } from "./cricket.js";
 
 // avg: Average, den der Bot in jedem Modus erreicht (wird angezeigt)
 export const DARTBOT_LEVELS = {
@@ -191,12 +192,14 @@ function chooseTarget(rest, dartsLeft, outMode, level) {
     : findSetup(rest, outMode);
 }
 
+// Nicht jede Aufnahme ist gleich konzentriert: Faktor für die Streuung
+export const visitForm = () => Math.max(0.7, 1 + gaussian() * 0.1);
+
 // Eine komplette Aufnahme.
 // Rückgabe: Punkte, geworfene Darts, überworfen ja/nein und die Felder
 export function throwBotVisit(score, level, startScore, outMode, spread) {
-  // Nicht jede Aufnahme ist gleich konzentriert
-  const form = Math.max(0.7, 1 + gaussian() * 0.1);
-  const visitSpread = (spread ?? SPREADS[`${startScore}-${outMode}`][level - 1]) * form;
+  const visitSpread =
+    (spread ?? SPREADS[`${startScore}-${outMode}`][level - 1]) * visitForm();
   const fields = [];
   let rest = score;
 
@@ -214,4 +217,42 @@ export function throwBotVisit(score, level, startScore, outMode, spread) {
     }
   }
   return { points: score - rest, darts: 3, bust: false, fields };
+}
+
+// --- CRICKET ---
+// Der Bot wirft so genau wie bei 501 Double Out. Angezeigt wird sein MPR
+// (Treffer pro Aufnahme) gegen einen gleich starken Gegner.
+// Per Simulation bestimmt: nach Änderungen an Zielwahl oder Wurf neu berechnen.
+export const CRICKET_MPR = [1.2, 1.6, 2, 2.4, 2.8, 3.2, 3.7, 4.2, 4.8, 5.4];
+
+// Schließen von der 20 abwärts, Bull zuletzt. Bei Rückstand auf einer eigenen
+// Zahl punkten, die ein Gegner noch offen hat. Ab Stufe 5 auch, um einen
+// kleinen Vorsprung auszubauen. Schwache Stufen vergessen das öfter.
+function chooseCricketTarget(players, index, level) {
+  const me = players[index];
+  const others = players.filter((_, i) => i !== index);
+  const isOpen = (n) => others.some((p) => p.board[n] < 3);
+  const toClose = CRICKET_NUMBERS.filter((n) => me.board[n] < 3);
+  const toScore = CRICKET_NUMBERS.filter((n) => me.board[n] === 3 && isOpen(n));
+  const lead = me.score - Math.max(...others.map((p) => p.score));
+
+  const best = toScore[0];
+  const wantsPoints = lead < 0 || (level >= 5 && lead < best);
+  const thinksAhead = Math.random() < 0.35 + level * 0.065;
+  let number = toClose[0] ?? best;
+  if (best && best !== 25 && wantsPoints && thinksAhead) number = best;
+
+  if (number === 25) return field("D", 25);
+  // Fehlt nur noch ein Treffer und gibt es keine Punkte, reicht das große Feld
+  const needsSingle = me.board[number] === 2 && !isOpen(number);
+  return field(needsSingle ? "S" : "T", number);
+}
+
+// Ein Dart als Zahl wie in cricket.js. players: Spieler aus cricketState,
+// form: visitForm(), gilt für die ganze Aufnahme
+export function throwBotCricketDart(players, index, level, form) {
+  const target = chooseCricketTarget(players, index, level);
+  const hit = throwDart(target, SPREADS["501-double"][level - 1] * form);
+  if (!CRICKET_NUMBERS.includes(hit.number)) return 0;
+  return dartCode(hit.number, { S: 1, D: 2, T: 3 }[hit.ring]);
 }

@@ -4,6 +4,7 @@
 import { currentUser } from "./auth.js";
 import { esc, toast, askConfirm } from "./ui.js";
 import { queueMatch } from "./outbox.js";
+import { throwBotCricketDart, visitForm } from "./bot.js";
 import {
   unlockAudioContext,
   startAudioKeepAlive,
@@ -22,10 +23,12 @@ import {
 const container = document.getElementById("cricket-content");
 const storageKey = (uid) => `fc_cricket_${uid}`;
 
-let session = null; // { config: { players, targetLegs }, log }
+let session = null; // { config: { players, targetLegs, botLevel? }, log }
 let sessionUid = null;
 let lastConfig = null; // für die Revanche
 let multiplier = 1; // 1 = Single, 2 = Doppel, 3 = Triple
+let botTimeout = null;
+let botForm = 1; // gilt für eine ganze Aufnahme des DartBots
 
 // Laufendes Match des angemeldeten Nutzers oder null
 function loadSession() {
@@ -55,6 +58,12 @@ function saveSession() {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+// Mit botLevel ist der letzte Spieler der DartBot
+const isBot = (config, index) =>
+  Boolean(config.botLevel) && index === config.players.length - 1;
+const nameOf = (config, index) =>
+  isBot(config, index) ? "DartBot" : config.players[index];
+
 const announce = (file, fallbackText) =>
   enqueueCaller([{ file, fallbackText }], true);
 
@@ -65,7 +74,7 @@ export function cricketStatus() {
   if (!loadSession()) return null;
   const { players } = cricketState(session.config, session.log);
   if (players.length === 1) return `Cricket • ${players[0].darts} Darts`;
-  return `Cricket • ${players.map((p) => `${p.name} ${p.score}`).join(" • ")}`;
+  return `Cricket • ${players.map((p, i) => `${nameOf(session.config, i)} ${p.score}`).join(" • ")}`;
 }
 
 export function startCricket(config) {
@@ -111,6 +120,7 @@ function render() {
   const { config, log } = session;
   const { players, active, visit } = cricketState(config, log);
   const count = players.length;
+  const botTurn = isBot(config, active);
   const dartNumber = !visit || visit.done ? 1 : visit.darts.length + 1;
 
   container.innerHTML = `
@@ -123,7 +133,7 @@ function render() {
         .map(
           (p, i) => `
         <div class="st-card ${i === active ? "active" : ""}">
-          <div class="st-label ck-name">${esc(p.name)}</div>
+          <div class="st-label ck-name">${esc(nameOf(config, i))}</div>
           <div class="ck-score">${count === 1 ? plural(p.legDarts, "Dart") : p.score}</div>
           <div class="st-label">Legs ${p.legs}/${config.targetLegs}</div>
         </div>`,
@@ -132,13 +142,14 @@ function render() {
     </div>
     <div class="st-card ck-table">${boardTable(players)}</div>
     <div class="ck-turn st-label">
-      <span class="ck-name"><b>${esc(players[active].name)}</b> · Dart ${dartNumber} von 3</span>
+      <span class="ck-name"><b>${esc(nameOf(config, active))}</b>${botTurn ? " wirft" : ""} · Dart ${dartNumber} von 3</span>
       <span class="ck-darts">${
         visit
-          ? `${visit.done ? `<i>${esc(players[visit.player].name)}</i>` : ""}${visit.darts.map((d) => `<span>${dartLabel(d)}</span>`).join("")}`
+          ? `${visit.done ? `<i>${esc(nameOf(config, visit.player))}</i>` : ""}${visit.darts.map((d) => `<span>${dartLabel(d)}</span>`).join("")}`
           : ""
       }</span>
     </div>
+    <fieldset class="ck-input" ${botTurn ? "disabled" : ""}>
     <div class="ck-buttons three">
       ${["Single", "Doppel", "Triple"]
         .map(
@@ -154,7 +165,8 @@ function render() {
       ${numberButton("SB", 25, 1)}
       ${numberButton("Bull", 25, 2)}
     </div>
-    <button type="button" class="ck-miss" data-miss>Daneben</button>`;
+    <button type="button" class="ck-miss" data-miss>Daneben</button>
+    </fieldset>`;
 }
 
 function renderResult(config, log) {
@@ -164,7 +176,7 @@ function renderResult(config, log) {
     <h2 class="tr-title">Cricket</h2>
     <div class="st-card tr-center">
       <div class="st-label">${solo ? "Alles zu mit" : "Gewonnen hat"}</div>
-      <div class="ck-winner">${solo ? plural(players[0].darts, "Dart") : esc(players[winner].name)}</div>
+      <div class="ck-winner">${solo ? plural(players[0].darts, "Dart") : esc(nameOf(config, winner))}</div>
       <div class="st-label">${solo ? plural(legs.length, "Leg") : `${players.map((p) => p.legs).join(" : ")} Legs`}</div>
     </div>
     <div class="st-card">
@@ -172,8 +184,8 @@ function renderResult(config, log) {
         <tr><th>Spieler</th><th>Legs</th><th>MPR</th></tr>
         ${players
           .map(
-            (p) =>
-              `<tr><td class="ck-name">${esc(p.name)}</td><td>${p.legs}</td><td>${marksPerRound(p).toFixed(2).replace(".", ",")}</td></tr>`,
+            (p, i) =>
+              `<tr><td class="ck-name">${esc(nameOf(config, i))}</td><td>${p.legs}</td><td>${marksPerRound(p).toFixed(2).replace(".", ",")}</td></tr>`,
           )
           .join("")}
       </table>
@@ -183,7 +195,7 @@ function renderResult(config, log) {
       ${legs
         .map(
           (leg, i) =>
-            `<div class="st-row ck-leg"><span class="ck-name">Leg ${i + 1}${solo ? "" : ` · ${esc(players[leg.winner].name)}`}</span><span class="st-label">${solo ? plural(leg.darts, "Dart") : leg.scores.join(" : ")}</span></div>`,
+            `<div class="st-row ck-leg"><span class="ck-name">Leg ${i + 1}${solo ? "" : ` · ${esc(nameOf(config, leg.winner))}`}</span><span class="st-label">${solo ? plural(leg.darts, "Dart") : leg.scores.join(" : ")}</span></div>`,
         )
         .join("")}
     </div>
@@ -199,6 +211,34 @@ export function openCricket() {
   if (!loadSession()) return;
   startAudioKeepAlive();
   render();
+  scheduleBot();
+}
+
+// --- DARTBOT ---
+// Wirft seine Darts einzeln, solange die Seite zu sehen ist. Nach dem
+// Zurückkommen macht er dort weiter, wo er aufgehört hat.
+function scheduleBot() {
+  clearTimeout(botTimeout);
+  if (!session) return;
+  const { config, log } = session;
+  const { players, active, visit } = cricketState(config, log);
+  if (!isBot(config, active)) return;
+  const isFirst = !visit || visit.done;
+  if (isFirst) botForm = visitForm();
+  // Vor der Aufnahme an die Wurflinie gehen, bei neuem Leg die Ansage abwarten
+  const isNewLeg = players.every((p) => p.legDarts === 0);
+  let pause = isFirst ? 1300 + Math.random() * 900 : 800 + Math.random() * 500;
+  if (isNewLeg) pause += 1500;
+  botTimeout = setTimeout(throwBotDart, pause);
+}
+
+function throwBotDart() {
+  const view = document.getElementById("view-cricket");
+  if (!view.classList.contains("active") || !loadSession()) return;
+  const { config, log } = session;
+  const { players, active } = cricketState(config, log);
+  if (!isBot(config, active)) return;
+  throwDart(throwBotCricketDart(players, active, config.botLevel, botForm));
 }
 
 function throwDart(code) {
@@ -215,10 +255,25 @@ function throwDart(code) {
     toast(
       players.length === 1
         ? `Leg geschafft mit ${plural(leg.darts, "Dart")}!`
-        : `Leg für ${players[leg.winner].name}!`,
+        : `Leg für ${nameOf(session.config, leg.winner)}!`,
     );
     announce("game_shot_leg.mp3", "Game shot, and the leg!");
   }
+  scheduleBot();
+}
+
+// Letzten eigenen Dart zurücknehmen, samt allem, was der DartBot danach
+// geworfen hat
+function undoDart() {
+  const { config, log } = session;
+  while (log.length && isBot(config, cricketState(config, log).visit.player)) {
+    log.pop();
+  }
+  log.pop();
+  multiplier = 1;
+  saveSession();
+  render();
+  scheduleBot();
 }
 
 function finish() {
@@ -238,12 +293,13 @@ function finish() {
 // Knopf oben links: ohne Würfe oder nach dem Ende sofort zurück
 export async function abortCricket() {
   if (loadSession()?.log.length) {
+    clearTimeout(botTimeout); // der DartBot wartet, solange gefragt wird
     const confirmed = await askConfirm(
       "Match abbrechen? Der Spielstand geht verloren.",
       "Match abbrechen",
       "Weiterspielen",
     );
-    if (!confirmed) return;
+    if (!confirmed) return scheduleBot();
   }
   session = null;
   saveSession();
@@ -268,9 +324,6 @@ container.addEventListener("click", (event) => {
     multiplier = Number(button.dataset.multiplier);
     render();
   } else if ("undo" in button.dataset) {
-    session.log.pop();
-    multiplier = 1;
-    saveSession();
-    render();
+    undoDart();
   }
 });

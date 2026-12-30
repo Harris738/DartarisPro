@@ -45,7 +45,12 @@ import {
   signed,
   summary27,
 } from "./bob27-view.js";
-import { DARTBOT_LEVELS, DARTS_PER_LEG_170, throwBotVisit } from "./bot.js";
+import {
+  CRICKET_MPR,
+  DARTBOT_LEVELS,
+  DARTS_PER_LEG_170,
+  throwBotVisit,
+} from "./bot.js";
 import {
   unlockAudioContext,
   startAudioKeepAlive,
@@ -153,14 +158,13 @@ window.openSetup = (game) => {
   }[game];
   document.getElementById("setup-settings-label").innerText =
     isCricket || game === "170" ? "Legs zum Sieg" : "Spieleinstellungen";
-  if (!isCricket) {
-    // In Cricket sind andere Werte möglich: 4 Freunde, gerade Zahl bei Best of
-    if (selectedPlayers.length > getMaxHumanPlayers()) {
-      window.toggleDartBot(false);
-    }
-    if (!["170", "121", "bob27"].includes(game))
-      window.setLengthMode(selectedLengthMode);
+  // Ohne DartBot sind 4 Spieler möglich, die können schon ausgewählt sein
+  if (selectedPlayers.length > getMaxHumanPlayers()) {
+    window.toggleDartBot(false);
   }
+  // Diese Spiele erlauben auch eine gerade Zahl, Best of nicht
+  if (!["cricket", "170", "121", "bob27"].includes(game))
+    window.setLengthMode(selectedLengthMode);
   updateDartBotUI();
   renderPlayerChips();
   window.showView("view-counter");
@@ -286,13 +290,20 @@ function updateDartBotUI() {
   const statusEl = document.getElementById("dartbot-status-text");
 
   if (badge) badge.innerText = `Stufe ${dartBotLevel}`;
-  // Bei 170 sagt der Average wenig, dort zählen die Darts pro Leg
+  // Bei 170 sagt der Average wenig, dort zählen die Darts pro Leg. In Cricket
+  // gibt es keinen Average, sondern Treffer pro Aufnahme (MPR).
+  const about = (value) => `~${String(value).replace(".", ",")}`;
+  const mpr = about(CRICKET_MPR[dartBotLevel - 1]);
   const legDarts = DARTS_PER_LEG_170[selectedOutMode][dartBotLevel - 1];
-  const strength =
-    setupGame === "170"
-      ? `~${String(legDarts).replace(".", ",")} Darts pro Leg`
-      : `~${cfg.avg} Avg`;
-  if (avgEl) avgEl.innerText = `Ø ${strength}`;
+  let strength = `~${cfg.avg} Avg`;
+  if (setupGame === "170") strength = `${about(legDarts)} Darts pro Leg`;
+  if (setupGame === "cricket") strength = `${mpr} MPR`;
+  if (avgEl) {
+    avgEl.innerText =
+      setupGame === "cricket"
+        ? `Ø ${mpr} Treffer pro Aufnahme`
+        : `Ø ${strength}`;
+  }
   if (tierEl) tierEl.innerText = cfg.label;
   if (statusEl) {
     statusEl.innerText = dartBotEnabled
@@ -432,9 +443,9 @@ function updateHostData() {
   renderPlayerChips();
 }
 
-// Cricket, 121 und Bob's 27 kann der DartBot noch nicht
+// 121 und Bob's 27 kann der DartBot nicht
 const isBotInSetup = () =>
-  dartBotEnabled && (setupGame === "x01" || setupGame === "170");
+  dartBotEnabled && ["x01", "170", "cricket"].includes(setupGame);
 
 function getMaxHumanPlayers() {
   return isBotInSetup() ? 3 : 4;
@@ -931,10 +942,13 @@ window.startDartGame = () => {
     return;
   }
 
+  const botName = `DartBot (Lvl ${dartBotLevel})`;
   if (setupGame === "cricket") {
     startCricket({
-      players: [...selectedPlayers],
+      players: [...selectedPlayers, ...(dartBotEnabled ? [botName] : [])],
       targetLegs: selectedLegsCount,
+      // Der DartBot sitzt immer auf dem letzten Platz
+      ...(dartBotEnabled && { botLevel: dartBotLevel }),
     });
     return;
   }
@@ -950,7 +964,7 @@ window.startDartGame = () => {
   }
   if (dartBotEnabled) {
     players.push({
-      name: `DartBot (Lvl ${dartBotLevel})`,
+      name: botName,
       isBot: true,
       botLevel: dartBotLevel,
     });
