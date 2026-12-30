@@ -432,3 +432,20 @@ button, summary, [onclick] { -webkit-user-select: none; user-select: none; -webk
 }
 /* Goldene Tasten werden fast weiß, sonst fiele das Aufleuchten nicht auf */
 .tr-buttons button.gold.is-pressed, .send-btn-green.is-pressed, .ck-buttons button[aria-pressed="true"].is-pressed { background: #fff3cf !important; filter: none; }
+
+/* Eingabe im Counter: Punkte oder einzelne Darts */
+#input-menu-btn, .dart-keys button { border-radius: 11px; background: var(--satin); box-shadow: var(--edge); color: var(--ink); }
+#input-menu-btn { color: var(--gold); }
+#input-menu-btn .chevron { color: var(--muted); }
+#input-menu { border-radius: 16px; background: linear-gradient(180deg, #26231d, #161412); box-shadow: inset 0 1px 0 rgba(255, 232, 170, 0.2), 0 0 0 1px #6d5423, 0 18px 40px rgba(0, 0, 0, 0.8); }
+#input-menu button { border-radius: 11px; background: none; color: var(--muted); }
+#input-menu button[aria-pressed="true"], .dart-seg button[aria-pressed="true"] { background: var(--pressed); color: var(--on-gold); font-weight: 600; }
+.input-container-white .undo-btn { padding: 10px 12px; }
+#dart-slots i { border-radius: 8px; box-shadow: inset 0 0 0 1px #4a3d22; color: var(--ink); }
+#dart-slots i.is-empty { color: #8f897b; }
+#dart-slots b { color: var(--ink); }
+#dart-slots i, #dart-slots b, .dart-keys button { font-family: var(--num); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dart-keys .dart-miss { font-family: inherit; font-weight: 500; }
+.dart-seg { border-radius: 13px; background: var(--well); box-shadow: var(--sunk); }
+.dart-seg button { border-radius: 10px; background: none; color: var(--muted); font-weight: 500; }
+.dart-keys button.is-pressed { background: var(--pressed); color: var(--on-gold); filter: none; }

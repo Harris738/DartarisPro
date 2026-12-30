@@ -121,6 +121,31 @@ export function isBust(game, points) {
 // Verbucht eine Aufnahme des aktiven Spielers.
 // visit: { s: Punkte, d: Darts, b: überworfen, m: Fehlversuche auf Doppel }
 // Rückgabe: "bust" | "score" | "leg" | "set" | "match"
+// Eine Aufnahme aus einzelnen Darts { points, isDouble }. player: Rest und
+// outMode. state ist "open" (es fehlen Darts), "score", "bust" oder "finish".
+// maxMissed: So viele Darts können am Doppel vorbeigegangen sein.
+export function dartsVisit({ score, outMode }, darts) {
+  const isDoubleOut = outMode !== "single";
+  let rest = score;
+  let points = 0;
+  let maxMissed = 0;
+  for (const [i, dart] of darts.entries()) {
+    const wasOnDouble = DOUBLE_POINTS.has(rest);
+    rest -= dart.points;
+    points += dart.points;
+    if (rest === 0 && (dart.isDouble || !isDoubleOut)) {
+      return { state: "finish", visit: { s: points, d: i + 1 }, maxMissed };
+    }
+    if (wasOnDouble) maxMissed++;
+    if (rest <= 0 || (rest === 1 && isDoubleOut)) {
+      const visit = { s: points, d: 3, b: 1 }; // überworfen zählt als 3 Darts
+      return { state: "bust", rest, visit, maxMissed };
+    }
+  }
+  const state = darts.length < 3 ? "open" : "score";
+  return { state, visit: { s: points, d: 3 }, maxMissed };
+}
+
 export function applyVisit(game, visit) {
   const index = game.activePlayerIndex;
   const player = game.players[index];

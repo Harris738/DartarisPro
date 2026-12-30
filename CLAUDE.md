@@ -19,6 +19,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/game.js` | Reine Spielregeln, ohne Oberfläche und Datenbank |
 | `Logik/bot.js` | DartBot: Zielwahl, Wurfsimulation, Streuung je Stufe und Modus, auch für Cricket |
 | `Logik/counter.js` | Match-Setup, Arena, Ansager, Speichern von Match und Statistik |
+| `Logik/dart-input.js` | Eingabe im Counter: Menü „Punkte“ oder „Darts“, Tasten für einzelne Darts |
 | `Logik/event.js` | Turniere: Liga, Gruppe, K.o., Finaltag |
 | `Logik/app.js` | Navigation (`showView`), Dashboard, Daten laden |
 | `Logik/stats.js` | Auswertung der Matches, ohne Oberfläche und Datenbank |
@@ -82,6 +83,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Rekorde werden erst bei Match-Ende oder Abbruch gespeichert**, damit Rückgängig sie nicht verfälscht.
 - **Der Ansager darf das Spiel nie aufhalten:** Der DartBot wirft erst nach der Ansage. Hängt der Ton (iPhone), geht es in `caller.js` nach einer Frist trotzdem weiter.
 - **Ton nach einer Unterbrechung:** War die App im Hintergrund, meldet das iPhone den Ton oft als laufend, obwohl er stumm bleibt. Deshalb öffnet `unlockAudioContext` beim ersten Tippen danach einen frischen `AudioContext` (`needsFreshContext` in `caller.js`).
+- **Einzelne Darts eingeben:** Jedes Match beginnt mit dem Ziffernblock. „Darts“ gilt bis zum Zurückschalten oder zum nächsten Match und steht als `dartInput` im gesicherten Match, nicht in `config`. Aus den Darts wird eine normale Aufnahme (`dartsVisit` in `game.js`), gespeichert und angesagt wird nur die Summe. Check-Dart und Überwerfen stehen damit fest, nach Darts auf Doppel wird weiter gefragt. Gilt für X01, 170, 121, Turnierspiele und zwei Geräte (jeder wählt selbst), nicht für Bob's 27 und Cricket.
 - **Turnierspiele:** Einstellungen stehen im Match unter `config.tournament`, der Anwurf in `config.starter`. Spieler 0 bleibt der Profil-Inhaber, `counts: false` heißt, dass er nicht mitspielt (keine Statistik, keine Rekorde). Das Ergebnis geht über `queueMatch` in die Warteschlange. Passt es beim Eintragen nicht mehr (`resultChanges` liefert `null`), wird es gemeldet und nichts überschrieben. Von selbst zählen 180er, Finishes ab 100 und 501-Legs bis 18 Darts, im K.o. keine Bestleistungen.
 - **DartBot wirft einzelne Darts** mit zufälliger Streuung auf eine Scheibe mit echten Maßen. Er soll sich wie ein menschlicher Gegner anfühlen: typische Scores, Fehlwürfe, Busts, Schwankungen zwischen Matches. Keine Punktzahlen aus Listen wählen und den Average nicht nachregeln.
 - **Der angezeigte Bot-Average gilt in allen sechs Modi** (501/301/701, Double/Single Out). Dafür gibt es die Tabelle `SPREADS` in `bot.js`. Wer Zielwahl oder Wurfmodell ändert, muss alle 60 Werte per Simulation neu bestimmen.
@@ -218,6 +220,20 @@ Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank und drei Konten. D
 - Freund zum X01-Match einladen, annehmen, spielen mit gesperrter Eingabe, Rückgängig, Abbrechen, Revanche und Fortsetzen nach Verbindungsabbruch
 
 Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank und zwei Geräten, dazu Zufallsmatches mit Verbindungsabbrüchen und nachgerechnete Regeln. Am 30.12.2026 vom Nutzer mit einem Freund auf zwei Handys mit echtem Firebase geprüft.
+
+## Fertig (Tippen, Ansager und Match-Statistik, auf `main`)
+
+- Match-Statistik wird oben nicht mehr abgeschnitten, „Verlassen“ ist dort ausgeblendet (3.12.2)
+- Spieltasten reagieren sofort, OK und Rückgängig im Counter beim Loslassen, alle Knöpfe verzeihen leichtes Rutschen (3.13.0, 3.13.1)
+- Ansager spricht nach der Rückkehr aus einer anderen App gleich bei der ersten Aufnahme (3.13.1)
+
+Geprüft in Chrome mit nachgestellten Fingern und nachgebautem iPhone-Ton. Vom Nutzer auf dem iPhone mit echtem Firebase geprüft. Android und Tablet stehen noch aus.
+
+## Fertig (einzelne Darts eingeben, auf `main`)
+
+- Menü links neben dem Eingabefeld: Punkte oder Darts, Rückgängig sitzt jetzt neben OK
+
+Geprüft in Chrome mit nachgebauter Datenbank, Regeln in 9.000 Zufallsfällen mit einer unabhängigen Rechnung verglichen. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
 
 ## Als Nächstes
 

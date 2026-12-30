@@ -470,13 +470,29 @@
       <div class="arena-input-section">
         <div class="bottom-input-panel">
           <div class="input-container-white">
+            <button type="button" id="input-menu-btn" aria-label="Eingabe wählen" aria-expanded="false" aria-controls="input-menu">
+              <svg class="for-points" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="4" height="4" rx="1" /><rect x="10" y="4" width="4" height="4" rx="1" /><rect x="16" y="4" width="4" height="4" rx="1" /><rect x="4" y="10" width="4" height="4" rx="1" /><rect x="10" y="10" width="4" height="4" rx="1" /><rect x="16" y="10" width="4" height="4" rx="1" /><rect x="10" y="16" width="4" height="4" rx="1" /></svg>
+              <svg class="for-darts" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></svg>
+              <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4" /></svg>
+            </button>
+            <div id="input-menu" hidden>
+              <button type="button" data-input="points" aria-pressed="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="4" height="4" rx="1" /><rect x="10" y="4" width="4" height="4" rx="1" /><rect x="16" y="4" width="4" height="4" rx="1" /><rect x="4" y="10" width="4" height="4" rx="1" /><rect x="10" y="10" width="4" height="4" rx="1" /><rect x="16" y="10" width="4" height="4" rx="1" /><rect x="10" y="16" width="4" height="4" rx="1" /></svg>
+                Punkte
+              </button>
+              <button type="button" data-input="darts" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></svg>
+                Darts
+              </button>
+            </div>
+            <input type="text" id="points-input" placeholder="..." readonly />
+            <div id="dart-slots" aria-live="polite"><i></i><i></i><i></i><b>0</b></div>
             <span
               class="undo-btn"
               onclick="undoLastMove()"
               title="Letzten Wurf rückgängig machen"
               >↩️</span
             >
-            <input type="text" id="points-input" placeholder="..." readonly />
             <button class="send-btn-green" onclick="submitPoints()">OK</button>
           </div>
         </div>
@@ -494,6 +510,40 @@
           <button onclick="pressNum('CLR')" class="btn-clear">C</button>
           <button onclick="pressNum(0)">0</button>
           <button onclick="pressNum('DEL')">⌫</button>
+        </div>
+
+        <div id="dart-pad">
+          <div class="dart-seg">
+            <button type="button" data-multiplier="1" aria-pressed="true">Single</button>
+            <button type="button" data-multiplier="2" aria-pressed="false">Double</button>
+            <button type="button" data-multiplier="3" aria-pressed="false">Triple</button>
+          </div>
+          <div class="dart-keys">
+            <button type="button" data-field="1">1</button>
+            <button type="button" data-field="2">2</button>
+            <button type="button" data-field="3">3</button>
+            <button type="button" data-field="4">4</button>
+            <button type="button" data-field="5">5</button>
+            <button type="button" data-field="6">6</button>
+            <button type="button" data-field="7">7</button>
+            <button type="button" data-field="8">8</button>
+            <button type="button" data-field="9">9</button>
+            <button type="button" data-field="10">10</button>
+            <button type="button" data-field="11">11</button>
+            <button type="button" data-field="12">12</button>
+            <button type="button" data-field="13">13</button>
+            <button type="button" data-field="14">14</button>
+            <button type="button" data-field="15">15</button>
+            <button type="button" data-field="16">16</button>
+            <button type="button" data-field="17">17</button>
+            <button type="button" data-field="18">18</button>
+            <button type="button" data-field="19">19</button>
+            <button type="button" data-field="20">20</button>
+            <button type="button" data-field="25" data-marks="1">SB</button>
+            <button type="button" data-field="25" data-marks="2">Bull</button>
+            <button type="button" data-field="0" data-marks="1" class="dart-miss">Daneben</button>
+            <button type="button" data-remove aria-label="Letzten Dart löschen">⌫</button>
+          </div>
         </div>
       </div>
     </div>

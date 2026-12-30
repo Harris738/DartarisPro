@@ -11,6 +11,7 @@ import { unlockAudioContext } from "./caller.js";
 
 const GAME_KEYS = [
   ".numpad-grid button",
+  "#dart-pad button",
   "#input-27 [data-hits]",
   "#cricket-content [data-field]",
   "#cricket-content [data-multiplier]",

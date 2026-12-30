@@ -59,6 +59,15 @@ import {
   stopCaller,
   enqueueCaller,
 } from "./caller.js";
+import {
+  initDartInput,
+  isDartInput,
+  setDartInput,
+  setDartPadLocked,
+  clearDarts,
+  removeDart,
+  readDarts,
+} from "./dart-input.js";
 import { queueMatch } from "./outbox.js";
 import { isOnline, onConnectionChange } from "./online.js";
 import {
@@ -797,6 +806,7 @@ function updateActiveUI(autoScheduleBot = true) {
     document.getElementById("input-27").innerHTML = inputPanel27(dartGame);
   }
 
+  setDartPadLocked(!!dartGame.players[dartGame.activePlayerIndex].isBot);
   renderOnlineState();
 
   if (autoScheduleBot) {
@@ -869,7 +879,11 @@ function saveMatch() {
   try {
     localStorage.setItem(
       matchStorageKey(currentUser.uid),
-      JSON.stringify({ config: dartGame.config, log: dartGame.log }),
+      JSON.stringify({
+        config: dartGame.config,
+        log: dartGame.log,
+        dartInput: isDartInput(), // gewählte Eingabe, gilt für dieses Match
+      }),
     );
   } catch (e) {
     console.warn("Match konnte nicht zwischengespeichert werden:", e);
@@ -888,6 +902,7 @@ function restoreMatch(uid) {
     const saved = JSON.parse(localStorage.getItem(matchStorageKey(uid)));
     if (saved) {
       dartGame = replay(saved.config, saved.log);
+      setDartInput(!!saved.dartInput);
       matchEnded = false;
     }
   } catch (e) {
@@ -1042,6 +1057,7 @@ function startMatch(config) {
   matchEnded = false;
   pendingScore = null;
   pendingVisit = null;
+  setDartInput(false); // jedes Match beginnt mit dem Ziffernblock
   saveMatch();
 
   document.getElementById("match-summary-modal").style.display = "none";
@@ -1096,6 +1112,10 @@ window.submitPoints = () => {
   if (!isOwnTurn()) return;
   const player = dartGame.players[dartGame.activePlayerIndex];
   if (player.isBot) return;
+  if (isDartInput()) {
+    submitDarts();
+    return;
+  }
 
   const input = document.getElementById("points-input");
   const val = parseInt(input.value, 10) || 0;
@@ -1136,11 +1156,27 @@ window.submitPoints = () => {
 
 // Fragt beim Profil-Inhaber nach Fehlversuchen auf Doppel, falls welche möglich
 // waren, und verbucht dann die Aufnahme
-function bookVisit(visit) {
+// Einzelne Darts: Check und Überwerfen stehen schon fest
+function submitDarts() {
+  const result = readDarts();
+  if (!result) return;
+  if (result.state === "bust") {
+    toast(
+      result.rest === 0
+        ? "BUST! Der letzte Dart war kein Doppel."
+        : "BUST! Zu viel geworfen.",
+      "error",
+    );
+  }
+  bookVisit(result.visit, result.maxMissed);
+}
+
+// knownMissed: höchste Zahl der Fehlversuche, wenn die Darts einzeln bekannt sind
+function bookVisit(visit, knownMissed = null) {
   const { activePlayerIndex, players, outMode } = dartGame;
   const max =
     activePlayerIndex === 0 && outMode === "double" && countsForHost()
-      ? maxMissedDoubles(players[0].score, visit)
+      ? (knownMissed ?? maxMissedDoubles(players[0].score, visit))
       : 0;
   if (max === 0) {
     playVisit(visit);
@@ -1195,6 +1231,7 @@ window.confirmCheckout = (checkoutDarts) => {
 // --- 3. AUFNAHME VERBUCHEN (Mensch und Bot) ---
 function playVisit(visit) {
   clearBotTimeout();
+  clearDarts();
   const player = dartGame.players[dartGame.activePlayerIndex];
   if (!player.isBot) showBotDarts([]);
   if (is121(dartGame)) {
@@ -1296,6 +1333,7 @@ function adoptOnlineLog(text, isConflict) {
   }
   takePendingScore();
   document.getElementById("points-input").value = "";
+  clearDarts();
   stopCaller();
   dartGame = replay(dartGame.config, log);
   saveMatch();
@@ -1702,12 +1740,16 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     return;
   }
-  if (!isVisible("points-input")) return;
+  if (!isVisible("input-menu-btn")) return;
   // Offene Abfragen (Checkout, Doppel, Abbruch) gehen vor
   if (pendingScore !== null || pendingVisit) return;
   if (document.querySelector(".fc-confirm")) return;
 
-  if (/^[0-9]$/.test(event.key)) window.pressNum(event.key);
+  if (isDartInput()) {
+    if (event.key === "Backspace") removeDart();
+    else if (event.key !== "Enter") return;
+    else if (!event.repeat) window.submitPoints();
+  } else if (/^[0-9]$/.test(event.key)) window.pressNum(event.key);
   else if (event.key === "Backspace") window.pressNum("DEL");
   else if (event.key === "Enter") {
     if (!event.repeat) window.submitPoints();
@@ -1736,9 +1778,23 @@ window.undoLastMove = () => {
     toast("Es gibt nichts zum Zurücknehmen.");
   }
   document.getElementById("points-input").value = "";
+  clearDarts();
   updateActiveUI(true);
   if (onlineInfo()) syncLog();
 };
+
+// Punkte oder einzelne Darts eingeben (dart-input.js)
+initDartInput({
+  getPlayer: () => {
+    if (!window.hasActiveMatch() || !isOwnTurn()) return null;
+    const player = dartGame.players[dartGame.activePlayerIndex];
+    return player.isBot ? null : { score: player.score, outMode: dartGame.outMode };
+  },
+  onChange: () => {
+    document.getElementById("points-input").value = "";
+    saveMatch();
+  },
+});
 
 /* --- NUMPAD LOGIK --- */
 window.pressNum = (num) => {

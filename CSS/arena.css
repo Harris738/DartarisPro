@@ -1674,3 +1674,185 @@ body:has(.view.active [data-close]) #abort-btn {
   color: #000;
   box-shadow: 0 4px 14px rgba(212, 175, 55, 0.35);
 }
+
+/* --- EINGABE WÄHLEN: PUNKTE ODER EINZELNE DARTS --- */
+.input-container-white {
+  position: relative;
+}
+
+#input-menu-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex: none;
+  width: 52px;
+  height: 42px;
+  margin-left: -8px;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+}
+
+#input-menu-btn svg,
+#input-menu svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+#input-menu-btn .chevron {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.4;
+}
+
+#counter-arena.is-darts .for-points,
+#counter-arena:not(.is-darts) .for-darts,
+#counter-arena:not(.is-darts) :is(#dart-pad, #dart-slots),
+#counter-arena.is-darts .numpad-grid,
+#counter-arena.is-darts:not(.is-locked) #points-input,
+#counter-arena.is-locked #dart-slots {
+  display: none;
+}
+
+#input-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 10;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+}
+
+#input-menu[hidden] {
+  display: none;
+}
+
+#input-menu button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  width: 84px;
+  height: 66px;
+  padding: 0;
+  border: none;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+#input-menu svg {
+  width: 28px;
+  height: 28px;
+}
+
+#dart-slots {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+#dart-slots i {
+  flex: 0 1 42px;
+  min-width: 0;
+  padding: 5px 0;
+  text-align: center;
+  font-style: normal;
+  font-size: 1.1rem;
+}
+
+#dart-slots b {
+  flex: none;
+  min-width: 42px;
+  text-align: center;
+  font-size: 1.6rem;
+}
+
+#dart-pad {
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+}
+
+.dart-seg,
+.dart-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+}
+
+.dart-seg {
+  margin-bottom: 7px;
+  padding: 3px;
+}
+
+.dart-keys {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+#dart-pad button {
+  min-width: 0;
+  height: 43px;
+  padding: 0;
+  border: none;
+  font-size: 1.35rem;
+  cursor: pointer;
+}
+
+#dart-pad .dart-seg button {
+  height: 38px;
+  font-size: 1rem;
+}
+
+#dart-pad .dart-miss {
+  font-size: 0.8rem;
+}
+
+/* Kleines Handy: nicht höher als der Ziffernblock */
+@media (max-height: 700px) {
+  #dart-pad .dart-keys button {
+    height: 41px;
+  }
+}
+
+/* Sehr kleines Handy: Die Karte darf die Eingabezeile nicht verdecken */
+@media (max-height: 600px) {
+  .arena-input-section {
+    position: relative;
+    z-index: 20;
+  }
+}
+
+/* Aufnahme fertig: Nur Löschen und OK sind noch sinnvoll */
+#dart-pad.is-full button:not([data-remove]),
+#dart-pad.is-waiting,
+#counter-arena.is-locked #dart-pad {
+  opacity: 0.35;
+}
+
+#dart-pad.is-waiting,
+#counter-arena.is-locked #dart-pad {
+  pointer-events: none;
+}
+
+@media (max-width: 389px) {
+  #dart-slots {
+    gap: 3px;
+  }
+  #dart-slots i {
+    font-size: 0.95rem;
+  }
+  #dart-slots b {
+    min-width: 34px;
+    font-size: 1.35rem;
+  }
+}
