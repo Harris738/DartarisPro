@@ -22,11 +22,19 @@ import {
 import { replayMatch121, hostStats121, summarize121, attemptStats } from "./game121.js";
 import { safehouseLabel, roundsLabel } from "./game121-view.js";
 import {
+  doubleLabel,
+  replayMatch27,
+  playerStats27,
+  summarize27,
+} from "./bob27.js";
+import { signed } from "./bob27-view.js";
+import {
   MODES,
   matchMode,
   isX01Mode,
   is170,
   is121,
+  is27,
   isOldMatch,
   inPeriod,
   hasResult,
@@ -85,6 +93,8 @@ const shortDate = (time) =>
     year: "2-digit",
   });
 
+const modeName = (match) =>
+  MODES.find((mode) => mode.id === matchMode(match)).label;
 const playerName = (name) =>
   esc(name.replace(/^DartBot \(Lvl (\d+)\)$/, "DartBot Stufe $1"));
 function opponentName(match) {
@@ -92,7 +102,7 @@ function opponentName(match) {
   if (isSoloCricket(match)) return "Cricket solo";
   const opponents = (match.players || []).slice(1);
   if (opponents.length) return opponents.map(playerName).join(", ");
-  if (is170(match) || is121(match)) return matchMode(match);
+  if (is170(match) || is121(match) || is27(match)) return modeName(match);
   // Ganz alte Matches haben ein Ergebnis, aber keinen Gegner gespeichert
   return /\d+:\d+/.test(match.name || "") ? "Gegner unbekannt" : "Training";
 }
@@ -140,10 +150,11 @@ function chartScale() {
   const low = Math.min(...values);
   const high = Math.max(...values);
   // Höchstens etwa fünf Linien, egal wie weit die Werte auseinanderliegen
-  const steps = [1, 2, 10, 20, 50, 100].filter((s) => s >= curveStep);
-  const step = steps.find((s) => high - low <= s * 4) || 200;
+  const steps = [1, 2, 10, 20, 50, 100, 200, 500].filter((s) => s >= curveStep);
+  const step = steps.find((s) => high - low <= s * 4) || 500;
   const margin = curveStep / 10;
-  const min = Math.max(0, Math.floor((low - margin) / step) * step);
+  const bottom = Math.floor((low - margin) / step) * step;
+  const min = low < 0 ? bottom : Math.max(0, bottom);
   const max = Math.ceil((high + margin) / step) * step;
   const plotWidth = CHART.width - CHART.left - CHART.right;
   const plotHeight = CHART.height - CHART.top - CHART.bottom;
@@ -164,7 +175,7 @@ function formChart() {
   let grid = "";
   for (let v = min; v <= max; v += step) {
     grid += `<line x1="${CHART.left}" x2="${CHART.width - CHART.right}" y1="${y(v)}" y2="${y(v)}" class="st-grid"/>
-      <text x="0" y="${y(v) + 4}" class="st-axis">${v}</text>`;
+      <text x="0" y="${y(v) + 4}" class="st-axis">${signed(v)}</text>`;
   }
   const line = (old) => {
     const points = curve
@@ -216,7 +227,7 @@ function showChartPoint(event) {
   marker.setAttribute("cy", y(point.value));
   marker.setAttribute("visibility", "visible");
   document.getElementById("stats-chart-info").textContent =
-    `${shortDate(point.createdAt)}: ${curveText(point.value)}, Schnitt ${num(point.smooth)}`;
+    `${shortDate(point.createdAt)}: ${curveText(point.value)}, Schnitt ${signed(num(point.smooth))}`;
 }
 
 // --- BEREICHE ---
@@ -377,6 +388,45 @@ function overview121(matches) {
       ["Bestes Safehouse", stats.bestSafehouse],
       ["Doppelquote", attempts < MIN_DOUBLE_ATTEMPTS ? "–" : percent(hits, attempts)],
     ])}`;
+}
+
+function overview27(matches) {
+  const stats = summarize27(matches);
+  const results = matches.filter(hasResult);
+  const share = (f) => (f.darts ? f.hits / f.darts : null);
+  const top = Math.max(...stats.fields.map(share));
+  const best = stats.fields
+    .filter((f) => f.hits && f.darts >= MIN_FIELD_DARTS)
+    .sort((a, b) => share(b) - share(a))[0];
+  curve = formCurve(matches, (m) => m.points);
+  curveText = (value) => `${signed(value)} Punkte`;
+  curveStep = 10;
+  return `
+    <div class="st-card">
+      <div class="st-label">Höchste Punktzahl</div>
+      <div class="st-hero">${signed(stats.best)}</div>
+      ${formChart()}
+    </div>
+    ${tiles([
+      ["Spiele", stats.count],
+      ["Ø Punkte", signed(Math.round(stats.average))],
+      ["Trefferquote", percent(stats.hits, stats.darts)],
+      state.mode === "bob27-hard"
+        ? ["Bis Bull", `${stats.toBull} von ${stats.count}`]
+        : ["Im Plus", `${stats.positive} von ${stats.count}`],
+      ["Bestes Doppel", best ? doubleLabel(best.field) : "–"],
+      ["Siege", results.length ? `${results.filter((m) => m.won).length} von ${results.length}` : "–"],
+    ])}
+    <div class="st-card">
+      <div class="st-label st-heading">Trefferquote pro Doppel</div>
+      ${fieldGrid(
+        stats.fields.map((f) => ({
+          label: doubleLabel(f.field),
+          value: percent(f.hits, f.darts).replace(" ", ""),
+          share: f.darts && top ? share(f) / top : null,
+        })),
+      )}
+    </div>`;
 }
 
 // Allein zählt nur, wie schnell alle Zahlen zu sind
@@ -562,10 +612,14 @@ function gameItem(match) {
     value = `<b>${percent(match.hits, match.darts)}</b>`;
   else if (is121(match))
     value = `<b>${match.highCheck ? `Finish ${match.highCheck}` : "Kein Check"}</b>`;
-  else value = `Ø ${num(match.finalAvg)}${isOldMatch(match) ? "*" : ""}`;
+  else if (is27(match)) {
+    const { score, out, lastField } = playerStats27(replayMatch27(match).players[0]);
+    value = `<b>${out ? `Aus bei ${doubleLabel(lastField)}` : `${signed(score)} Punkte`}</b>`;
+  } else value = `Ø ${num(match.finalAvg)}${isOldMatch(match) ? "*" : ""}`;
 
   let mode = matchMode(match);
   if (isCricket(match)) mode = "Cricket";
+  if (is27(match)) mode = modeName(match);
   if (isTraining(match) || isSoloCricket(match) || opponentName(match) === mode)
     mode = ""; // steht schon als Name da
   const facts = [value, shortDate(match.createdAt), mode].filter(Boolean);
@@ -589,6 +643,7 @@ function gameItem(match) {
 function gameDetails(match) {
   if (isTraining(match)) return trainingDetails(match);
   if (is121(match)) return details121(match);
+  if (is27(match)) return details27(match);
   const balance = headToHead(data.matches, match);
   const balanceText = balance
     ? `<p class="st-label">Gegen ${opponentName(match)} insgesamt: ${balance.wins} gewonnen, ${balance.losses} verloren</p>`
@@ -682,6 +737,30 @@ function attempt121({ target, checked, darts, secured, visits }, index) {
         ${visits.map((v, i) => `<span class="${checked && i === visits.length - 1 ? "finish" : !v.b && v.s >= 100 ? "high" : ""}">${v.b ? "Bust" : v.s}</span>`).join("")}
       </div>
     </div>`;
+}
+
+function details27(match) {
+  const { players } = replayMatch27(match);
+  const stats = players.map(playerStats27);
+  const heads =
+    players.length === 2
+      ? ["Du", "Gegner"]
+      : ["Du", ...match.players.slice(1).map(playerName)];
+  const row = (label, value) =>
+    `<tr><td>${label}</td>${stats.map((s) => `<td>${value(s)}</td>`).join("")}</tr>`;
+  const isDraw = players.length > 1 && !hasResult(match);
+  return `
+    <p class="st-label">${modeName(match)}${isDraw ? " · Unentschieden" : ""}</p>
+    <table>
+      <tr><th></th>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>
+      ${row("Punkte", (s) => signed(s.score))}
+      ${row("Trefferquote", (s) => percent(s.hits, s.darts))}
+      ${row("Treffer", (s) => `${s.hits} von ${s.darts}`)}
+      ${row("Bestes Doppel", (s) => (s.bestField ? doubleLabel(s.bestField) : "–"))}
+      ${row("Gekommen bis", (s) => doubleLabel(s.lastField))}
+    </table>
+    <p class="st-label">Deine Treffer pro Feld</p>
+    ${sessionGrid("doubles", players[0].rounds.map((r) => r.hits))}`;
 }
 
 function trainingDetails(match) {
@@ -798,6 +877,7 @@ function render() {
       content = soloCricketOverview(matches);
     else if (activeMode === "170") content = overview170(matches);
     else if (activeMode === "121") content = overview121(matches);
+    else if (activeMode.startsWith("bob27")) content = overview27(matches);
     else if (activeMode in TRAININGS) content = trainingOverview(matches);
     else content = overview(matches, modeMatches);
   } else if (state.tab === "scoring") {

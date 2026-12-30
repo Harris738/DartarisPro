@@ -302,6 +302,10 @@ select, input[type="text"], input[type="password"], textarea {
 .tr-buttons button { font-size: 1.2rem; font-weight: 600; }
 .game-group { font-size: 1rem; font-weight: 600; color: var(--ink); }
 .game-option { padding: 16px; margin-bottom: 10px; }
+.game-option svg { width: 40px; height: 40px; margin-left: -8px; stroke-width: 1.35; }
+/* Zahl im Kreis: x und y in index.html sind ausgemessen, damit sie genau mittig sitzt */
+.game-option text { fill: var(--gold); stroke: none; font: 600 9.4px var(--num); text-anchor: middle; }
+.game-option .two-digits { font-size: 11.6px; }
 .game-option b { font-size: 1.1rem; }
 .game-option span { font-size: 0.86rem; color: var(--muted); }
 

@@ -2,7 +2,7 @@
 //
 // WICHTIG: VERSION bei jeder Veröffentlichung erhöhen, sonst bleibt auf
 // installierten Geräten die alte Version. Neue Dateien in APP_FILES eintragen.
-const VERSION = "3.8.1";
+const VERSION = "3.9.0";
 
 // Nur ändern, wenn sich vorhandene Ansagen in sounds/ geändert haben
 const SOUND_CACHE = "fc-sounds-1";
@@ -31,6 +31,8 @@ const APP_FILES = [
   "fonts/barlow-condensed-600.woff2",
   "Logik/app.js",
   "Logik/auth.js",
+  "Logik/bob27.js",
+  "Logik/bob27-view.js",
   "Logik/bot.js",
   "Logik/cache.js",
   "Logik/config.js",

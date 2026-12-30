@@ -24,16 +24,26 @@ export const MODES = [
   { id: "170", label: "170" },
   { id: "121", label: "121" },
   ...Object.entries(TRAININGS).map(([id, { label }]) => ({ id, label })),
+  { id: "bob27-easy", label: "Bob's 27 einfach" },
+  { id: "bob27-hard", label: "Bob's 27 schwierig" },
 ];
 
 // Nur X01 zählt zum Average und hat die Bereiche Scoring und Doppel.
-// 170 und 121 laufen über den X01-Counter, sind aber Training.
+// 170, 121 und Bob's 27 laufen über den X01-Counter, sind aber Training.
 export const isX01Mode = (id) =>
-  id !== "170" && id !== "121" && !id.startsWith("cricket") && !(id in TRAININGS);
+  id !== "170" &&
+  id !== "121" &&
+  !id.startsWith("cricket") &&
+  !id.startsWith("bob27") &&
+  !(id in TRAININGS);
+
+export const is27 = (match) => match.mode === "bob27";
 
 export function matchMode(match) {
   if (isSoloCricket(match)) return "cricket-solo";
   if (isTraining(match) || isCricket(match)) return match.mode;
+  // Die Punkte der beiden Modi lassen sich nicht vergleichen
+  if (is27(match)) return match.hard ? "bob27-hard" : "bob27-easy";
   return String(
     match.startScore || match.name?.match(/\b(501|301)\b/)?.[1] || "",
   );
@@ -67,7 +77,7 @@ export const is121 = (match) => matchMode(match) === "121";
 
 // Zählt zur Bilanz unter "Spiele" und gegen Gegner? Training nicht.
 export const countsForBalance = (match) =>
-  hasResult(match) && !is170(match) && !is121(match);
+  hasResult(match) && !is170(match) && !is121(match) && !is27(match);
 
 const sum = (list, value) => list.reduce((total, x) => total + value(x), 0);
 const mean = (list) => (list.length ? sum(list, (x) => x) / list.length : null);
@@ -234,7 +244,7 @@ export function averageTrend(matches, days) {
 // verschieden berechnet sind.
 export function formCurve(matches, value = (m) => m.finalAvg, limit = 30) {
   const sorted = matches
-    .filter((m) => value(m) >= 0)
+    .filter((m) => !isNaN(value(m))) // Punkte können auch negativ sein
     .sort((a, b) => a.createdAt - b.createdAt);
   return sorted
     .map((match, i) => {

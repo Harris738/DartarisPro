@@ -159,6 +159,7 @@
 
           <div id="tournament-panel" class="fc-settings-panel"></div>
           <div id="setup-121" class="fc-settings-panel"></div>
+          <div id="setup-27" class="fc-settings-panel"></div>
 
           <!-- DARTBOT KÄSTCHEN MIT AUSKLAPPBAREM LEVEL-MENÜ -->
           <div class="fc-bot-panel x01-only" id="dartbot-panel">
@@ -455,6 +456,8 @@
         <span id="current-player-status"></span>
         <div id="bot-darts" class="bot-darts"></div>
       </div>
+
+      <div id="input-27"></div>
 
       <div class="arena-input-section">
         <div class="bottom-input-panel">
@@ -824,13 +827,13 @@
           <div class="game-group">Training</div>
           <button type="button" class="game-option" onclick="openSetup('170')">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" /><path d="M12 8v8M8.5 12.5l3.5 3.5 3.5-3.5" />
+              <circle cx="12" cy="12" r="9" /><text x="12.12" y="15.28">170</text>
             </svg>
             <span><b>170</b>Von 170 auf null, allein oder bis 4 Spieler</span>
           </button>
           <button type="button" class="game-option" onclick="openSetup('121')">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" /><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5" />
+              <circle cx="12" cy="12" r="9" /><text x="12.17" y="15.3">121</text>
             </svg>
             <span><b>121</b>Finish checken, dann eins höher. Bis 4 Spieler</span>
           </button>
@@ -845,6 +848,12 @@
               <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="6.5" />
             </svg>
             <span><b>Doppeltraining</b>Je drei Darts, mit Quote pro Doppel</span>
+          </button>
+          <button type="button" class="game-option" onclick="openSetup('bob27')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><text x="11.9" y="16.07" class="two-digits">27</text>
+            </svg>
+            <span><b>Bob's 27</b>Alle Doppel mit Punkten. Bis 4 Spieler</span>
           </button>
         </div>
       </div>

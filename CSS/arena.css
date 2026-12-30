@@ -621,6 +621,72 @@
   display: none;
 }
 
+/* Bob's 27: nur der Modus, im Spiel eigene Eingabe statt Zahlenfeld */
+#counter-setup:not(.is-27) #setup-27,
+#counter-setup.is-27 #setup-length,
+#counter-setup.is-27 #dartbot-panel,
+#counter-arena:not(.is-27) #input-27,
+#counter-arena.is-27 .arena-input-section {
+  display: none;
+}
+
+.b27-note {
+  margin: 12px 2px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+#input-27 {
+  flex-shrink: 0;
+  padding: 0 14px 30px;
+}
+
+.b27-target {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 18px;
+}
+
+.b27-target .st-label {
+  line-height: 1.6;
+}
+
+.b27-target b {
+  color: var(--ink);
+}
+
+#input-27 .tr-target {
+  font-size: 4.6rem;
+}
+
+#input-27 .tr-buttons button {
+  display: grid;
+  gap: 2px;
+  place-content: center;
+  height: 84px;
+  font-family: var(--num);
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+#input-27 small {
+  font: 500 0.86rem Barlow, sans-serif;
+}
+
+#input-27 .tr-undo {
+  margin-bottom: 0;
+}
+
+#counter-arena .p-card.is-out {
+  opacity: 0.45 !important;
+}
+
+#counter-arena.is-27 .score-grid:not([data-players="1"]) .active-turn .p-score.is-long {
+  font-size: 4.6rem;
+}
+
 #setup-121 .fc-setting-label:not(:first-child) {
   margin-top: 14px;
 }
@@ -687,19 +753,19 @@
   color: var(--on-gold);
 }
 
-#counter-arena.is-121 .p-leg-score::before {
+#counter-arena:is(.is-121, .is-27) .p-leg-score::before {
   content: "";
 }
 
-#counter-arena.is-121 .p-leg-score {
+#counter-arena:is(.is-121, .is-27) .p-leg-score {
   font-size: 0.9rem;
 }
 
-.is-121 .p-info {
+:is(.is-121, .is-27) .p-info {
   max-width: calc(100% - 84px);
 }
 
-.is-121 .p-footer-stats {
+:is(.is-121, .is-27) .p-footer-stats {
   white-space: nowrap;
 }
 
@@ -726,7 +792,7 @@
   }
 }
 
-.is-121 .p-name-tag {
+:is(.is-121, .is-27) .p-name-tag {
   max-width: 100%;
 }
 

@@ -27,6 +27,24 @@ import {
   roundsLabel,
   summary121,
 } from "./game121-view.js";
+import {
+  START_27,
+  applyVisit27,
+  replayGame27,
+  playerStats27,
+  winner27,
+  doubleValue,
+  nextField,
+} from "./bob27.js";
+import {
+  settings27,
+  roundText27,
+  cardFooter27,
+  inputPanel27,
+  modeLabel27,
+  signed,
+  summary27,
+} from "./bob27-view.js";
 import { DARTBOT_LEVELS, DARTS_PER_LEG_170, throwBotVisit } from "./bot.js";
 import {
   unlockAudioContext,
@@ -56,7 +74,7 @@ let currentUserData = null;
 let matchEnded = false;
 
 // --- SETUP-EINSTELLUNGEN ---
-let setupGame = "x01"; // "x01", "170", "121", "cricket" oder "tournament", alle auf einer Seite
+let setupGame = "x01"; // "x01", "170", "121", "bob27", "cricket" oder "tournament", alle auf einer Seite
 // Turnierspiel im Setup: { eventId, eventName, path, p1, p2 } und die Auswahl
 let tournamentMatch = null;
 let tournamentStarter = "p1"; // wer anwirft
@@ -106,7 +124,7 @@ function requireCalls(player) {
   ];
 }
 
-// Öffnet das Setup für X01, 170, 121, Cricket oder ein Turnierspiel
+// Öffnet das Setup für X01, 170, 121, Bob's 27, Cricket oder ein Turnierspiel
 window.openSetup = (game) => {
   setupGame = game;
   const isCricket = game === "cricket";
@@ -122,10 +140,14 @@ window.openSetup = (game) => {
   document
     .getElementById("counter-setup")
     .classList.toggle("is-121", game === "121");
+  document
+    .getElementById("counter-setup")
+    .classList.toggle("is-27", game === "bob27");
   document.getElementById("setup-title").innerText = {
     x01: "Match-Setup",
     170: "170-Setup",
     121: "121-Setup",
+    bob27: "Bob's 27-Setup",
     cricket: "Cricket-Setup",
     tournament: "Turnierspiel",
   }[game];
@@ -136,7 +158,7 @@ window.openSetup = (game) => {
     if (selectedPlayers.length > getMaxHumanPlayers()) {
       window.toggleDartBot(false);
     }
-    if (game !== "170" && game !== "121")
+    if (!["170", "121", "bob27"].includes(game))
       window.setLengthMode(selectedLengthMode);
   }
   updateDartBotUI();
@@ -410,7 +432,7 @@ function updateHostData() {
   renderPlayerChips();
 }
 
-// Cricket und 121 kann der DartBot noch nicht
+// Cricket, 121 und Bob's 27 kann der DartBot noch nicht
 const isBotInSetup = () =>
   dartBotEnabled && (setupGame === "x01" || setupGame === "170");
 
@@ -668,11 +690,17 @@ function updateActiveUI(autoScheduleBot = true) {
       if (is121(dartGame)) {
         footer.innerHTML = cardFooter(player);
         legCount.innerText = roundText(dartGame, player);
+      } else if (is27(dartGame)) {
+        footer.innerText = cardFooter27(player);
+        legCount.innerText = roundText27(player);
       } else {
         footer.innerText = `3-Dart Avg. ${matchAverage(player).toFixed(2)}`;
         legCount.innerText = player.legs;
       }
-      document.getElementById(`score-p${pNum}`).innerText = player.score;
+      const scoreEl = document.getElementById(`score-p${pNum}`);
+      scoreEl.innerText = signed(player.score);
+      scoreEl.classList.toggle("is-long", scoreEl.innerText.length > 3);
+      card.classList.toggle("is-out", !!player.out);
 
       const setWrap = document.getElementById(`set-wrap-p${pNum}`);
       const setCount = document.getElementById(`set-count-p${pNum}`);
@@ -688,7 +716,7 @@ function updateActiveUI(autoScheduleBot = true) {
         }
       }
 
-      const path = getCheckout(player.score);
+      const path = is27(dartGame) ? "" : getCheckout(player.score);
       const coDisplay = document.getElementById(`co-p${pNum}`);
       if (coDisplay) {
         coDisplay.innerText = path;
@@ -709,6 +737,9 @@ function updateActiveUI(autoScheduleBot = true) {
   });
   const statusText = document.querySelector(".turn-status-bar");
   if (statusText) statusText.style.color = "var(--gold)";
+  if (is27(dartGame) && !dartGame.finished) {
+    document.getElementById("input-27").innerHTML = inputPanel27(dartGame);
+  }
 
   if (autoScheduleBot) {
     scheduleBotTurnIfNeeded();
@@ -818,7 +849,7 @@ function updateMatchTile() {
   else if (training) title = "Training fortsetzen";
   document.getElementById("match-tile-title").innerText = title;
   document.getElementById("match-tile-text").innerText = active
-    ? dartGame.players.map((p) => `${p.name} ${p.score}`).join(" • ")
+    ? dartGame.players.map((p) => `${p.name} ${signed(p.score)}`).join(" • ")
     : cricket || training || "X01, Cricket & Training";
 }
 
@@ -859,6 +890,9 @@ function setupArena() {
     .getElementById("counter-arena")
     .classList.toggle("is-121", is121(dartGame));
   document
+    .getElementById("counter-arena")
+    .classList.toggle("is-27", is27(dartGame));
+  document
     .querySelector(".score-grid")
     ?.setAttribute("data-players", players.length);
   for (let i = 1; i <= 4; i++) {
@@ -871,8 +905,13 @@ function setupArena() {
 const is170 = (config) => config.startScore === 170;
 // 121 ebenso, dazu mit eigenen Regeln (game121.js)
 const is121 = (config) => config.startScore === 121;
-const replay = (config, log) =>
-  (is121(config) ? replayGame121 : replayGame)(config, log);
+// Bob's 27 ebenso (bob27.js)
+const is27 = (config) => config.startScore === START_27;
+function replay(config, log) {
+  if (is121(config)) return replayGame121(config, log);
+  if (is27(config)) return replayGame27(config, log);
+  return replayGame(config, log);
+}
 
 const lengthSettings = () => ({
   startScore: parseInt(document.getElementById("start-score").value, 10),
@@ -903,6 +942,10 @@ window.startDartGame = () => {
   const players = selectedPlayers.map((name) => ({ name, isBot: false }));
   if (setupGame === "121") {
     startMatch({ players, startScore: 121, ...settings121() });
+    return;
+  }
+  if (setupGame === "bob27") {
+    startMatch({ players, startScore: START_27, ...settings27() });
     return;
   }
   if (dartBotEnabled) {
@@ -951,6 +994,7 @@ function leaveArena(config) {
   // Nach dem Neuladen der App stünde das Setup sonst auf X01
   else if (config && is170(config)) window.openSetup("170");
   else if (config && is121(config)) window.openSetup("121");
+  else if (config && is27(config)) window.openSetup("bob27");
   else window.showView("view-counter");
 }
 
@@ -966,7 +1010,7 @@ window.resetDartGame = async () => {
   );
   if (!confirmed || !window.hasActiveMatch()) return;
   const { config } = dartGame;
-  if (currentUser && countsForHost()) {
+  if (currentUser && countsForHost() && !is27(config)) {
     queueMatch(currentUser.uid, { records: hostRecords(dartGame) });
   }
   clearSavedMatch();
@@ -1173,15 +1217,18 @@ async function quit121() {
   leaveArena(config);
 }
 
-function finish121() {
+const finish121 = () => finishTraining(stats121, summary121);
+
+// Ende von 121 und Bob's 27: speichern und Ergebnis zeigen
+function finishTraining(createStats, createSummary) {
   matchEnded = true;
   // Erst in die Warteschlange, dann das laufende Spiel löschen
-  if (currentUser) queueMatch(currentUser.uid, { stats: stats121() });
+  if (currentUser) queueMatch(currentUser.uid, { stats: createStats() });
   clearSavedMatch();
   stopAudioKeepAlive();
   updateActiveUI(false);
 
-  const { label, title, meta, cards } = summary121(dartGame);
+  const { label, title, meta, cards } = createSummary(dartGame);
   document.getElementById("summary-label").innerText = label;
   document.getElementById("summary-winner-name").innerText =
     title.toUpperCase();
@@ -1208,6 +1255,50 @@ function stats121() {
     attempts,
     checks,
     highCheck,
+    players: players.map((p) => p.name),
+    // Bei Gleichstand gibt es weder Sieger noch Verlierer
+    ...(winner && { winner: winner.name, won: winner === players[0] }),
+    createdAt: Date.now(),
+    log: encodeLog(log),
+  };
+}
+
+// --- TRAININGSSPIEL BOB'S 27 ---
+function play27Visit(hits) {
+  unlockAudioContext();
+  if (!window.hasActiveMatch()) return;
+  const field = nextField(dartGame.players[dartGame.activePlayerIndex]);
+  applyVisit27(dartGame, { s: hits, d: 3 });
+  if (dartGame.finished) {
+    finishTraining(stats27, summary27);
+  } else {
+    saveMatch();
+    updateActiveUI(false);
+  }
+  announceScoreAndNext(hits * doubleValue(field), hits === 0, null);
+}
+
+document.getElementById("input-27").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if ("undo" in button.dataset) window.undoLastMove();
+  else play27Visit(Number(button.dataset.hits));
+});
+
+function stats27() {
+  const { config, players, log } = dartGame;
+  const { score, out, hits, darts } = playerStats27(players[0]);
+  const winner = players.length > 1 ? winner27(dartGame) : null;
+  return {
+    v: 3,
+    uid: currentUser.uid,
+    name: `Bob's 27 • ${modeLabel27(config.hard)}`,
+    mode: "bob27",
+    hard: config.hard,
+    points: score,
+    out,
+    hits,
+    darts,
     players: players.map((p) => p.name),
     // Bei Gleichstand gibt es weder Sieger noch Verlierer
     ...(winner && { winner: winner.name, won: winner === players[0] }),
@@ -1399,7 +1490,16 @@ const isVisible = (id) => document.getElementById(id)?.offsetParent != null;
 
 document.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.altKey || event.metaKey) return;
-  if (!window.hasActiveMatch() || !isVisible("points-input")) return;
+  if (!window.hasActiveMatch()) return;
+  // Bob's 27: 0 bis 3 Treffer
+  if (isVisible("input-27")) {
+    const isHits = /^[0-3]$/.test(event.key) && !event.repeat;
+    if (!isHits || document.querySelector(".fc-confirm")) return;
+    play27Visit(Number(event.key));
+    event.preventDefault();
+    return;
+  }
+  if (!isVisible("points-input")) return;
   // Offene Abfragen (Checkout, Doppel, Abbruch) gehen vor
   if (pendingScore !== null || pendingVisit) return;
   if (document.querySelector(".fc-confirm")) return;
