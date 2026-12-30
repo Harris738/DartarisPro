@@ -88,7 +88,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Der Ansager darf das Spiel nie aufhalten:** Der DartBot wirft erst nach der Ansage. Hängt der Ton (iPhone), geht es in `caller.js` nach einer Frist trotzdem weiter.
 - **Ton nach einer Unterbrechung:** War die App im Hintergrund, meldet das iPhone den Ton oft als laufend, obwohl er stumm bleibt. Deshalb öffnet `unlockAudioContext` beim ersten Tippen danach einen frischen `AudioContext` (`needsFreshContext` in `caller.js`).
 - **Einzelne Darts eingeben:** Jedes Match beginnt mit dem Ziffernblock. „Darts“ gilt bis zum Zurückschalten oder zum nächsten Match und steht als `dartInput` im gesicherten Match, nicht in `config`. Aus den Darts wird eine normale Aufnahme (`dartsVisit` in `game.js`), gespeichert und angesagt wird nur die Summe. Check-Dart und Überwerfen stehen damit fest, nach Darts auf Doppel wird weiter gefragt. Gilt für X01, 170, 121, Turnierspiele und zwei Geräte (jeder wählt selbst), nicht für Bob's 27 und Cricket.
-- **Eigenes Board (Auto-Scoring):** Dritte Eingabe „Board“, sichtbar erst nach der Kopplung. Eine Aufnahme zählt, wenn alle Darts gezogen sind, auch Check und Überwerfen. Bis dahin lässt sich jeder Dart antippen und ändern, fehlende zählen als daneben. Steckt keiner, trägt OK 0 ein. OK bei steckenden Darts trägt sofort ein, das Ziehen zählt dann nicht noch einmal (`done`, im gesicherten Match `boardDone`). Rückgängig zeigt die letzte Aufnahme zum Ändern, danach OK. Was gezogen wird, bevor man dran ist, zählt nicht und wird gemeldet. Gilt wie „Darts“ nicht für Bob's 27 und Cricket. Der Bildschirm bleibt dabei an (`keepAwake`).
+- **Eigenes Board (Auto-Scoring):** Dritte Eingabe „Board“, sichtbar erst nach der Kopplung. Eine Aufnahme zählt, wenn alle Darts gezogen sind, auch Check und Überwerfen. Bis dahin lässt sich jeder Dart antippen und ändern, fehlende zählen als daneben. Steckt keiner, trägt OK 0 ein. OK bei steckenden Darts trägt sofort ein, das Ziehen zählt dann nicht noch einmal (`done`, im gesicherten Match `boardDone`). Rückgängig zeigt die letzte Aufnahme zum Ändern, danach OK. Was gezogen wird, bevor man dran ist, zählt nicht und wird gemeldet. Gilt wie „Darts“ nicht für Bob's 27 und Cricket. Der Bildschirm bleibt dabei an (`keepAwake`). Die Darts stehen groß unter der Eingabe (`#board-darts`), damit man sie von der Abwurflinie lesen kann.
+- **Fehlversuche auf Doppel beim eigenen Board:** werden ohne Nachfrage gezählt (`countMissedDoubles` in `board-input.js`). Bei geradem Rest bis 40 zählt ein Dart, der höchstens 60 mm neben dem passenden Doppel steckt, bei Rest 50 höchstens 45 mm neben dem Bull. Alles andere gilt als gestellt. Steckt ein Dart gar nicht, zählt er bei geradem Rest bis 40 als Versuch. „Punkte“ und „Darts“ fragen weiter nach.
 - **Programm auf dem Pi:** liegt nicht im Repository, sondern auf dem Pi unter `~/dartaris` (`board.py`, `verbindung.py`, `erkennen.py`, `vermessen.py`), Sicherung auf dem PC des Nutzers in `Dartaris-Kamera/sicherung`. Es startet beim Einschalten von selbst (crontab, `start.sh`) und meldet sich anonym bei Firebase an. Kameras nicht verschieben, sonst neu vermessen.
 - **Turnierspiele:** Einstellungen stehen im Match unter `config.tournament`, der Anwurf in `config.starter`. Spieler 0 bleibt der Profil-Inhaber, `counts: false` heißt, dass er nicht mitspielt (keine Statistik, keine Rekorde). Das Ergebnis geht über `queueMatch` in die Warteschlange. Passt es beim Eintragen nicht mehr (`resultChanges` liefert `null`), wird es gemeldet und nichts überschrieben. Von selbst zählen 180er, Finishes ab 100 und 501-Legs bis 18 Darts, im K.o. keine Bestleistungen.
 - **DartBot wirft einzelne Darts** mit zufälliger Streuung auf eine Scheibe mit echten Maßen. Er soll sich wie ein menschlicher Gegner anfühlen: typische Scores, Fehlwürfe, Busts, Schwankungen zwischen Matches. Keine Punktzahlen aus Listen wählen und den Average nicht nachregeln.
@@ -261,11 +262,17 @@ Geprüft in Chrome auf fünf Bildschirmgrößen mit nachgebauter Datenbank, Symb
 
 - Seite „Mein Board“ mit Kopplung per Code, Eingabe „Board“ im Match, Programm auf dem Raspberry Pi mit Autostart
 
-Erkennung vom Nutzer am Board geprüft: 75 von 75 Darts richtig. App in Chrome mit nachgebauter Datenbank geprüft, dazu Pi und App zusammen mit gespeicherten echten Aufnahmen, Regeln für das Eintragen in 4.000 Zufallsabläufen mit einer unabhängigen Rechnung verglichen. Anmeldung des Pi und Regeln mit echtem Firebase geprüft, Kopplung, Match am Board und Handy noch nicht.
+Erkennung vom Nutzer am Board geprüft: 75 von 75 Darts richtig. App in Chrome mit nachgebauter Datenbank geprüft, dazu Pi und App zusammen mit gespeicherten echten Aufnahmen, Regeln für das Eintragen in 4.000 Zufallsabläufen mit einer unabhängigen Rechnung verglichen. Anmeldung des Pi und Regeln mit echtem Firebase geprüft, Kopplung und erstes Match am Board vom Nutzer mit echtem Firebase geprüft.
+
+## Fertig (Board: große Felder, Doppel ohne Nachfrage, 3.17.0, auf `main`)
+
+- Geworfene Darts und Summe groß statt der kleinen Dartscheibe, Fehlversuche auf Doppel zählt die App beim eigenen Board selbst
+
+Geprüft in Chrome auf neun Bildschirmgrößen mit nachgebauter Datenbank, Doppel-Regel in 60.000 Zufallsfällen mit einer unabhängigen Rechnung verglichen. Am Board und auf dem iPhone noch nicht geprüft.
 
 ## Als Nächstes
 
-Auto-Scoring koppeln und mit echten Würfen am Board testen. Die anonyme Anmeldung in Firebase ist dafür eingeschaltet und muss es bleiben. Möglich wären danach Board-Eingabe für Cricket und Trainings, Cricket von zwei Geräten.
+WLAN des Pi: Der Weg vom PC zum Pi bricht nach knapp einer Stunde ab, der Pi bleibt dabei mit dem Router verbunden. Die anonyme Anmeldung in Firebase ist dafür eingeschaltet und muss es bleiben. Möglich wären danach Board-Eingabe für Cricket und Trainings, Cricket von zwei Geräten.
 
 ## Offene Fragen
 

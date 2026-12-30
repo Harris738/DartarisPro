@@ -1173,11 +1173,12 @@ function submitDarts() {
       "error",
     );
   }
-  bookVisit(result.visit, result.maxMissed);
+  bookVisit(result.visit, result.maxMissed, result.missed);
 }
 
 // knownMissed: höchste Zahl der Fehlversuche, wenn die Darts einzeln bekannt sind
-function bookVisit(visit, knownMissed = null) {
+// countedMissed: vom eigenen Board schon gezählt, dann ohne Nachfrage
+function bookVisit(visit, knownMissed = null, countedMissed = null) {
   const { activePlayerIndex, players, outMode } = dartGame;
   const max =
     activePlayerIndex === 0 && outMode === "double" && countsForHost()
@@ -1185,6 +1186,10 @@ function bookVisit(visit, knownMissed = null) {
       : 0;
   if (max === 0) {
     playVisit(visit);
+    return;
+  }
+  if (countedMissed !== null) {
+    playVisit({ ...visit, m: countedMissed });
     return;
   }
   pendingVisit = visit;

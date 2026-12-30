@@ -135,12 +135,48 @@
   font-size: 0.95rem;
 }
 
-#board-view svg {
-  display: block;
-  width: auto;
+/* Große Felder, damit man sie von der Abwurflinie lesen kann */
+#board-darts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+#board-darts i {
+  display: grid;
+  place-items: center;
   /* Auf niedrigen Bildschirmen kleiner, damit die Karten Platz behalten */
-  height: clamp(104px, 100vh - 670px, 236px);
-  aspect-ratio: 1;
+  height: clamp(84px, 100vh - 700px, 150px);
+  border-radius: 14px;
+  background: var(--well);
+  box-shadow: var(--sunk);
+  color: var(--ink);
+  font: 700 clamp(3.2rem, 19vw, 4.7rem) / 1 var(--num);
+  cursor: pointer;
+}
+
+#board-darts i.is-long {
+  font-size: clamp(2.5rem, 14.5vw, 3.6rem);
+}
+
+#board-darts i.is-ring {
+  box-shadow: inset 0 0 0 2px #c79b3f;
+  color: var(--gold);
+}
+
+#board-darts i.is-empty {
+  color: #5b5548;
+}
+
+/* Die kleinen Felder zeigt die Zeile nur, während ein Dart geändert wird */
+#counter-arena.is-board:not(.is-fixing) #dart-slots i {
+  display: none;
+}
+
+#counter-arena.is-board:not(.is-fixing) #dart-slots b {
+  font-size: 3rem;
+  line-height: 1;
 }
 
 #board-next {

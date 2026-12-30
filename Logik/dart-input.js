@@ -1,7 +1,6 @@
 import { dartsVisit } from "./game.js";
 import { toast } from "./ui.js";
 import {
-  NUMBERS,
   createDart,
   createVisit,
   visitDarts,
@@ -11,7 +10,7 @@ import {
   undoVisitDarts,
   setVisitDart,
   removeVisitDart,
-  dartPosition,
+  countMissedDoubles,
 } from "./board-input.js";
 import {
   hasBoard,
@@ -30,6 +29,7 @@ import {
 const arena = document.getElementById("counter-arena");
 const pad = document.getElementById("dart-pad");
 const slots = document.getElementById("dart-slots");
+const boardDarts = document.getElementById("board-darts"); // groß beim eigenen Board
 const menu = document.getElementById("input-menu");
 const menuButton = document.getElementById("input-menu-btn");
 const segment = pad.querySelector(".dart-seg");
@@ -68,10 +68,12 @@ function render() {
     const isActive = Number(button.dataset.multiplier) === multiplier;
     button.setAttribute("aria-pressed", isActive);
   });
-  slots.querySelectorAll("i").forEach((slot, i) => {
-    slot.innerText = darts[i]?.label ?? "–";
-    slot.classList.toggle("is-empty", !darts[i]);
-  });
+  [slots, boardDarts].forEach((row) =>
+    row.querySelectorAll("i").forEach((slot, i) => {
+      slot.innerText = darts[i]?.label ?? "–";
+      slot.classList.toggle("is-empty", !darts[i]);
+    }),
+  );
   slots.querySelector("b").innerText = darts.reduce((sum, d) => sum + d.points, 0);
   const player = getPlayer();
   const isClosed = player && dartsVisit(player, darts).state !== "open";
@@ -171,6 +173,8 @@ export function readDarts() {
       thrown.push(createDart(0, 1));
       result = dartsVisit(player, thrown);
     }
+    // Hier ist jeder Dart bekannt, deshalb wird nicht nachgefragt
+    result.missed = countMissedDoubles(player.score, thrown);
   }
   if (result.state === "open") {
     const open = 3 - darts.length;
@@ -226,43 +230,6 @@ const isArenaShown = () => arena.style.display !== "none";
 // Arena verlassen: Der Bildschirm darf wieder ausgehen
 export const pauseBoard = () => keepAwake(false);
 
-const point = (radius, angle) =>
-  `${(radius * Math.sin(angle)).toFixed(1)} ${(-radius * Math.cos(angle)).toFixed(1)}`;
-
-function segmentPath(inner, outer, i, color) {
-  const from = ((i - 0.5) * Math.PI) / 10;
-  const to = ((i + 0.5) * Math.PI) / 10;
-  return `<path d="M${point(inner, from)}L${point(outer, from)}A${outer} ${outer} 0 0 1 ${point(outer, to)}L${point(inner, to)}A${inner} ${inner} 0 0 0 ${point(inner, from)}" fill="${color}"/>`;
-}
-
-const BOARD_FACE = NUMBERS.map((number, i) => {
-  const area = i % 2 ? "#d9cda9" : "#1d1a15";
-  const ring = i % 2 ? "#7b5f22" : "#c79b3f";
-  const [x, y] = point(186, (i * Math.PI) / 10).split(" ");
-  return (
-    segmentPath(16, 99, i, area) +
-    segmentPath(99, 107, i, ring) +
-    segmentPath(107, 162, i, area) +
-    segmentPath(162, 170, i, ring) +
-    `<text x="${x}" y="${Number(y) + 7}" font-size="20" font-weight="600" fill="#a59c86">${number}</text>`
-  );
-}).join("");
-boardView.querySelector("svg").innerHTML =
-  `<g stroke="#0c0b09" stroke-width=".8">${BOARD_FACE}<circle r="16" fill="#7b5f22"/><circle r="6.5" fill="#f0c860"/></g><g data-darts></g>`;
-
-function boardMarks() {
-  return darts
-    .map((dart, i) => {
-      const place = dartPosition(dart);
-      if (!place) return "";
-      // Darts neben der Scheibe bleiben am Rand sichtbar
-      const scale = Math.min(1, 185 / (Math.hypot(...place) || 1));
-      const [x, y] = place.map((value) => (value * scale).toFixed(1));
-      return `<circle cx="${x}" cy="${-y}" r="12" fill="#fff" stroke="#0c0b09" stroke-width="3"/><text x="${x}" y="${6 - y}" font-size="17" font-weight="700" fill="#111">${i + 1}</text>`;
-    })
-    .join("");
-}
-
 function boardText(player) {
   const live = boardLive();
   const isStuck = !!live?.darts;
@@ -287,7 +254,10 @@ function renderBoard(player) {
   status.querySelector("span").innerText = online
     ? "Board verbunden"
     : "Board nicht erreichbar";
-  boardView.querySelector("[data-darts]").innerHTML = boardMarks();
+  boardDarts.querySelectorAll("i").forEach((slot, i) => {
+    slot.classList.toggle("is-long", darts[i]?.label.length > 3);
+    slot.classList.toggle("is-ring", /^[DTB]/.test(darts[i]?.label ?? ""));
+  });
   nextText.innerText = boardText(player);
   const isClosed = player && dartsVisit(player, darts).state !== "open";
   nextText.classList.toggle("is-ready", !!isClosed || waitsForOk(visit));
@@ -301,7 +271,7 @@ function renderBoard(player) {
   if (needsReset) hint.innerText = "Es steckt keiner mehr? Hier tippen.";
   else if (!player) hint.innerText = "";
   else if (darts.length) {
-    hint.innerText = "Falsch erkannt? Oben auf den Dart tippen.";
+    hint.innerText = "Falsch erkannt? Auf den Dart tippen.";
   } else hint.innerText = "Alle daneben? Dann auf OK tippen.";
   document.getElementById("board-fix").innerText =
     fixing !== null && fixing < darts.length
@@ -309,15 +279,17 @@ function renderBoard(player) {
       : `Dart ${darts.length + 1} eintragen`;
 }
 
-slots.addEventListener("click", (event) => {
+function fixDart(event) {
   const slot = event.target.closest("i");
   if (!isBoard() || !slot || !getPlayer() || isBusy()) return;
-  const index = [...slots.querySelectorAll("i")].indexOf(slot);
+  const index = [...slot.parentElement.querySelectorAll("i")].indexOf(slot);
   const position = Math.min(index, darts.length);
   fixing = fixing === position ? null : position;
   multiplier = 1;
   render();
-});
+}
+slots.addEventListener("click", fixDart);
+boardDarts.addEventListener("click", fixDart);
 
 hint.addEventListener("click", () => {
   if (hint.hasAttribute("data-reset")) resetBoard();

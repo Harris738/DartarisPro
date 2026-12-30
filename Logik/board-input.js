@@ -147,6 +147,34 @@ export function removeVisitDart(state, position) {
   } else entry.isRemoved = true;
 }
 
+// Fehlversuche auf Doppel: Darts, die in der Nähe des passenden Doppels stecken.
+// Weiter weg war es ein Dart zum Stellen. Steckt keiner, ist die Lage unbekannt,
+// das zählt als Versuch, außer bei 50.
+const NEAR_DOUBLE = 60; // Millimeter bis zur Mitte des Doppels
+const NEAR_BULL = 45;
+function isDoubleAttempt(rest, dart) {
+  const isBull = rest === 50;
+  if (!isBull && (rest > 40 || rest % 2)) return false;
+  const place = dartPosition(dart);
+  if (!place) return !isBull;
+  const target = isBull ? [0, 0] : dartPosition(createDart(rest / 2, 2));
+  const distance = Math.hypot(place[0] - target[0], place[1] - target[1]);
+  return distance <= (isBull ? NEAR_BULL : NEAR_DOUBLE);
+}
+
+export function countMissedDoubles(score, darts) {
+  let rest = score;
+  let missed = 0;
+  for (const dart of darts) {
+    const isAttempt = isDoubleAttempt(rest, dart);
+    rest -= dart.points;
+    if (rest === 0 && dart.isDouble) break;
+    if (isAttempt) missed++;
+    if (rest <= 1) break; // überworfen
+  }
+  return missed;
+}
+
 // Lage auf der Scheibe, bei Darts von Hand die Mitte des Feldes
 export function dartPosition({ label, position }) {
   if (position) return position;
