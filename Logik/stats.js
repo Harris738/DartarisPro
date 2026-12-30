@@ -22,13 +22,14 @@ export const MODES = [
   { id: "cricket", label: "Cricket" },
   { id: "cricket-solo", label: "Cricket solo" },
   { id: "170", label: "170" },
+  { id: "121", label: "121" },
   ...Object.entries(TRAININGS).map(([id, { label }]) => ({ id, label })),
 ];
 
 // Nur X01 zählt zum Average und hat die Bereiche Scoring und Doppel.
-// 170 läuft wie X01, ist aber Training.
+// 170 und 121 laufen über den X01-Counter, sind aber Training.
 export const isX01Mode = (id) =>
-  id !== "170" && !id.startsWith("cricket") && !(id in TRAININGS);
+  id !== "170" && id !== "121" && !id.startsWith("cricket") && !(id in TRAININGS);
 
 export function matchMode(match) {
   if (isSoloCricket(match)) return "cricket-solo";
@@ -62,9 +63,11 @@ export const hasResult = (match) =>
   match.players?.length > 1 && typeof match.won === "boolean";
 
 export const is170 = (match) => matchMode(match) === "170";
+export const is121 = (match) => matchMode(match) === "121";
 
 // Zählt zur Bilanz unter "Spiele" und gegen Gegner? Training nicht.
-export const countsForBalance = (match) => hasResult(match) && !is170(match);
+export const countsForBalance = (match) =>
+  hasResult(match) && !is170(match) && !is121(match);
 
 const sum = (list, value) => list.reduce((total, x) => total + value(x), 0);
 const mean = (list) => (list.length ? sum(list, (x) => x) / list.length : null);

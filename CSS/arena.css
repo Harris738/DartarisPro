@@ -614,6 +614,139 @@
   justify-content: center;
 }
 
+/* 121: eigene Einstellungen statt Legs, Startwert und DartBot */
+#counter-setup:not(.is-121) #setup-121,
+#counter-setup.is-121 #setup-length,
+#counter-setup.is-121 #dartbot-panel {
+  display: none;
+}
+
+#setup-121 .fc-setting-label:not(:first-child) {
+  margin-top: 14px;
+}
+
+.safe-menu {
+  border-radius: 13px;
+  overflow: hidden;
+  background: var(--well);
+  box-shadow: var(--sunk);
+}
+
+.safe-menu button {
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+.safe-menu .safe-current {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 46px;
+  font-weight: 600;
+}
+
+.safe-current svg {
+  width: 16px;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.safe-current[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.safe-menu .safe-option {
+  border-top: 1px solid var(--hair);
+}
+
+.safe-option b {
+  display: block;
+  font-weight: 600;
+}
+
+.safe-option span {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.safe-menu .safe-option[aria-pressed="true"] {
+  background: var(--pressed);
+}
+
+.safe-option[aria-pressed="true"] :is(b, span) {
+  color: var(--on-gold);
+}
+
+#counter-arena.is-121 .p-leg-score::before {
+  content: "";
+}
+
+#counter-arena.is-121 .p-leg-score {
+  font-size: 0.9rem;
+}
+
+.is-121 .p-info {
+  max-width: calc(100% - 84px);
+}
+
+.is-121 .p-footer-stats {
+  white-space: nowrap;
+}
+
+/* Kleine Handys: eine Zeile mehr als bei X01 in derselben Kartenhöhe */
+@media (max-width: 767px) and (max-height: 740px) {
+  #counter-arena.is-121 .p-card.active-turn .p-score {
+    font-size: 4.2rem;
+  }
+
+  #counter-arena.is-121 .score-grid[data-players="2"] .p-card:not(.active-turn) .p-score {
+    font-size: 3.4rem;
+  }
+
+  #counter-arena.is-121 .checkout-hint {
+    margin-bottom: 4px;
+  }
+
+  #counter-arena.is-121 .safe-line {
+    margin-bottom: 1px;
+  }
+
+  #counter-arena.is-121 .p-footer-stats {
+    font-size: 0.8rem;
+  }
+}
+
+.is-121 .p-name-tag {
+  max-width: 100%;
+}
+
+.safe-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.safe-line svg {
+  width: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
 .fc-pill-btn {
   background: rgba(255, 255, 255, 0.05);
   color: rgba(255, 255, 255, 0.75);

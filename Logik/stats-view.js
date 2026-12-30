@@ -19,11 +19,14 @@ import {
   summarizeCricket,
   summarizeSoloCricket,
 } from "./cricket.js";
+import { replayMatch121, hostStats121, summarize121, attemptStats } from "./game121.js";
+import { safehouseLabel, roundsLabel } from "./game121-view.js";
 import {
   MODES,
   matchMode,
   isX01Mode,
   is170,
+  is121,
   isOldMatch,
   inPeriod,
   hasResult,
@@ -89,7 +92,7 @@ function opponentName(match) {
   if (isSoloCricket(match)) return "Cricket solo";
   const opponents = (match.players || []).slice(1);
   if (opponents.length) return opponents.map(playerName).join(", ");
-  if (is170(match)) return "170";
+  if (is170(match) || is121(match)) return matchMode(match);
   // Ganz alte Matches haben ein Ergebnis, aber keinen Gegner gespeichert
   return /\d+:\d+/.test(match.name || "") ? "Gegner unbekannt" : "Training";
 }
@@ -353,6 +356,29 @@ function overview170(matches) {
     ])}`;
 }
 
+function overview121(matches) {
+  const stats = summarize121(matches);
+  const { hits, attempts } = stats.doubles;
+  // Ohne Check gibt es kein Finish, dann erscheint das Spiel nicht in der Kurve
+  curve = formCurve(matches, (m) => m.highCheck ?? NaN);
+  curveText = (value) => `Finish ${value}`;
+  curveStep = 10;
+  return `
+    <div class="st-card">
+      <div class="st-label">Höchstes gechecktes Finish</div>
+      <div class="st-hero">${stats.highCheck ?? "–"}</div>
+      ${formChart()}
+    </div>
+    ${tiles([
+      ["Spiele", matches.length],
+      ["Checkquote", percent(stats.checks, stats.attempts)],
+      ["Ø Darts pro Check", num(stats.dartsPerCheck)],
+      ["Mit 3 Darts", stats.quickChecks],
+      ["Bestes Safehouse", stats.bestSafehouse],
+      ["Doppelquote", attempts < MIN_DOUBLE_ATTEMPTS ? "–" : percent(hits, attempts)],
+    ])}`;
+}
+
 // Allein zählt nur, wie schnell alle Zahlen zu sind
 function soloCricketOverview(matches) {
   const stats = summarizeSoloCricket(matches);
@@ -534,11 +560,13 @@ function gameItem(match) {
   else if (match.mode === "atc") value = `<b>${match.darts} Darts</b>`;
   else if (match.mode === "doubles")
     value = `<b>${percent(match.hits, match.darts)}</b>`;
+  else if (is121(match))
+    value = `<b>${match.highCheck ? `Finish ${match.highCheck}` : "Kein Check"}</b>`;
   else value = `Ø ${num(match.finalAvg)}${isOldMatch(match) ? "*" : ""}`;
 
   let mode = matchMode(match);
   if (isCricket(match)) mode = "Cricket";
-  if (isTraining(match) || isSoloCricket(match) || opponentName(match) === "170")
+  if (isTraining(match) || isSoloCricket(match) || opponentName(match) === mode)
     mode = ""; // steht schon als Name da
   const facts = [value, shortDate(match.createdAt), mode].filter(Boolean);
   const isOpen = match.id === openGame;
@@ -560,6 +588,7 @@ function gameItem(match) {
 
 function gameDetails(match) {
   if (isTraining(match)) return trainingDetails(match);
+  if (is121(match)) return details121(match);
   const balance = headToHead(data.matches, match);
   const balanceText = balance
     ? `<p class="st-label">Gegen ${opponentName(match)} insgesamt: ${balance.wins} gewonnen, ${balance.losses} verloren</p>`
@@ -607,6 +636,52 @@ function gameDetails(match) {
         ? `<details class="st-legs"><summary>Alle ${legs.length} Legs anzeigen</summary>${legList}</details>`
         : legList
     }`;
+}
+
+function details121(match) {
+  const { players } = replayMatch121(match);
+  const stats = players.map((p) => attemptStats(p.attempts));
+  const { hits, attempts } = hostStats121(match).doubles;
+  const heads =
+    players.length === 2
+      ? ["Du", "Gegner"]
+      : ["Du", ...match.players.slice(1).map(playerName)];
+  const row = (label, value) =>
+    `<tr><td>${label}</td>${stats.map((s, i) => `<td>${value(s, i) ?? "–"}</td>`).join("")}</tr>`;
+  const own = players[0].attempts;
+  const list = own.map(attempt121).join("");
+  const isDraw = players.length > 1 && !hasResult(match);
+  return `
+    <p class="st-label">${match.dartsPerCheck} Darts pro Check · ${safehouseLabel(match.safehouseRule)} · ${roundsLabel(match.rounds)}${isDraw ? " · Unentschieden" : ""}</p>
+    <table>
+      <tr><th></th>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>
+      ${row("Höchstes Finish", (s) => s.highCheck)}
+      ${row("Checks", (s) => `${s.checks} von ${s.attempts}`)}
+      ${row("Checkquote", (s) => percent(s.checks, s.attempts))}
+      ${row("Ø Darts pro Check", (s) => num(s.dartsPerCheck))}
+      ${row("Mit 3 Darts", (s) => s.quickChecks)}
+      ${row("Doppelquote", (_, i) => (i === 0 && attempts ? `${percent(hits, attempts)} (${hits}/${attempts})` : null))}
+    </table>
+    ${
+      own.length > MAX_OPEN_LEGS
+        ? `<details class="st-legs"><summary>Alle ${own.length} Runden anzeigen</summary>${list}</details>`
+        : list
+    }`;
+}
+
+function attempt121({ target, checked, darts, secured, visits }, index) {
+  const last = visits[visits.length - 1];
+  const rest = last.from - (last.b ? 0 : last.s);
+  return `
+    <div class="st-leg">
+      <div class="st-row">
+        <span>Runde ${index + 1}: ${target} <span class="${checked ? "st-won" : "st-lost"}">${checked ? "gecheckt" : "nicht geschafft"}</span></span>
+        <span class="st-label">${checked ? `${darts} Darts${secured ? " · Safehouse" : ""}` : `${rest} Rest`}</span>
+      </div>
+      <div class="st-throws">
+        ${visits.map((v, i) => `<span class="${checked && i === visits.length - 1 ? "finish" : !v.b && v.s >= 100 ? "high" : ""}">${v.b ? "Bust" : v.s}</span>`).join("")}
+      </div>
+    </div>`;
 }
 
 function trainingDetails(match) {
@@ -722,6 +797,7 @@ function render() {
     else if (activeMode === "cricket-solo")
       content = soloCricketOverview(matches);
     else if (activeMode === "170") content = overview170(matches);
+    else if (activeMode === "121") content = overview121(matches);
     else if (activeMode in TRAININGS) content = trainingOverview(matches);
     else content = overview(matches, modeMatches);
   } else if (state.tab === "scoring") {

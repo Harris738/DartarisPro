@@ -2,7 +2,6 @@ import { db, auth, ref, onValue } from "./config.js";
 import { currentUser } from "./auth.js";
 import { DEFAULT_AVATAR, esc, toast, askConfirm } from "./ui.js";
 import {
-  createGame,
   applyVisit,
   replayGame,
   undoVisit,
@@ -14,6 +13,20 @@ import {
   first9Average,
   encodeLog,
 } from "./game.js";
+import {
+  applyVisit121,
+  replayGame121,
+  withoutOpenAttempt,
+  attemptStats,
+  winner121,
+} from "./game121.js";
+import {
+  settings121,
+  roundText,
+  cardFooter,
+  roundsLabel,
+  summary121,
+} from "./game121-view.js";
 import { DARTBOT_LEVELS, DARTS_PER_LEG_170, throwBotVisit } from "./bot.js";
 import {
   unlockAudioContext,
@@ -43,7 +56,7 @@ let currentUserData = null;
 let matchEnded = false;
 
 // --- SETUP-EINSTELLUNGEN ---
-let setupGame = "x01"; // "x01", "170", "cricket" oder "tournament", alle auf einer Seite
+let setupGame = "x01"; // "x01", "170", "121", "cricket" oder "tournament", alle auf einer Seite
 // Turnierspiel im Setup: { eventId, eventName, path, p1, p2 } und die Auswahl
 let tournamentMatch = null;
 let tournamentStarter = "p1"; // wer anwirft
@@ -79,22 +92,21 @@ function announceScoreAndNext(
     });
   }
 
-  if (nextPlayer && isCheckableFinish(nextPlayer.score)) {
-    queue.push({ delayMs: 250 });
-    queue.push({
-      file: "you_require.mp3",
-      fallbackText: "You require",
-    });
-    queue.push({
-      file: `${nextPlayer.score}.mp3`,
-      fallbackText: `${nextPlayer.score}.`,
-    });
-  }
+  if (nextPlayer) queue.push(...requireCalls(nextPlayer));
 
   enqueueCaller(queue, true, afterDone);
 }
 
-// Öffnet das Setup für X01, 170, Cricket oder ein Turnierspiel
+function requireCalls(player) {
+  if (!isCheckableFinish(player.score)) return [];
+  return [
+    { delayMs: 250 },
+    { file: "you_require.mp3", fallbackText: "You require" },
+    { file: `${player.score}.mp3`, fallbackText: `${player.score}.` },
+  ];
+}
+
+// Öffnet das Setup für X01, 170, 121, Cricket oder ein Turnierspiel
 window.openSetup = (game) => {
   setupGame = game;
   const isCricket = game === "cricket";
@@ -107,9 +119,13 @@ window.openSetup = (game) => {
   document
     .getElementById("counter-setup")
     .classList.toggle("is-170", game === "170");
+  document
+    .getElementById("counter-setup")
+    .classList.toggle("is-121", game === "121");
   document.getElementById("setup-title").innerText = {
     x01: "Match-Setup",
     170: "170-Setup",
+    121: "121-Setup",
     cricket: "Cricket-Setup",
     tournament: "Turnierspiel",
   }[game];
@@ -120,7 +136,8 @@ window.openSetup = (game) => {
     if (selectedPlayers.length > getMaxHumanPlayers()) {
       window.toggleDartBot(false);
     }
-    if (game !== "170") window.setLengthMode(selectedLengthMode);
+    if (game !== "170" && game !== "121")
+      window.setLengthMode(selectedLengthMode);
   }
   updateDartBotUI();
   renderPlayerChips();
@@ -393,7 +410,7 @@ function updateHostData() {
   renderPlayerChips();
 }
 
-// Cricket kann der DartBot noch nicht
+// Cricket und 121 kann der DartBot noch nicht
 const isBotInSetup = () =>
   dartBotEnabled && (setupGame === "x01" || setupGame === "170");
 
@@ -646,10 +663,16 @@ function updateActiveUI(autoScheduleBot = true) {
     const pNum = index + 1;
     const card = document.getElementById(`side-p${pNum}`);
     if (card) {
-      const avg = matchAverage(player).toFixed(2);
-      document.getElementById(`avg-p${pNum}`).innerText = `3-Dart Avg. ${avg}`;
+      const footer = document.getElementById(`avg-p${pNum}`);
+      const legCount = document.getElementById(`leg-count-p${pNum}`);
+      if (is121(dartGame)) {
+        footer.innerHTML = cardFooter(player);
+        legCount.innerText = roundText(dartGame, player);
+      } else {
+        footer.innerText = `3-Dart Avg. ${matchAverage(player).toFixed(2)}`;
+        legCount.innerText = player.legs;
+      }
       document.getElementById(`score-p${pNum}`).innerText = player.score;
-      document.getElementById(`leg-count-p${pNum}`).innerText = player.legs;
 
       const setWrap = document.getElementById(`set-wrap-p${pNum}`);
       const setCount = document.getElementById(`set-count-p${pNum}`);
@@ -774,7 +797,7 @@ function restoreMatch(uid) {
   try {
     const saved = JSON.parse(localStorage.getItem(matchStorageKey(uid)));
     if (saved) {
-      dartGame = replayGame(saved.config, saved.log);
+      dartGame = replay(saved.config, saved.log);
       matchEnded = false;
     }
   } catch (e) {
@@ -832,6 +855,9 @@ function endMatchSession() {
 function setupArena() {
   const { players } = dartGame;
   document
+    .getElementById("counter-arena")
+    .classList.toggle("is-121", is121(dartGame));
+  document
     .querySelector(".score-grid")
     ?.setAttribute("data-players", players.length);
   for (let i = 1; i <= 4; i++) {
@@ -842,6 +868,10 @@ function setupArena() {
 
 // 170 ist Training: eigene Statistik, keine Rekorde
 const is170 = (config) => config.startScore === 170;
+// 121 ebenso, dazu mit eigenen Regeln (game121.js)
+const is121 = (config) => config.startScore === 121;
+const replay = (config, log) =>
+  (is121(config) ? replayGame121 : replayGame)(config, log);
 
 const lengthSettings = () => ({
   startScore: parseInt(document.getElementById("start-score").value, 10),
@@ -870,6 +900,10 @@ window.startDartGame = () => {
   }
 
   const players = selectedPlayers.map((name) => ({ name, isBot: false }));
+  if (setupGame === "121") {
+    startMatch({ players, startScore: 121, ...settings121() });
+    return;
+  }
   if (dartBotEnabled) {
     players.push({
       name: `DartBot (Lvl ${dartBotLevel})`,
@@ -894,7 +928,7 @@ function startMatch(config) {
   clearBotTimeout();
   stopCaller();
 
-  dartGame = createGame({ ...config, allMisses: true });
+  dartGame = replay({ ...config, allMisses: true }, []);
   matchEnded = false;
   pendingScore = null;
   pendingVisit = null;
@@ -915,10 +949,15 @@ function leaveArena(config) {
   if (config?.tournament) window.returnToEvent(config.tournament.eventId);
   // Nach dem Neuladen der App stünde das Setup sonst auf X01
   else if (config && is170(config)) window.openSetup("170");
+  else if (config && is121(config)) window.openSetup("121");
   else window.showView("view-counter");
 }
 
 window.resetDartGame = async () => {
+  if (window.hasActiveMatch() && is121(dartGame)) {
+    quit121();
+    return;
+  }
   const confirmed = await askConfirm(
     "Match abbrechen? Der Spielstand geht verloren.",
     "Match abbrechen",
@@ -1041,6 +1080,10 @@ function playVisit(visit) {
   clearBotTimeout();
   const player = dartGame.players[dartGame.activePlayerIndex];
   if (!player.isBot) showBotDarts([]);
+  if (is121(dartGame)) {
+    play121Visit(visit);
+    return;
+  }
   const result = applyVisit(dartGame, visit);
 
   if (result === "match") {
@@ -1072,6 +1115,104 @@ function playVisit(visit) {
       continueMatch,
     );
   }
+}
+
+// --- TRAININGSSPIEL 121 ---
+function play121Visit(visit) {
+  const result = applyVisit121(dartGame, visit);
+  const { finished } = dartGame;
+  if (finished) {
+    finish121();
+  } else {
+    saveMatch();
+    updateActiveUI(false);
+  }
+
+  const next = finished
+    ? null
+    : dartGame.players[dartGame.activePlayerIndex];
+  if (result === "check") {
+    const name = finished ? "match" : "leg";
+    enqueueCaller(
+      [
+        {
+          file: `game_shot_${name}.mp3`,
+          fallbackText: `Game shot, and the ${name}!`,
+        },
+        ...(next ? requireCalls(next) : []),
+      ],
+      true,
+    );
+  } else {
+    announceScoreAndNext(visit.s, !!visit.b, next);
+  }
+}
+
+// Von Hand beenden: Fertige Versuche kommen in die Statistik
+async function quit121() {
+  const hasResult = dartGame.players[0].attempts.length > 0;
+  const confirmed = await askConfirm(
+    hasResult
+      ? "Spiel beenden? Dein Ergebnis wird in der Statistik gespeichert."
+      : "Spiel beenden? Es ist noch kein Versuch fertig, gespeichert wird nichts.",
+    hasResult ? "Beenden & speichern" : "Beenden",
+    "Weiterspielen",
+  );
+  if (!confirmed || !window.hasActiveMatch()) return;
+  if (hasResult) {
+    clearBotTimeout();
+    stopCaller();
+    dartGame = withoutOpenAttempt(dartGame);
+    finish121();
+    return;
+  }
+  const { config } = dartGame;
+  clearSavedMatch();
+  endMatchSession();
+  leaveArena(config);
+}
+
+function finish121() {
+  matchEnded = true;
+  // Erst in die Warteschlange, dann das laufende Spiel löschen
+  if (currentUser) queueMatch(currentUser.uid, { stats: stats121() });
+  clearSavedMatch();
+  stopAudioKeepAlive();
+  updateActiveUI(false);
+
+  const { label, title, meta, cards } = summary121(dartGame);
+  document.getElementById("summary-label").innerText = label;
+  document.getElementById("summary-winner-name").innerText =
+    title.toUpperCase();
+  document.getElementById("summary-match-meta").innerText = meta;
+  document.getElementById("summary-players-list").innerHTML = cards;
+  document.getElementById("summary-rematch-btn").style.display = "";
+  document.getElementById("match-summary-modal").style.display = "flex";
+}
+
+function stats121() {
+  const { config, players, log } = dartGame;
+  const { attempts, checks, highCheck } = attemptStats(players[0].attempts);
+  const winner = players.length > 1 ? winner121(dartGame) : null;
+  return {
+    v: 3,
+    uid: currentUser.uid,
+    name: `121 • ${config.dartsPerCheck} Darts pro Check • ${roundsLabel(config.rounds)}`,
+    mode: "121",
+    startScore: 121,
+    outMode: "double",
+    dartsPerCheck: config.dartsPerCheck,
+    safehouseRule: config.safehouseRule,
+    rounds: config.rounds,
+    attempts,
+    checks,
+    highCheck,
+    players: players.map((p) => p.name),
+    // Bei Gleichstand gibt es weder Sieger noch Verlierer
+    ...(winner && { winner: winner.name, won: winner === players[0] }),
+    createdAt: Date.now(),
+    log: encodeLog(log),
+  };
 }
 
 const matchModeLabel = () =>
@@ -1166,6 +1307,7 @@ function showMatchSummary(winner) {
   const modal = document.getElementById("match-summary-modal");
   if (!modal) return;
 
+  document.getElementById("summary-label").innerText = "Match beendet";
   const isSetMode = dartGame.lengthUnit === "sets";
   const winnerEl = document.getElementById("summary-winner-name");
   const metaEl = document.getElementById("summary-match-meta");
@@ -1274,7 +1416,7 @@ window.undoLastMove = () => {
   if (matchEnded || !dartGame) return;
   clearBotTimeout();
   stopCaller();
-  const previous = undoVisit(dartGame);
+  const previous = undoVisit(dartGame, replay);
   if (previous) {
     dartGame = previous;
     saveMatch();

@@ -194,11 +194,11 @@ export function replayGame(config, log) {
 
 // Nimmt die letzte Aufnahme eines Menschen zurück (samt Bot-Würfen danach).
 // Rückgabe: neuer Spielstand oder null, wenn es nichts zurückzunehmen gibt.
-export function undoVisit(game) {
+export function undoVisit(game, replay = replayGame) {
   const log = [...game.log];
   while (log.length > 0) {
     const last = log.pop();
-    if (!game.players[last.p].isBot) return replayGame(game.config, log);
+    if (!game.players[last.p].isBot) return replay(game.config, log);
   }
   return null;
 }

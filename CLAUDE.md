@@ -26,6 +26,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/caller.js` | Ansager: spielt die MP3s nacheinander, von X01 und Cricket genutzt |
 | `Logik/cricket.js` | Cricket: Regeln und Auswertung, ohne Oberfläche und Datenbank |
 | `Logik/cricket-view.js`, `CSS/cricket.css` | Cricket spielen, laufendes Match sichern (Setup liegt in `counter.js`, `openSetup`) |
+| `Logik/game121.js` | Trainingsspiel 121: Regeln und Auswertung, ohne Oberfläche und Datenbank |
+| `Logik/game121-view.js` | 121: Einstellungen, Spielerkarte, Ergebnis (der Ablauf liegt in `counter.js`) |
 | `Logik/training.js` | Trainingsmodi: Regeln und Auswertung, ohne Oberfläche und Datenbank |
 | `Logik/training-view.js`, `CSS/training.css` | Training spielen, laufenden Durchgang sichern, Stile der Spielauswahl |
 | `Logik/stats-view.js`, `CSS/stats.css` | Statistikseite: Übersicht, Scoring, Doppel, Spiele |
@@ -60,6 +62,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Statistikseite:** Öffnet immer mit „Übersicht“ und „Alle“. Der Bereich „Spiele“ zeigt alle Modi. Neue Spielarten in `MODES` und `matchMode` in `stats.js` ergänzen, neue Trainingsmodi in `TRAININGS` in `training.js`. Scoring und Doppel gibt es nur für X01.
 - **Training zählt nie zu Average, Siegquote oder Rekorden** (`matchesForTotals`, `isTraining`).
 - **170 ist Training, läuft aber über den X01-Counter:** Einstellung `startScore: 170` (immer „Legs zum Sieg“), in `user_stats` mit `mode` `170`. Zählt nie zu Gesamt-Average, Rekorden oder Bilanz (`isX01Mode`, `countsForBalance`, `hostRecords`), hat aber eine eigene Übersicht. Der DartBot wirft dort so genau wie bei 501 Double Out, angezeigt werden Darts pro Leg (`DARTS_PER_LEG_170` in `bot.js`, 20 Werte per Simulation).
+- **121 ist Training und nutzt die Spielseite von X01, hat aber eigene Regeln** (`game121.js`, im Counter über `is121` und `replay` getrennt): Start bei 121, nach jedem Check eine Zahl höher. Reichen die Darts pro Check nicht, geht es zurück zum Safehouse, der zuletzt gesicherten gecheckten Zahl. „After Check with 3 Darts“ (Standard) sichert nur Finishes mit höchstens 3 Darts. Eine Runde ist ein Versuch, jeder wirft seinen ganzen Versuch. Schluss nach 10 oder 25 Runden, nach gecheckter 170 (die Runde wird fertig gespielt) oder von Hand, auch dann wird gespeichert, ohne den angefangenen Versuch. Höchstes Finish gewinnt, sonst unentschieden. Bei 3 Darts pro Check fallen Zahlen ohne 3-Dart-Finish weg. In `user_stats` mit `mode` `121`, `dartsPerCheck`, `safehouseRule` (`three`, `each`, `start`), `rounds` (0 = unendlich), `highCheck` und `log`.
 - **Cricket zählt nie zum Average**, aber zur Bilanz unter „Spiele“ und gegen Gegner. MPR = gewertete Treffer pro drei Darts. Treffer auf Zahlen, die bei allen zu sind, werden nicht gewertet. Ein Leg gewinnt, wer alles zu hat und mindestens gleich viele Punkte hat. Allein gibt es keine Punkte, es zählen die Darts bis alles zu ist. Diese Spiele haben den eigenen Modus `cricket-solo` in der Statistik (nur in `matchMode`, gespeichert als `cricket`) und zählen nicht zur Bilanz.
 - **Es läuft immer nur ein Spiel:** Die Spielauswahl (`view-games`) führt zum laufenden Match, Cricket oder Training, solange es eines gibt.
 - **Bestes Leg getrennt für 501, 301 und 701.** Diese Rekorde haben neu begonnen.
@@ -163,14 +166,19 @@ Geprüft in Chrome (sechs Handygrößen mit nachgestellten iPhone-Rändern) mit 
 ## Fertig (Änderungsliste, Paket 2: 170, auf `main`)
 
 - Trainingsspiel 170 für 1 bis 4 Spieler, Single oder Double Out, mit DartBot und eigener Übersicht in der Statistik
-- Zeile „… ist am Zug“ klebt nicht mehr an den Karten, DartBot-Regler lässt sich wieder schieben (3.7.1, auf dem iPhone noch nicht geprüft)
+- Zeile „… ist am Zug“ klebt nicht mehr an den Karten, DartBot-Regler lässt sich wieder schieben (3.7.1, vom Nutzer auf dem iPhone geprüft)
 
 Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
 
+## Fertig (Änderungsliste, Paket 2: 121, auf `main`)
+
+- Trainingsspiel 121 für 1 bis 4 Spieler ohne DartBot, mit Safehouse-Regel, Runden, Beenden mit Speichern und eigener Übersicht in der Statistik
+
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Regeln in 900 Zufallsspielen mit einer unabhängigen Rechnung verglichen. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+
 ## Als Nächstes
 
-0. **Änderungsliste, Paket 2:** Trainingsspiele 121 und Bob's 27 (170 ist gebaut), zuerst als Vorschau:
-   - 121: Setup wie X01, Darts pro Check 3/6/9/12/15 als Knöpfe nebeneinander, Safehouse-Regel als aufklappbares Menü („After Check with 3 Darts“ als Standard, „After each Check“, „Back to the Start“), 1 bis 4 Spieler
+0. **Änderungsliste, Paket 2:** Trainingsspiel Bob's 27 (170 und 121 sind gebaut), zuerst als Vorschau:
    - Bob's 27: Regeln noch mit dem Nutzer klären
 1. **Stufe 4, Teil 2:** Mit dem Nutzer als Entwurf abgestimmt:
    - DartBot für Cricket (vom Nutzer aufgeschoben): eigene Zielwahl, Stufen über MPR einstellen
