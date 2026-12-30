@@ -169,6 +169,14 @@
   color: #5b5548;
 }
 
+/* Die Summe steht wie beim Ziffernblock genau in der Mitte der Zeile */
+#counter-arena.is-board:not(.is-fixing) #dart-slots {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
 /* Die kleinen Felder zeigt die Zeile nur, während ein Dart geändert wird */
 #counter-arena.is-board:not(.is-fixing) #dart-slots i {
   display: none;

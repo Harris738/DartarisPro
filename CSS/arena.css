@@ -1680,6 +1680,36 @@ body:has(.view.active [data-close]) #abort-btn {
   position: relative;
 }
 
+/* Rückgängig sitzt links neben dem Menü, OK bleibt rechts */
+.input-container-white .undo-btn {
+  position: relative;
+  z-index: 1;
+  order: 1;
+}
+
+.input-container-white :is(#points-input, #dart-slots) {
+  order: 2;
+}
+
+.input-container-white .send-btn-green {
+  order: 3;
+  margin-left: auto;
+}
+
+/* Etwas Abstand zu OK, neben dem Pfeil ist genug frei */
+#dart-slots {
+  margin: 0 6px 0 -6px;
+}
+
+/* Die Zahl steht genau in der Mitte. Der längere Text beim Warten auf den
+   Mitspieler braucht dagegen den Platz zwischen Pfeil und OK. */
+#counter-arena:not(.is-locked) #points-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  pointer-events: none;
+}
+
 #input-menu-btn {
   display: flex;
   align-items: center;
