@@ -78,7 +78,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Aussehen nur in `CSS/design.css` ändern:** Dort stehen Farben, Flächen, Knöpfe und Schriften als Variablen, die anderen CSS-Dateien regeln den Aufbau. Volles Gold bekommt nur, was gerade zählt: wichtigster Knopf, Spieler am Zug, Auswahl. Linien-Symbole statt Emojis, normale Schreibweise statt Großbuchstaben. Bei Änderungen am Aussehen darf keine Funktion oder Auswahl verloren gehen.
 - **Regeln des Nutzers für Änderungen:** Jede Änderung erst absprechen und nur nach seinem Okay beginnen. Nie etwas ändern oder weglassen, das er nicht genannt hat. Vor dem Veröffentlichen alles testen. Neue Spiele vorher als Vorschau zeigen.
 - **Randlos auf dem iPhone:** `viewport-fit=cover`, Abstände zu Uhrzeit und Home-Balken nur über `--safe-top` usw. aus `CSS/base.css`. Alles, was oben oder unten fest sitzt, muss sie einrechnen. iOS 27.2 zeichnet darunter noch etwa 30 Punkte weich (WebKit-Fehler 301994). Deshalb rückt die Kopfzeile in der installierten iPhone-App um `--bar-gap` tiefer. Behebt Apple das, den Block in `base.css` entfernen.
-- **Nichts scrollt, was auf den Bildschirm passt:** `canScroll` in `app.js` blockiert das Wischen dann. Bei neuen Seiten auf Handygröße prüfen, dass sie nicht unnötig höher als der Bildschirm sind.
+- **Bildschirmhöhe auf dem iPhone:** iOS meldet installierten Apps manchmal eine Höhe ohne die Leiste der Uhrzeit (verwandt mit WebKit-Fehler 254868). `refreshScreenHeight` in `app.js` stößt bei jedem Seitenwechsel ein Neurechnen an, und die Spielerkarten werden bei wenig Höhe flacher.
+- **Nichts scrollt, was auf den Bildschirm passt:** `canScroll` in `app.js` blockiert das Wischen dann (Schieberegler sind ausgenommen, neue Elemente zum Ziehen ebenso ausnehmen). Bei neuen Seiten auf Handygröße prüfen, dass sie nicht unnötig höher als der Bildschirm sind.
 - **701 nur im normalen X01-Setup**, nicht bei Turnierspielen.
 - **Turniere brauchen Internet:** Funktionen, die sie laden oder ändern, beginnen mit `requireOnline()`.
 
@@ -162,6 +163,7 @@ Geprüft in Chrome (sechs Handygrößen mit nachgestellten iPhone-Rändern) mit 
 ## Fertig (Änderungsliste, Paket 2: 170, auf `main`)
 
 - Trainingsspiel 170 für 1 bis 4 Spieler, Single oder Double Out, mit DartBot und eigener Übersicht in der Statistik
+- Zeile „… ist am Zug“ klebt nicht mehr an den Karten, DartBot-Regler lässt sich wieder schieben (3.7.1, auf dem iPhone noch nicht geprüft)
 
 Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
 

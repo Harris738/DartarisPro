@@ -203,6 +203,8 @@ window.showView = function (viewId) {
     }
   }
 
+  refreshScreenHeight();
+
   // Match läuft nur weiter, solange die Arena sichtbar ist
   if (viewId === "counter-arena") window.resumeMatch?.();
   else window.pauseMatch?.();
@@ -270,10 +272,31 @@ window.showView = function (viewId) {
   if (overlay) overlay.classList.remove("active");
 };
 
+// --- BILDSCHIRMHÖHE AUF DEM IPHONE ---
+// iOS meldet installierten Apps manchmal eine Höhe ohne die Leiste der Uhrzeit.
+// Eine kurz zu hohe Seite, die sich bewegt, bringt es zum Neurechnen.
+function refreshScreenHeight() {
+  if (!navigator.standalone || window.innerWidth !== screen.width) return;
+  const missing = screen.height - window.innerHeight;
+  // Mehr fehlt nur bei offener Tastatur
+  if (missing <= 0 || missing > 100) return;
+  const { style } = document.body;
+  style.minHeight = `${screen.height + 1}px`;
+  window.scrollTo(0, 1);
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      style.minHeight = "";
+      window.scrollTo(0, 0);
+    }),
+  );
+}
+
 // --- SEITE FESTHALTEN ---
 // Passt der Inhalt auf den Bildschirm, darf Wischen die Seite nicht bewegen (das
-// iPhone federt sonst nach). Bereiche mit eigenem Scrollen bleiben beweglich.
+// iPhone federt sonst nach). Bereiche mit eigenem Scrollen und Schieberegler
+// bleiben beweglich.
 function canScroll(element) {
+  if (element.closest?.('input[type="range"]')) return true;
   for (let el = element; el && el !== document.body; el = el.parentElement) {
     const { overflowX, overflowY } = getComputedStyle(el);
     const scrolls = (value) => value === "auto" || value === "scroll";

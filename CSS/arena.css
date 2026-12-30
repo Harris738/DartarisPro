@@ -586,6 +586,12 @@
   #view-cricket {
     margin-top: -8px;
   }
+
+  /* Bei wenig Höhe werden die Karten flacher, sonst klebt die Zeile
+     "... ist am Zug" direkt darunter */
+  .score-grid:not([data-players="3"], [data-players="4"]) .p-card {
+    height: clamp(204px, calc(100% - 28px), 250px);
+  }
 }
 
 /* 301, 501, 701. Im Turnier-Setup gibt es 701 nicht. */
