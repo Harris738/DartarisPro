@@ -19,7 +19,9 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/game.js` | Reine Spielregeln, ohne Oberfläche und Datenbank |
 | `Logik/bot.js` | DartBot: Zielwahl, Wurfsimulation, Streuung je Stufe und Modus, auch für Cricket |
 | `Logik/counter.js` | Match-Setup, Arena, Ansager, Speichern von Match und Statistik |
-| `Logik/dart-input.js` | Eingabe im Counter: Menü „Punkte“ oder „Darts“, Tasten für einzelne Darts |
+| `Logik/dart-input.js` | Eingabe im Counter: Menü „Punkte“, „Darts“ oder „Board“, Tasten für einzelne Darts, Ansicht des eigenen Boards |
+| `Logik/board-input.js` | Eigenes Board: Aufnahme aus den gemeldeten Darts, Korrekturen, Eintragen beim Ziehen, ohne Oberfläche und Datenbank |
+| `Logik/board.js`, `CSS/board.css` | Eigenes Board: Kopplung per Code, Verbindung, Seite „Mein Board“, Bildschirm anlassen |
 | `Logik/event.js` | Turniere: Liga, Gruppe, K.o., Finaltag |
 | `Logik/app.js` | Navigation (`showView`), Dashboard, Daten laden |
 | `Logik/stats.js` | Auswertung der Matches, ohne Oberfläche und Datenbank |
@@ -58,6 +60,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - `friend_requests/{an}/{von}` und `friends/{uid}/{freund}`: Zeitpunkt. Freunde stehen immer bei beiden.
 - `match_invites/{an}/{von}`: offene Einladung (`id`, `name`, `setup`, `at`), gilt 10 Minuten
 - `live_matches/{id}`: laufendes Match von zwei Geräten, `a` hat eingeladen, `b` nicht. `log` wie in `user_stats`, Spieler 0 ist dort immer `a`. Wird gelöscht, sobald beide gespeichert haben (`done`) oder abgebrochen wurde.
+- `boards/{id}`: eigenes Board (Raspberry Pi), `id` ist seine anonyme uid. `live`: `visit` (Nummer der Aufnahme), `darts` (`Feld/x/y` in Millimetern, mit Komma getrennt), `lastVisit`, `lastDarts`, `status`, `cams`, `at` (meldet sich alle 20 Sekunden). `link`: `owner`, `code`, `reset`. `code`: nur für das Board lesbar
+- `board_codes/{code}`: ID des Boards, nur solange es nicht gekoppelt ist. `users/{uid}/board`: ID des eigenen Boards
 - `localStorage`, Schlüssel `fc_match_{uid}`: laufendes Match
 - `localStorage`, `fc_invite_{uid}` (gesendete Einladung) und `fc_online_end_{uid}` (Matchende, das noch nicht übertragen ist)
 - `localStorage`, `fc_training_{uid}`: laufendes Training. Beendete Durchgänge stehen in `user_stats` mit `mode` `atc` oder `doubles`, `hits`, `darts` und `log` (eine Ziffer pro Eingabe).
@@ -84,6 +88,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Der Ansager darf das Spiel nie aufhalten:** Der DartBot wirft erst nach der Ansage. Hängt der Ton (iPhone), geht es in `caller.js` nach einer Frist trotzdem weiter.
 - **Ton nach einer Unterbrechung:** War die App im Hintergrund, meldet das iPhone den Ton oft als laufend, obwohl er stumm bleibt. Deshalb öffnet `unlockAudioContext` beim ersten Tippen danach einen frischen `AudioContext` (`needsFreshContext` in `caller.js`).
 - **Einzelne Darts eingeben:** Jedes Match beginnt mit dem Ziffernblock. „Darts“ gilt bis zum Zurückschalten oder zum nächsten Match und steht als `dartInput` im gesicherten Match, nicht in `config`. Aus den Darts wird eine normale Aufnahme (`dartsVisit` in `game.js`), gespeichert und angesagt wird nur die Summe. Check-Dart und Überwerfen stehen damit fest, nach Darts auf Doppel wird weiter gefragt. Gilt für X01, 170, 121, Turnierspiele und zwei Geräte (jeder wählt selbst), nicht für Bob's 27 und Cricket.
+- **Eigenes Board (Auto-Scoring):** Dritte Eingabe „Board“, sichtbar erst nach der Kopplung. Eine Aufnahme zählt, wenn alle Darts gezogen sind, auch Check und Überwerfen. Bis dahin lässt sich jeder Dart antippen und ändern, fehlende zählen als daneben. Steckt keiner, trägt OK 0 ein. OK bei steckenden Darts trägt sofort ein, das Ziehen zählt dann nicht noch einmal (`done`, im gesicherten Match `boardDone`). Rückgängig zeigt die letzte Aufnahme zum Ändern, danach OK. Was gezogen wird, bevor man dran ist, zählt nicht und wird gemeldet. Gilt wie „Darts“ nicht für Bob's 27 und Cricket. Der Bildschirm bleibt dabei an (`keepAwake`).
+- **Programm auf dem Pi:** liegt nicht im Repository, sondern auf dem Pi unter `~/dartaris` (`board.py`, `verbindung.py`, `erkennen.py`, `vermessen.py`), Sicherung auf dem PC des Nutzers in `Dartaris-Kamera/sicherung`. Es startet beim Einschalten von selbst (crontab, `start.sh`) und meldet sich anonym bei Firebase an. Kameras nicht verschieben, sonst neu vermessen.
 - **Turnierspiele:** Einstellungen stehen im Match unter `config.tournament`, der Anwurf in `config.starter`. Spieler 0 bleibt der Profil-Inhaber, `counts: false` heißt, dass er nicht mitspielt (keine Statistik, keine Rekorde). Das Ergebnis geht über `queueMatch` in die Warteschlange. Passt es beim Eintragen nicht mehr (`resultChanges` liefert `null`), wird es gemeldet und nichts überschrieben. Von selbst zählen 180er, Finishes ab 100 und 501-Legs bis 18 Darts, im K.o. keine Bestleistungen.
 - **DartBot wirft einzelne Darts** mit zufälliger Streuung auf eine Scheibe mit echten Maßen. Er soll sich wie ein menschlicher Gegner anfühlen: typische Scores, Fehlwürfe, Busts, Schwankungen zwischen Matches. Keine Punktzahlen aus Listen wählen und den Average nicht nachregeln.
 - **Der angezeigte Bot-Average gilt in allen sechs Modi** (501/301/701, Double/Single Out). Dafür gibt es die Tabelle `SPREADS` in `bot.js`. Wer Zielwahl oder Wurfmodell ändert, muss alle 60 Werte per Simulation neu bestimmen.
@@ -249,11 +255,17 @@ Geprüft in Chrome am PC und auf fünf Handy- und Tablet-Größen. Vom Nutzer on
 - App heißt „Dartaris Pro“, neues Logo in allen Größen
 - Projektname, öffentlicher Name und Name im Google-Anmeldefenster vom Nutzer in Firebase und Google Cloud geändert
 
-Geprüft in Chrome auf fünf Bildschirmgrößen mit nachgebauter Datenbank, Google-Anmeldung danach vom Nutzer mit echtem Firebase. Neues Symbol auf dem iPhone noch nicht bestätigt. Markenregister (TMview), Stores und Adressen am 30.12.2026 ohne Treffer für „Dartaris“, eine anwaltliche Prüfung fehlt.
+Geprüft in Chrome auf fünf Bildschirmgrößen mit nachgebauter Datenbank, Symbol, Anmeldung und Statistiken über den neuen Link vom Nutzer auf dem iPhone mit echtem Firebase geprüft. Markenregister (TMview), Stores und Adressen am 30.12.2026 ohne Treffer für „Dartaris“, eine anwaltliche Prüfung fehlt.
+
+## Fertig (Auto-Scoring mit eigenem Board, 3.16.0, auf `main`)
+
+- Seite „Mein Board“ mit Kopplung per Code, Eingabe „Board“ im Match, Programm auf dem Raspberry Pi mit Autostart
+
+Erkennung vom Nutzer am Board geprüft: 75 von 75 Darts richtig. App in Chrome mit nachgebauter Datenbank geprüft, dazu Pi und App zusammen mit gespeicherten echten Aufnahmen, Regeln für das Eintragen in 4.000 Zufallsabläufen mit einer unabhängigen Rechnung verglichen. Anmeldung des Pi und Regeln mit echtem Firebase geprüft, Kopplung, Match am Board und Handy noch nicht.
 
 ## Als Nächstes
 
-Stufe 5 ist fertig, Live-Zuschauen hat der Nutzer gestrichen. Nächster Schritt offen, möglich wäre Cricket von zwei Geräten.
+Auto-Scoring koppeln und mit echten Würfen am Board testen. Die anonyme Anmeldung in Firebase ist dafür eingeschaltet und muss es bleiben. Möglich wären danach Board-Eingabe für Cricket und Trainings, Cricket von zwei Geräten.
 
 ## Offene Fragen
 
@@ -355,6 +367,44 @@ Lese- und Schreibzugriff nur auf eigene Daten, Ausnahmen für Freunde. Vom Nutze
         "log": { ".validate": "newData.isString() && newData.val().length <= 20000 && (newData.val() === '' || root.child('live_matches/' + $id + '/status').val() === 'on')" },
         "done": { "$role": { ".validate": "newData.isBoolean() && ($role === 'a' || $role === 'b')" } },
         "$other": { ".validate": false }
+      }
+    },
+    "board_codes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.val() === auth.uid) && (!newData.exists() || newData.val() === auth.uid)",
+        ".validate": "$code.matches(/^[A-Z2-9]{6}$/)"
+      }
+    },
+    "boards": {
+      "$board": {
+        "code": {
+          ".read": "auth != null && auth.uid === $board",
+          ".write": "auth != null && auth.uid === $board",
+          ".validate": "newData.isString() && newData.val().length === 6"
+        },
+        "link": {
+          ".read": "auth != null && (auth.uid === $board || data.child('owner').val() === auth.uid)",
+          ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid && newData.child('code').isString() && newData.child('code').val() === root.child('boards/' + $board + '/code').val()) || (data.child('owner').val() === auth.uid && (!newData.exists() || (newData.child('owner').val() === auth.uid && newData.child('code').val() === data.child('code').val()))) || (auth.uid === $board && !newData.exists()))",
+          ".validate": "newData.hasChildren(['owner', 'code'])",
+          "owner": { ".validate": "newData.isString()" },
+          "code": { ".validate": "newData.isString() && newData.val().length === 6" },
+          "reset": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        },
+        "live": {
+          ".read": "auth != null && (auth.uid === $board || root.child('boards/' + $board + '/link/owner').val() === auth.uid)",
+          ".write": "auth != null && auth.uid === $board",
+          ".validate": "newData.hasChildren(['visit', 'status', 'at'])",
+          "visit": { ".validate": "newData.isNumber()" },
+          "lastVisit": { ".validate": "newData.isNumber()" },
+          "darts": { ".validate": "newData.isString() && newData.val().length <= 300" },
+          "lastDarts": { ".validate": "newData.isString() && newData.val().length <= 300" },
+          "status": { ".validate": "newData.isString() && newData.val().length <= 10" },
+          "cams": { ".validate": "newData.isNumber()" },
+          "at": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
       }
     }
   }

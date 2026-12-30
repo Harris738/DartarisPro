@@ -1712,6 +1712,9 @@ body:has(.view.active [data-close]) #abort-btn {
 
 #counter-arena.is-darts .for-points,
 #counter-arena:not(.is-darts) .for-darts,
+#counter-arena.is-board .for-darts,
+#counter-arena:not(.is-board) .for-board,
+#input-menu button[hidden],
 #counter-arena:not(.is-darts) :is(#dart-pad, #dart-slots),
 #counter-arena.is-darts .numpad-grid,
 #counter-arena.is-darts:not(.is-locked) #points-input,

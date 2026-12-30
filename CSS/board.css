@@ -1,0 +1,199 @@
+/* --- EIGENES BOARD: SEITE --- */
+#board-content {
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+#board-content .st-card {
+  margin-bottom: 12px;
+  padding: 16px;
+}
+
+#board-content form {
+  display: grid;
+  gap: 10px;
+}
+
+#board-content label {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+#board-content p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+#board-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  color: var(--gold);
+  font: 600 1.7rem var(--num);
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+#board-input::placeholder {
+  font: 400 1.05rem "Barlow", sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.board-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.board-state b {
+  font-weight: 600;
+}
+
+.board-state i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d8574a;
+}
+
+.board-state.is-on i {
+  background: #5fc27a;
+  box-shadow: 0 0 8px #5fc27a;
+}
+
+.board-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  color: var(--muted);
+}
+
+.board-row b {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.board-btn {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 10px;
+  border: 1px solid #3a362c;
+  border-radius: 12px;
+  background: #1d1b17;
+  color: #efe9da;
+  font: 600 1rem "Barlow", sans-serif;
+  cursor: pointer;
+}
+
+.board-btn.is-quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.board-btn:disabled {
+  opacity: 0.4;
+}
+
+/* --- EIGENES BOARD: IM MATCH --- */
+#board-view,
+#board-fix {
+  display: none;
+}
+
+#counter-arena.is-board:not(.is-fixing) #board-view {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+}
+
+#counter-arena.is-board:not(.is-fixing) #dart-pad {
+  display: none;
+}
+
+#counter-arena.is-board.is-fixing #board-fix {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--ink);
+  text-align: center;
+}
+
+#counter-arena.is-board #dart-slots i {
+  cursor: pointer;
+}
+
+#board-view .board-state {
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+#board-view svg {
+  display: block;
+  width: auto;
+  /* Auf niedrigen Bildschirmen kleiner, damit die Karten Platz behalten */
+  height: clamp(104px, 100vh - 670px, 236px);
+  aspect-ratio: 1;
+}
+
+#board-next {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--well);
+  box-shadow: var(--sunk);
+  color: var(--ink);
+  font-weight: 500;
+  text-align: center;
+}
+
+#board-next.is-ready {
+  box-shadow: inset 0 0 0 1px #6d5423;
+  color: var(--gold);
+}
+
+#board-hint {
+  min-height: 1.2em;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 400 0.85rem "Barlow", sans-serif;
+}
+
+#board-hint[data-reset] {
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-height: 700px) {
+  #counter-arena.is-board:not(.is-fixing) #board-view {
+    gap: 4px;
+  }
+  #board-next {
+    min-height: 38px;
+  }
+  #counter-arena.is-board.is-fixing #board-fix {
+    margin-bottom: 4px;
+    font-size: 0.9rem;
+  }
+}
+
+/* Sehr kleines Handy: Die Hinweise stehen auch in der Zeile darüber */
+@media (max-height: 600px) {
+  #board-view .board-state.is-on,
+  #board-hint:not([data-reset]) {
+    display: none;
+  }
+}

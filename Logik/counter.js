@@ -65,6 +65,10 @@ import {
   setDartInput,
   setDartPadLocked,
   clearDarts,
+  commitDarts,
+  undoDarts,
+  savedInput,
+  pauseBoard,
   removeDart,
   readDarts,
 } from "./dart-input.js";
@@ -882,7 +886,7 @@ function saveMatch() {
       JSON.stringify({
         config: dartGame.config,
         log: dartGame.log,
-        dartInput: isDartInput(), // gewählte Eingabe, gilt für dieses Match
+        ...savedInput(), // gewählte Eingabe, gilt für dieses Match
       }),
     );
   } catch (e) {
@@ -902,7 +906,7 @@ function restoreMatch(uid) {
     const saved = JSON.parse(localStorage.getItem(matchStorageKey(uid)));
     if (saved) {
       dartGame = replay(saved.config, saved.log);
-      setDartInput(!!saved.dartInput);
+      setDartInput(saved.dartInput, saved.boardDone);
       matchEnded = false;
     }
   } catch (e) {
@@ -941,6 +945,7 @@ window.resumeMatch = () => {
 
 // Wird von showView() aufgerufen, wenn eine andere Ansicht gezeigt wird
 window.pauseMatch = () => {
+  pauseBoard();
   clearBotTimeout();
   stopCaller();
   stopAudioKeepAlive();
@@ -1057,7 +1062,7 @@ function startMatch(config) {
   matchEnded = false;
   pendingScore = null;
   pendingVisit = null;
-  setDartInput(false); // jedes Match beginnt mit dem Ziffernblock
+  setDartInput("points"); // jedes Match beginnt mit dem Ziffernblock
   saveMatch();
 
   document.getElementById("match-summary-modal").style.display = "none";
@@ -1231,7 +1236,7 @@ window.confirmCheckout = (checkoutDarts) => {
 // --- 3. AUFNAHME VERBUCHEN (Mensch und Bot) ---
 function playVisit(visit) {
   clearBotTimeout();
-  clearDarts();
+  commitDarts();
   const player = dartGame.players[dartGame.activePlayerIndex];
   if (!player.isBot) showBotDarts([]);
   if (is121(dartGame)) {
@@ -1778,12 +1783,12 @@ window.undoLastMove = () => {
     toast("Es gibt nichts zum Zurücknehmen.");
   }
   document.getElementById("points-input").value = "";
-  clearDarts();
+  undoDarts();
   updateActiveUI(true);
   if (onlineInfo()) syncLog();
 };
 
-// Punkte oder einzelne Darts eingeben (dart-input.js)
+// Punkte, einzelne Darts oder eigenes Board (dart-input.js)
 initDartInput({
   getPlayer: () => {
     if (!window.hasActiveMatch() || !isOwnTurn()) return null;
@@ -1793,6 +1798,11 @@ initDartInput({
   onChange: () => {
     document.getElementById("points-input").value = "";
     saveMatch();
+  },
+  isBusy: () => pendingScore !== null || !!pendingVisit,
+  // Alle Darts gezogen. Ist die Arena nicht offen, wartet die Aufnahme auf OK.
+  onPulled: () => {
+    if (window.hasActiveMatch() && isArenaVisible()) submitDarts();
   },
 });
 

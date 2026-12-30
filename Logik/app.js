@@ -11,6 +11,7 @@ import {
   openFriends,
   openFriend,
 } from "./friends.js";
+import { startBoard, openBoard } from "./board.js";
 import { hasActiveTraining, openTraining } from "./training-view.js";
 import {
   hasActiveCricket,
@@ -67,6 +68,7 @@ window.initDashboard = () => {
   renderMatchData();
   if (events) renderEvents();
   startFriends(uid);
+  startBoard(uid);
 
   onValue(
     ref(db, "users/" + uid),
@@ -244,6 +246,7 @@ window.showView = function (viewId) {
   if (viewId === "view-training") openTraining();
   if (viewId === "view-cricket") openCricket();
   if (viewId === "view-friends") openFriends();
+  if (viewId === "view-board") openBoard();
   if (viewId === "view-friend") openFriend();
 
   // --- HEADER TITEL LOGIK ---
@@ -266,6 +269,8 @@ window.showView = function (viewId) {
         '<span class="gold-part">Meine</span><span class="white-part">Freunde</span>',
       "view-friend":
         '<span class="gold-part">Meine</span><span class="white-part">Freunde</span>',
+      "view-board":
+        '<span class="gold-part">Mein</span><span class="white-part">Board</span>',
       "view-profile":
         '<span class="gold-part">Mein</span><span class="white-part">Profil</span>',
       "view-event":

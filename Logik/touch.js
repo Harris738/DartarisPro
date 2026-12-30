@@ -21,7 +21,8 @@ const GAME_KEYS = [
   "#training-content [data-undo]",
 ].join(",");
 const RELEASE_KEYS = ".send-btn-green, .undo-btn, #input-27 [data-undo]";
-const BUTTONS = "button, summary, [onclick], #btn-dashboard-tournaments";
+const BUTTONS = 
+  "button, summary, [onclick], #btn-dashboard-tournaments, .is-board #dart-slots i";
 // Diese Felder bedient der Browser selbst
 const NATIVE = "input, select, textarea, label, a";
 
