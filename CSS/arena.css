@@ -7,7 +7,7 @@
   height: 100vh;
   height: 100dvh;
   touch-action: none; /* Im Match scrollt nichts */
-  padding: calc(80px + var(--safe-top)) max(5px, var(--safe-right)) 5px
+  padding: calc(80px + var(--safe-top) + var(--bar-gap) / 3) max(5px, var(--safe-right)) 5px
     max(5px, var(--safe-left));
   box-sizing: border-box;
   justify-content: flex-start;
@@ -572,10 +572,15 @@
 /* Weniger Leerraum am Handy, damit auch das Setup mit DartBot nicht scrollt */
 @media (max-width: 767px) {
   #counter-setup:not(.is-tournament) {
-    margin-top: -32px;
+    margin-top: calc(-32px + var(--bar-gap) * 0.4);
     margin-bottom: 0;
     padding-top: 14px;
     padding-bottom: 0;
+  }
+
+  /* Rückt die Kopfzeile tiefer, wird der Rest um denselben Platz enger */
+  #counter-setup:not(.is-tournament) .setup-header {
+    margin-bottom: calc(14px - var(--bar-gap) * 0.4);
   }
 
   #view-cricket {
@@ -1225,7 +1230,7 @@ select#start-score {
    ============================================================ */
 @media (min-width: 768px) {
   #counter-arena {
-    padding: calc(70px + var(--safe-top)) max(20px, var(--safe-right))
+    padding: calc(70px + var(--safe-top) + var(--bar-gap) * 0.75) max(20px, var(--safe-right))
       max(10px, var(--safe-bottom)) max(20px, var(--safe-left));
     gap: 15px;
   }
@@ -1279,7 +1284,7 @@ select#start-score {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(16px, var(--safe-top)) 16px max(16px, var(--safe-bottom));
+  padding: max(16px, calc(var(--safe-top) + var(--bar-gap))) 16px max(16px, var(--safe-bottom));
   box-sizing: border-box;
   animation: fadeIn 0.25s ease;
 }

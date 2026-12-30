@@ -76,7 +76,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Matches nur über `queueMatch()` speichern** (`outbox.js`). Die feste ID verhindert doppelte Einträge.
 - **Aussehen nur in `CSS/design.css` ändern:** Dort stehen Farben, Flächen, Knöpfe und Schriften als Variablen, die anderen CSS-Dateien regeln den Aufbau. Volles Gold bekommt nur, was gerade zählt: wichtigster Knopf, Spieler am Zug, Auswahl. Linien-Symbole statt Emojis, normale Schreibweise statt Großbuchstaben. Bei Änderungen am Aussehen darf keine Funktion oder Auswahl verloren gehen.
 - **Regeln des Nutzers für Änderungen:** Jede Änderung erst absprechen und nur nach seinem Okay beginnen. Nie etwas ändern oder weglassen, das er nicht genannt hat. Vor dem Veröffentlichen alles testen. Neue Spiele vorher als Vorschau zeigen.
-- **Randlos auf dem iPhone:** `viewport-fit=cover`, Abstände zu Uhrzeit und Home-Balken nur über `--safe-top` usw. aus `CSS/base.css`. Alles, was oben oder unten fest sitzt, muss sie einrechnen.
+- **Randlos auf dem iPhone:** `viewport-fit=cover`, Abstände zu Uhrzeit und Home-Balken nur über `--safe-top` usw. aus `CSS/base.css`. Alles, was oben oder unten fest sitzt, muss sie einrechnen. iOS 27.2 zeichnet darunter noch etwa 30 Punkte weich (WebKit-Fehler 301994). Deshalb rückt die Kopfzeile in der installierten iPhone-App um `--bar-gap` tiefer. Behebt Apple das, den Block in `base.css` entfernen.
 - **Nichts scrollt, was auf den Bildschirm passt:** `canScroll` in `app.js` blockiert das Wischen dann. Bei neuen Seiten auf Handygröße prüfen, dass sie nicht unnötig höher als der Bildschirm sind.
 - **701 nur im normalen X01-Setup**, nicht bei Turnierspielen.
 - **Turniere brauchen Internet:** Funktionen, die sie laden oder ändern, beginnen mit `requireOnline()`.
@@ -156,7 +156,7 @@ Geprüft in Chrome (iPhone-, Tablet- und PC-Breite) mit nachgebauter Datenbank, 
 - Average pro Leg unter „Spiele“
 - 701 mit eigenem besten Leg, Eintrag im Modus-Menü und eingestelltem DartBot
 
-Geprüft in Chrome (sechs Handygrößen mit nachgestellten iPhone-Rändern) mit nachgebauter Datenbank, alle Bedienelemente mit der Fassung davor verglichen. Auf dem Handy noch nicht geprüft.
+Geprüft in Chrome (sechs Handygrößen mit nachgestellten iPhone-Rändern) mit nachgebauter Datenbank, alle Bedienelemente mit der Fassung davor verglichen. Vom Nutzer auf dem iPhone (iOS 27.2.1) geprüft. Danach Kopfzeile wegen der Unschärfe tiefer gesetzt (3.6.1), das ist auf dem iPhone noch nicht geprüft.
 
 ## Als Nächstes
 
