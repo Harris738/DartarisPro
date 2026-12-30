@@ -256,7 +256,7 @@ async function removeFriend() {
 async function shareCode() {
   if (!ownCode) return;
   const link = location.origin + location.pathname;
-  const text = `Mein Freundescode in FlightClub Pro: ${showCode(ownCode)}\n${link}`;
+  const text = `Mein Freundescode in Dartaris Pro: ${showCode(ownCode)}\n${link}`;
   try {
     if (navigator.share) {
       await navigator.share({ text });

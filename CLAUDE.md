@@ -1,8 +1,8 @@
-# FLIGHTCLUB PRO – Projektstand und Übergabe
+# DARTARIS PRO – Projektstand und Übergabe
 
 Stand: 30.12.2026. Repository: https://github.com/Harris738/FLIGHTCLUBPro (Branch `main`).
 
-Bitte auf Deutsch antworten. Der Nutzer arbeitet mit VS Code.
+Die App hieß bis Version 3.14.1 „FlightClub Pro“. Bitte auf Deutsch antworten. Der Nutzer arbeitet mit VS Code.
 
 ## Ziel
 
@@ -94,6 +94,8 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Version bei jeder Veröffentlichung erhöhen:** `VERSION` in `sw.js`. Sonst behalten installierte Geräte die alte Version. Neue Dateien dort in `APP_FILES` eintragen, geänderte Ansagen brauchen ein neues `SOUND_CACHE`. `?v=` in `index.html` gibt es nicht mehr. Bei einem Firebase-Update die Version in `config.js`, `auth.js` und `sw.js` gemeinsam ändern.
 - **Service Worker läuft nicht auf `localhost` und `127.0.0.1`**, damit Live Server immer die aktuellen Dateien zeigt. Zum Testen `http://app.localhost:PORT` verwenden.
 - **Matches nur über `queueMatch()` speichern** (`outbox.js`). Die feste ID verhindert doppelte Einträge.
+- **Name „Dartaris Pro“** (Dart + Harris, der Spitzname des Nutzers). „Flight Club“ ist die Marke einer Kette von Darts-Bars, deshalb umbenannt. Den alten Namen behalten nur Dinge, an denen Daten hängen oder die technisch sind: Firebase-Projekt in `config.js`, `fc_…`-Schlüssel, CSS-Klassen, Repository und Adresse. Diese nicht umbenennen, sonst sind Daten oder installierte Apps weg.
+- **Logo:** Vorlage ist `icons/logo.svg` (schräges D, Dart im Bull). Daraus sind alle PNGs in `icons/` erzeugt: 180 ohne runde Ecken (iPhone rundet selbst), `maskable` mit 72 % Größe für runde Ausschnitte auf Android. `icon.png` ist das alte Logo und wird nicht mehr verwendet.
 - **Aussehen nur in `CSS/design.css` ändern:** Dort stehen Farben, Flächen, Knöpfe und Schriften als Variablen, die anderen CSS-Dateien regeln den Aufbau. Volles Gold bekommt nur, was gerade zählt: wichtigster Knopf, Spieler am Zug, Auswahl. Linien-Symbole statt Emojis, normale Schreibweise statt Großbuchstaben. Bei Änderungen am Aussehen darf keine Funktion oder Auswahl verloren gehen.
 - **Regeln des Nutzers für Änderungen:** Jede Änderung erst absprechen und nur nach seinem Okay beginnen. Nie etwas ändern oder weglassen, das er nicht genannt hat. Vor dem Veröffentlichen alles testen. Neue Spiele vorher als Vorschau zeigen.
 - **Randlos auf dem iPhone:** `viewport-fit=cover`, Abstände zu Uhrzeit und Home-Balken nur über `--safe-top` usw. aus `CSS/base.css`. Alles, was oben oder unten fest sitzt, muss sie einrechnen. iOS 27.2 zeichnet darunter noch etwa 30 Punkte weich (WebKit-Fehler 301994). Deshalb rückt die Kopfzeile in der installierten iPhone-App um `--bar-gap` tiefer. Behebt Apple das, den Block in `base.css` entfernen.
@@ -240,7 +242,13 @@ Geprüft in Chrome mit nachgebauter Datenbank, Regeln in 9.000 Zufallsfällen mi
 - Neue, kürzere Texte unter den Spielen, vom Nutzer ausgesucht
 - Mit der Maus heben sich die Spiele wie die Kacheln im Dashboard, auf Touch-Geräten nicht
 
-Geprüft in Chrome am PC und auf fünf Handy- und Tablet-Größen.
+Geprüft in Chrome am PC und auf fünf Handy- und Tablet-Größen. Vom Nutzer online bestätigt.
+
+## Fertig (neuer Name und neues Logo, 3.15.0, auf `main`)
+
+- App heißt „Dartaris Pro“, neues Logo in allen Größen
+
+Geprüft in Chrome auf fünf Bildschirmgrößen mit nachgebauter Datenbank. Mit echtem Firebase und auf dem Handy noch nicht geprüft. Markenregister (TMview), Stores und Adressen am 30.12.2026 ohne Treffer für „Dartaris“, eine anwaltliche Prüfung fehlt.
 
 ## Als Nächstes
 

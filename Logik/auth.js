@@ -35,7 +35,7 @@ window.toggleAuthMode = (isRegistering) => {
     : "none";
   document.getElementById("auth-title").innerText = isRegistering
     ? "Neuen Account erstellen"
-    : "Bei FLIGHTCLUB anmelden";
+    : "Bei Dartaris anmelden";
   document.getElementById("auth-error").innerText = "";
   const forgotPw = document.getElementById("forgot-pw-wrapper");
   if (forgotPw) {

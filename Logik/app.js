@@ -251,7 +251,7 @@ window.showView = function (viewId) {
   if (headerTitle) {
     const titles = {
       "view-dashboard":
-        '<span class="gold-part">FlightClub</span><span class="white-part">Pro</span>',
+        '<span class="gold-part">Dartaris</span><span class="white-part">Pro</span>',
       "view-counter":
         '<span class="gold-part">Dart</span><span class="white-part">Counter</span>',
       "view-games":
@@ -275,7 +275,7 @@ window.showView = function (viewId) {
       "view-stats":
         '<span class="gold-part">Pro</span><span class="white-part">Stats</span>',
     };
-    headerTitle.innerHTML = titles[viewId] || "FlightClub Pro";
+    headerTitle.innerHTML = titles[viewId] || "Dartaris Pro";
   }
 
   // --- BUTTON LOGIK ---

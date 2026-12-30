@@ -10,7 +10,7 @@ PITCH = "-14Hz" # tiefer, mehr Arena-Feeling
 OUTPUT_DIR = "sounds"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-# Sonder-Calls für FlightClub Pro
+# Sonder-Calls für Dartaris Pro
 SPECIAL_CALLS = {
     "game_on": "Game on!",
     "game_shot_leg": "Game shot, and the leg!",
