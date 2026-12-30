@@ -148,9 +148,9 @@ body::before {
   width: 58px; /* Shape ist etwas schmaler als Standard */
   height: 80px;
   position: relative;
-  perspective: 1000px;
   transform-style: preserve-3d;
-  animation: y-axis-spin 3s cubic-bezier(0.68, -0.55, 0.27, 1.55) infinite;
+  will-change: transform; /* Läuft flüssig weiter, während die App lädt */
+  animation: y-axis-spin 3s linear infinite;
 }
 
 .flight-blade {
@@ -183,22 +183,13 @@ body::before {
   transform: rotateY(90deg);
   filter: brightness(0.8); /* Erzeugt Tiefe im Gold */
 }
-/* Die springende Drehung um die eigene Achse */
+/* Gleichmäßige Drehung um die eigene Achse, ohne Ruckeln zwischen den Vierteln */
 @keyframes y-axis-spin {
-  0% {
-    transform: rotateY(0deg);
+  from {
+    transform: perspective(1000px) rotateY(0deg);
   }
-  25% {
-    transform: rotateY(90deg) scale(1.1);
-  }
-  50% {
-    transform: rotateY(180deg);
-  }
-  75% {
-    transform: rotateY(270deg) scale(1.1);
-  }
-  100% {
-    transform: rotateY(360deg);
+  to {
+    transform: perspective(1000px) rotateY(360deg);
   }
 }
 
