@@ -2,7 +2,7 @@
 //
 // WICHTIG: VERSION bei jeder Veröffentlichung erhöhen, sonst bleibt auf
 // installierten Geräten die alte Version. Neue Dateien in APP_FILES eintragen.
-const VERSION = "3.11.0";
+const VERSION = "3.12.0";
 
 // Nur ändern, wenn sich vorhandene Ansagen in sounds/ geändert haben
 const SOUND_CACHE = "fc-sounds-1";
@@ -45,6 +45,7 @@ const APP_FILES = [
   "Logik/game121.js",
   "Logik/game121-view.js",
   "Logik/online.js",
+  "Logik/online-match.js",
   "Logik/outbox.js",
   "Logik/pwa.js",
   "Logik/stats.js",

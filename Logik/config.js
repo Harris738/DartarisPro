@@ -8,6 +8,7 @@ import {
   remove,
   set,
   get,
+  runTransaction,
   query,
   orderByChild,
   equalTo,
@@ -35,7 +36,7 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
 // Firebase Methoden direkt mit-exportieren (spart Import-Chaos in anderen Dateien)
-export { ref, push, onValue, update, remove, set, get };
+export { ref, push, onValue, update, remove, set, get, runTransaction };
 
 // Nur die Einträge des angemeldeten Nutzers abfragen (statt die aller Nutzer)
 export const ownEntries = (path, uid) =>

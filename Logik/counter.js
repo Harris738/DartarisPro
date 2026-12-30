@@ -12,6 +12,7 @@ import {
   matchAverage,
   first9Average,
   encodeLog,
+  decodeLog,
 } from "./game.js";
 import {
   applyVisit121,
@@ -59,6 +60,15 @@ import {
   enqueueCaller,
 } from "./caller.js";
 import { queueMatch } from "./outbox.js";
+import { isOnline, onConnectionChange } from "./online.js";
+import {
+  startOnline,
+  sendInvite,
+  checkInvites,
+  openLink,
+  syncLog,
+  endLink,
+} from "./online-match.js";
 import { trainingStatus, hasActiveTraining } from "./training-view.js";
 import {
   cricketStatus,
@@ -79,7 +89,8 @@ let currentUserData = null;
 let matchEnded = false;
 
 // --- SETUP-EINSTELLUNGEN ---
-let setupGame = "x01"; // "x01", "170", "121", "bob27", "cricket" oder "tournament", alle auf einer Seite
+let setupGame = "x01"; // "x01", "170", "121", "bob27", "cricket", "tournament" oder "online", alle auf einer Seite
+let onlineFriend = null; // { uid, name }, für ein Match von zwei Geräten
 // Turnierspiel im Setup: { eventId, eventName, path, p1, p2 } und die Auswahl
 let tournamentMatch = null;
 let tournamentStarter = "p1"; // wer anwirft
@@ -148,6 +159,11 @@ window.openSetup = (game) => {
   document
     .getElementById("counter-setup")
     .classList.toggle("is-27", game === "bob27");
+  document
+    .getElementById("counter-setup")
+    .classList.toggle("is-online", game === "online");
+  document.getElementById("setup-start-btn").innerText =
+    game === "online" ? "Einladung senden" : "Spiel starten";
   document.getElementById("setup-title").innerText = {
     x01: "Match-Setup",
     170: "170-Setup",
@@ -155,6 +171,7 @@ window.openSetup = (game) => {
     bob27: "Bob's 27-Setup",
     cricket: "Cricket-Setup",
     tournament: "Turnierspiel",
+    online: `Match gegen ${onlineFriend?.name}`,
   }[game];
   document.getElementById("setup-settings-label").innerText =
     isCricket || game === "170" ? "Legs zum Sieg" : "Spieleinstellungen";
@@ -170,13 +187,23 @@ window.openSetup = (game) => {
   window.showView("view-counter");
 };
 
+const isGameRunning = () =>
+  window.hasActiveMatch() || hasActiveCricket() || hasActiveTraining();
+
+// Von der Freunde-Seite aus
+window.openOnlineSetup = (friend) => {
+  if (isGameRunning()) {
+    toast("Beende zuerst dein laufendes Spiel.", "error");
+    return;
+  }
+  onlineFriend = friend;
+  window.openSetup("online");
+  window.scrollTo(0, 0);
+};
+
 // Vom Spielplan aus. Der Profil-Inhaber wird am Namen erkannt.
 window.openTournamentSetup = (match) => {
-  if (
-    window.hasActiveMatch() ||
-    hasActiveCricket() ||
-    hasActiveTraining()
-  ) {
+  if (isGameRunning()) {
     toast("Beende zuerst dein laufendes Spiel.", "error");
     return;
   }
@@ -248,6 +275,8 @@ function startTournamentMatch() {
 window.leaveSetup = () => {
   if (setupGame === "tournament") {
     window.returnToEvent(tournamentMatch.eventId);
+  } else if (setupGame === "online") {
+    window.showView("view-friend");
   } else {
     window.showView("view-games");
   }
@@ -408,6 +437,8 @@ auth.onAuthStateChanged((user) => {
     };
     updateHostData(); // sofort, denn offline antwortet die Datenbank nicht
     restoreMatch(user.uid);
+    startOnline(user.uid, onlineGame);
+    if (onlineInfo()) openLink(onlineInfo());
 
     onValue(ref(db, `users/${user.uid}/photo`), (snapshot) => {
       const photoData = snapshot.val();
@@ -502,7 +533,9 @@ function renderPlayerChips() {
 
   const plusStarter = document.getElementById("add-player-starter");
 
-  selectedPlayers.forEach((name, index) => {
+  const isOnlineSetup = setupGame === "online";
+  const names = isOnlineSetup ? selectedPlayers.slice(0, 1) : selectedPlayers;
+  names.forEach((name, index) => {
     const chip = document.createElement("div");
     chip.className = "player-chip";
 
@@ -530,6 +563,16 @@ function renderPlayerChips() {
     container.insertBefore(chip, plusStarter);
   });
 
+  if (isOnlineSetup) {
+    const friendChip = document.createElement("div");
+    friendChip.className = "player-chip";
+    friendChip.innerHTML = `
+      <div class="chip-avatar">${esc(onlineFriend.name.charAt(0).toUpperCase())}</div>
+      <div class="chip-name">${esc(onlineFriend.name)}</div>
+    `;
+    container.insertBefore(friendChip, plusStarter);
+  }
+
   if (isBotInSetup()) {
     const botChip = document.createElement("div");
     botChip.className = "player-chip bot-chip";
@@ -543,7 +586,9 @@ function renderPlayerChips() {
 
   if (plusStarter) {
     plusStarter.style.display =
-      selectedPlayers.length >= getMaxHumanPlayers() ? "none" : "flex";
+      isOnlineSetup || selectedPlayers.length >= getMaxHumanPlayers()
+        ? "none"
+        : "flex";
   }
 }
 
@@ -752,6 +797,8 @@ function updateActiveUI(autoScheduleBot = true) {
     document.getElementById("input-27").innerHTML = inputPanel27(dartGame);
   }
 
+  renderOnlineState();
+
   if (autoScheduleBot) {
     scheduleBotTurnIfNeeded();
   }
@@ -883,6 +930,7 @@ window.pauseMatch = () => {
   stopCaller();
   stopAudioKeepAlive();
   updateMatchTile();
+  checkInvites();
 };
 
 function endMatchSession() {
@@ -935,6 +983,10 @@ const lengthSettings = () => ({
 window.startDartGame = () => {
   if (setupGame === "tournament") {
     startTournamentMatch();
+    return;
+  }
+  if (setupGame === "online") {
+    sendInvite(onlineFriend, selectedPlayers[0], lengthSettings());
     return;
   }
   if (selectedPlayers.length === 0) {
@@ -1005,6 +1057,7 @@ const countsForHost = () => dartGame.config.tournament?.counts !== false;
 
 function leaveArena(config) {
   if (config?.tournament) window.returnToEvent(config.tournament.eventId);
+  else if (config?.online) window.showView("view-dashboard");
   // Nach dem Neuladen der App stünde das Setup sonst auf X01
   else if (config && is170(config)) window.openSetup("170");
   else if (config && is121(config)) window.openSetup("121");
@@ -1015,6 +1068,10 @@ function leaveArena(config) {
 window.resetDartGame = async () => {
   if (window.hasActiveMatch() && is121(dartGame)) {
     quit121();
+    return;
+  }
+  if (window.hasActiveMatch() && onlineInfo()) {
+    quitOnlineMatch();
     return;
   }
   const confirmed = await askConfirm(
@@ -1036,6 +1093,7 @@ window.resetDartGame = async () => {
 window.submitPoints = () => {
   unlockAudioContext();
   if (!window.hasActiveMatch() || pendingScore !== null || pendingVisit) return;
+  if (!isOwnTurn()) return;
   const player = dartGame.players[dartGame.activePlayerIndex];
   if (player.isBot) return;
 
@@ -1145,13 +1203,16 @@ function playVisit(visit) {
   }
   const result = applyVisit(dartGame, visit);
 
-  if (result === "match") {
+  // Ein Match von zwei Geräten endet erst, wenn beide denselben Stand haben
+  if (result === "match" && !onlineInfo()) {
     finishMatch(player);
     return;
   }
 
   saveMatch();
   updateActiveUI(false);
+  if (onlineInfo()) syncLog();
+  if (result === "match") return;
   const continueMatch = () => scheduleBotTurnIfNeeded();
 
   if (result === "leg" || result === "set") {
@@ -1174,6 +1235,122 @@ function playVisit(visit) {
       continueMatch,
     );
   }
+}
+
+// --- MATCH VON ZWEI GERÄTEN ---
+// config.online: { id, role, uid, base }, der Abgleich steht in online-match.js.
+// Auf jedem Gerät ist der Profil-Inhaber Spieler 0.
+const onlineInfo = () => dartGame?.config.online;
+const opponentName = () => dartGame.players[1].name;
+const isOwnTurn = () =>
+  !onlineInfo() || (dartGame.activePlayerIndex === 0 && !dartGame.finished);
+
+const onlineGame = {
+  isBusy: isGameRunning,
+  isPlaying: () =>
+    isArenaVisible() ||
+    ["view-cricket", "view-training"].includes(
+      document.querySelector(".view.active")?.id,
+    ),
+  start(online, settings, [ownName, friendName]) {
+    if (dartGame) endMatchSession(); // die Zusammenfassung war noch offen
+    startMatch({
+      players: [ownName || currentUserData.name, friendName].map((name) => ({
+        name,
+        isBot: false,
+      })),
+      ...settings,
+      // Wer einlädt, wirft an
+      starter: online.role === "a" ? 0 : 1,
+      online,
+    });
+    openLink(online);
+  },
+  save: saveMatch,
+  getLog: () => encodeLog(dartGame.log),
+  adopt: adoptOnlineLog,
+  synced() {
+    if (!dartGame?.finished || matchEnded) return;
+    finishMatch(dartGame.players[dartGame.log.at(-1).p]);
+  },
+  ended() {
+    const name = opponentName();
+    toast(`${name} hat das Match beendet. Es wurde nicht gespeichert.`);
+    leaveOnlineMatch();
+  },
+};
+
+// Stand vom anderen Gerät. isConflict: eine eigene Eingabe passt nicht mehr dazu
+function adoptOnlineLog(text, isConflict) {
+  const log = text ? decodeLog(text) : [];
+  const { length } = dartGame.log;
+  const isNext =
+    log.length === length + 1 &&
+    encodeLog(log.slice(0, -1)) === encodeLog(dartGame.log);
+  if (isNext && isArenaVisible()) {
+    const visit = log.at(-1);
+    if (visit.b) toast(`${opponentName()}: BUST!`);
+    playVisit(visit);
+    return;
+  }
+  takePendingScore();
+  document.getElementById("points-input").value = "";
+  stopCaller();
+  dartGame = replay(dartGame.config, log);
+  saveMatch();
+  updateActiveUI(false);
+  updateMatchTile();
+  if (isConflict) {
+    toast(
+      `${opponentName()} war schneller. Deine letzte Eingabe zählt nicht.`,
+      "error",
+    );
+  } else if (log.length < length) {
+    toast(`${opponentName()} hat die letzte Aufnahme zurückgenommen.`);
+  }
+}
+
+// Sperrt die Eingabe, solange der andere wirft
+function renderOnlineState() {
+  const isLocked = !isOwnTurn();
+  document
+    .getElementById("counter-arena")
+    .classList.toggle("is-locked", isLocked);
+  let text = "...";
+  if (isLocked) {
+    text = dartGame.finished
+      ? "Wird übertragen …"
+      : `${opponentName()} gibt ein …`;
+  }
+  document.getElementById("points-input").placeholder = text;
+  if (onlineInfo() && !matchEnded && !isOnline()) {
+    document.getElementById("current-player-status").innerText =
+      "KEINE VERBINDUNG";
+  }
+}
+onConnectionChange(() => {
+  if (window.hasActiveMatch() && onlineInfo()) updateActiveUI(false);
+});
+
+async function quitOnlineMatch() {
+  const confirmed = await askConfirm(
+    `Match abbrechen? Es endet auch für ${opponentName()} und wird nicht gespeichert.`,
+    "Match abbrechen",
+    "Weiterspielen",
+  );
+  if (!confirmed || !window.hasActiveMatch() || !onlineInfo()) return;
+  endLink("off");
+  leaveOnlineMatch();
+}
+
+function leaveOnlineMatch() {
+  const { config } = dartGame;
+  const wasVisible = isArenaVisible();
+  takePendingScore();
+  clearSavedMatch();
+  endMatchSession();
+  if (wasVisible) leaveArena(config);
+  else updateMatchTile();
 }
 
 // --- TRAININGSSPIEL 121 ---
@@ -1339,6 +1516,7 @@ function finishMatch(winner) {
     });
   }
   clearSavedMatch();
+  if (onlineInfo()) endLink("done");
   stopAudioKeepAlive();
   updateActiveUI(false);
   enqueueCaller(
@@ -1488,6 +1666,16 @@ function showMatchSummary(winner) {
 }
 
 window.rematchDartGame = () => {
+  const { config, players } = dartGame;
+  if (config.online) {
+    window.closeMatchSummary();
+    sendInvite(
+      { uid: config.online.uid, name: players[1].name },
+      players[0].name,
+      config,
+    );
+    return;
+  }
   startMatch(dartGame.config);
 };
 
@@ -1529,6 +1717,14 @@ document.addEventListener("keydown", (event) => {
 
 window.undoLastMove = () => {
   if (matchEnded || !dartGame) return;
+  if (onlineInfo()) {
+    if (dartGame.finished) return;
+    // Nur die eigene letzte Aufnahme, solange der andere nicht geworfen hat
+    if (dartGame.log.at(-1)?.p === 1) {
+      toast("Zurücknehmen kannst du nur deine eigene letzte Aufnahme.");
+      return;
+    }
+  }
   clearBotTimeout();
   stopCaller();
   const previous = undoVisit(dartGame, replay);
@@ -1540,11 +1736,13 @@ window.undoLastMove = () => {
   }
   document.getElementById("points-input").value = "";
   updateActiveUI(true);
+  if (onlineInfo()) syncLog();
 };
 
 /* --- NUMPAD LOGIK --- */
 window.pressNum = (num) => {
   unlockAudioContext();
+  if (!isOwnTurn()) return;
   const input = document.getElementById("points-input");
 
   if (num === "CLR") {

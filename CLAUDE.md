@@ -36,6 +36,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `CSS/design.css` | Aussehen der ganzen App (Schwarz & Gold), lädt nach allen anderen Stilen |
 | `fonts/` | Schriften Barlow und Barlow Condensed (OFL), für den Start ohne Internet |
 | `Logik/friends.js`, `CSS/friends.css` | Freunde: Freundescode, Anfragen, Liste, eigenes Profil für Freunde |
+| `Logik/online-match.js` | Match von zwei Geräten: Einladung und Abgleich mit Firebase (das Spiel läuft in `counter.js`, `onlineGame`) |
 | `Logik/auth.js` | Login, Registrierung, Profil |
 | `Logik/config.js` | Firebase-Start, `ownEntries()` für Abfragen eigener Daten |
 | `Logik/ui.js` | `esc()`, `toast()`, `askConfirm()`, Standard-Profilbild |
@@ -53,7 +54,10 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - `profiles/{uid}`: was Freunde sehen (`name`, `photo`, `avg`, `code`). Entsteht erst beim ersten Öffnen der Freunde-Seite, danach hält `updateOwnProfile` es aktuell.
 - `friend_codes/{code}`: uid, einzeln lesbar, nie als Liste
 - `friend_requests/{an}/{von}` und `friends/{uid}/{freund}`: Zeitpunkt. Freunde stehen immer bei beiden.
+- `match_invites/{an}/{von}`: offene Einladung (`id`, `name`, `setup`, `at`), gilt 10 Minuten
+- `live_matches/{id}`: laufendes Match von zwei Geräten, `a` hat eingeladen, `b` nicht. `log` wie in `user_stats`, Spieler 0 ist dort immer `a`. Wird gelöscht, sobald beide gespeichert haben (`done`) oder abgebrochen wurde.
 - `localStorage`, Schlüssel `fc_match_{uid}`: laufendes Match
+- `localStorage`, `fc_invite_{uid}` (gesendete Einladung) und `fc_online_end_{uid}` (Matchende, das noch nicht übertragen ist)
 - `localStorage`, `fc_training_{uid}`: laufendes Training. Beendete Durchgänge stehen in `user_stats` mit `mode` `atc` oder `doubles`, `hits`, `darts` und `log` (eine Ziffer pro Eingabe).
 - `localStorage`, `fc_cricket_{uid}`: laufendes Cricket-Match. Beendete stehen in `user_stats` mit `mode` `cricket`, `marks`, `darts` (beide nur Spieler 0) und `log`: ein Eintrag pro Dart, Treffer * 100 + Feld, 0 = daneben (320 = T20, 125 = SB, 225 = Bull). `bestLeg`: wenigste Darts in einem gewonnenen Leg.
 - `localStorage`, `fc_outbox_{uid}`: beendete Matches, die Firebase noch nicht bestätigt hat
@@ -93,6 +97,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Nichts scrollt, was auf den Bildschirm passt:** `canScroll` in `app.js` blockiert das Wischen dann (Schieberegler sind ausgenommen, neue Elemente zum Ziehen ebenso ausnehmen). Bei neuen Seiten auf Handygröße prüfen, dass sie nicht unnötig höher als der Bildschirm sind.
 - **701 nur im normalen X01-Setup**, nicht bei Turnierspielen.
 - **Freunde nur über Code und Anfrage**, keine öffentliche Suche. Freunde sehen Name, Bild und Average, bei offenen Anfragen sehen beide nur Name und Bild. Beim Entfernen auch alte Anfragen löschen, sonst könnte man sich damit wieder verbinden. Fremde Bilder nur über `SAFE_PHOTO` anzeigen.
+- **Match von zwei Geräten:** nur X01 zu zweit und nur unter Freunden. Auf jedem Gerät ist der Profil-Inhaber Spieler 0 (`config.online`, `role`), wer einlädt, wirft an. Jeder gibt nur eigene Würfe ein und nimmt nur seine letzte Aufnahme zurück, solange der andere nicht geworfen hat. `online.base` ist der Stand, den zuletzt beide kannten: Weicht nur das eigene Gerät ab, wird gesendet (Transaktion), sonst gilt der Stand des anderen. Zu Ende ist das Match erst, wenn der letzte Wurf übertragen ist, dann speichert jeder seine eigene Statistik. Ein Abbruch endet für beide und wird nicht gespeichert. Einladungen erscheinen nie während eines laufenden Spiels.
 - **Turniere brauchen Internet:** Funktionen, die sie laden oder ändern, beginnen mit `requireOnline()`.
 
 ## Fertig (Stufe 1, auf `main`)
@@ -204,9 +209,15 @@ Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Stärke mit 20.00
 
 Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank und drei Konten. Die Regeln wurden dabei nachgerechnet, auch mit Angriffsversuchen. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
 
+## Fertig (Stufe 5, Match von zwei Geräten, auf `main`)
+
+- Freund zum X01-Match einladen, annehmen, spielen mit gesperrter Eingabe, Rückgängig, Abbrechen, Revanche und Fortsetzen nach Verbindungsabbruch
+
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank und zwei Geräten, dazu Zufallsmatches mit Verbindungsabbrüchen und nachgerechnete Regeln. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+
 ## Als Nächstes
 
-1. **Stufe 5, online:** Matches von zwei Geräten (Einladung an einen Freund, jeder gibt seine Würfe ein), zuerst X01 zu zweit. Live-Zuschauen hat der Nutzer gestrichen.
+1. **Match von zwei Geräten mit einem Freund testen** (echtes Firebase, zwei Handys). Live-Zuschauen hat der Nutzer gestrichen.
 
 ## Offene Fragen
 
@@ -280,6 +291,34 @@ Lese- und Schreibzugriff nur auf eigene Daten, Ausnahmen für Freunde. Vom Nutze
           ".write": "auth != null && ((!newData.exists() && (auth.uid === $uid || auth.uid === $friend)) || (newData.exists() && ((auth.uid === $uid && root.child('friend_requests/' + $uid + '/' + $friend).exists()) || (auth.uid === $friend && root.child('friend_requests/' + $friend + '/' + $uid).exists()))))",
           ".validate": "newData.isNumber()"
         }
+      }
+    },
+    "match_invites": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && ((!newData.exists() && (auth.uid === $to || auth.uid === $from)) || (newData.exists() && auth.uid === $from && root.child('friends/' + $to + '/' + $from).exists()))",
+          ".validate": "newData.hasChildren(['id', 'name', 'setup', 'at'])",
+          "id": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "name": { ".validate": "newData.isString() && newData.val().length <= 60" },
+          "setup": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "at": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "live_matches": {
+      "$id": {
+        ".read": "auth != null && (data.child('a').val() === auth.uid || data.child('b').val() === auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.child('a').val() === auth.uid && newData.child('status').val() === 'open' && root.child('friends/' + newData.child('b').val() + '/' + auth.uid).exists()) || ((data.child('a').val() === auth.uid || data.child('b').val() === auth.uid) && (!newData.exists() || (newData.child('a').val() === data.child('a').val() && newData.child('b').val() === data.child('b').val() && newData.child('setup').val() === data.child('setup').val()))))",
+        ".validate": "newData.hasChildren(['a', 'b', 'setup', 'status'])",
+        "a": { ".validate": "newData.isString()" },
+        "b": { ".validate": "newData.isString()" },
+        "setup": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "status": { ".validate": "newData.val() === 'off' || (newData.val() === 'open' && (!data.exists() || data.val() === 'open')) || (newData.val() === 'on' && (data.val() === 'on' || (data.val() === 'open' && root.child('live_matches/' + $id + '/b').val() === auth.uid)))" },
+        "log": { ".validate": "newData.isString() && newData.val().length <= 20000 && (newData.val() === '' || root.child('live_matches/' + $id + '/status').val() === 'on')" },
+        "done": { "$role": { ".validate": "newData.isBoolean() && ($role === 'a' || $role === 'b')" } },
+        "$other": { ".validate": false }
       }
     }
   }

@@ -186,3 +186,44 @@ div.fr-person {
   line-height: 22px;
   text-align: center;
 }
+
+/* Match von zwei Geräten: Einladung, Setup und gesperrte Eingabe */
+.fr-invite {
+  margin: 0 0 12px;
+}
+
+#counter-setup.is-online #dartbot-panel {
+  display: none;
+}
+
+.om-modal .om-initial {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px #8a6a2c;
+  color: var(--gold);
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.om-modal h3 {
+  margin-bottom: 4px;
+}
+
+.om-modal p {
+  margin: 0;
+  color: var(--muted);
+}
+
+#counter-arena.is-locked .numpad-grid,
+#counter-arena.is-locked .send-btn-green {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+#counter-arena.is-locked #points-input::placeholder {
+  font-size: 1.3rem;
+}

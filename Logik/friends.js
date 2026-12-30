@@ -373,6 +373,7 @@ export function openFriend() {
       <span class="st-label">Freund seit ${showDate(friend.since)}</span>
     </div>
     <div class="st-card fr-value"><span>Average</span><b>${showAverage(friend.avg)}</b></div>
+    <button type="button" class="primary-gold-btn fr-invite" data-invite>Zum Match einladen</button>
     <button type="button" class="fr-remove" data-remove>Freund entfernen</button>`;
 }
 
@@ -395,4 +396,10 @@ page.addEventListener("click", (event) => {
 
 detail.addEventListener("click", (event) => {
   if (event.target.closest("[data-remove]")) removeFriend();
+  if (event.target.closest("[data-invite]")) {
+    const friend = friends.find(({ uid: id }) => id === openFriendUid);
+    if (friend) {
+      window.openOnlineSetup({ uid: friend.uid, name: friend.name || "Freund" });
+    }
+  }
 });
