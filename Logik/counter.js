@@ -692,6 +692,7 @@ function updateActiveUI(autoScheduleBot = true) {
       const coDisplay = document.getElementById(`co-p${pNum}`);
       if (coDisplay) {
         coDisplay.innerText = path;
+        coDisplay.classList.toggle("is-long", path.length > 16);
         coDisplay.style.display = path ? "inline-block" : "none";
       }
 

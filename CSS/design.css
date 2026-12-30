@@ -268,7 +268,7 @@ select, input[type="text"], input[type="password"], textarea {
 .p-leg-score::before { content: "Legs "; font-weight: 500; font-size: 0.82rem; }
 .p-leg-score:has([id^="set-wrap"]:not([style*="none"]))::before { content: ""; }
 .p-footer-stats { font-size: 0.88rem; }
-.checkout-hint { max-width: 100%; box-sizing: border-box; padding: 4px 9px; font-size: 1.05rem; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
+.checkout-hint { flex-shrink: 0; min-height: 0; max-width: 100%; box-sizing: border-box; padding: 3px 9px 5px; font-size: 1.05rem; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
 .active-turn .checkout-hint:not(:empty) { background: rgba(28, 20, 2, 0.88) !important; color: #f7dd93 !important; }
 .p-card:not(.active-turn) .checkout-hint:not(:empty) { padding: 3px 7px; background: var(--well) !important; color: #cbc4b3 !important; font-size: 0.86rem; }
 .score-grid[data-players="3"] .p-card:not(.active-turn), .score-grid[data-players="4"] .p-card:not(.active-turn) { height: 58px; max-height: 58px; padding: 6px 14px; }
@@ -384,6 +384,12 @@ tr:last-child td { border-bottom: none; }
 .p-card.active-turn .p-score { font-size: 6rem; letter-spacing: -1px; }
 .score-grid[data-players="1"] .p-card.active-turn .p-score { font-size: 7.6rem; }
 .checkout-hint { margin-bottom: 8px; }
+.checkout-hint.is-long { font-size: 0.92rem; }
+/* Checkout-Weg genau mittig: gemessen wird ab der Oberkante der Großbuchstaben */
+@supports (text-box: trim-both cap alphabetic) {
+  .checkout-hint { text-box: trim-both cap alphabetic; padding: 8px 9px; }
+  .p-card:not(.active-turn) .checkout-hint:not(:empty) { padding: 7px; }
+}
 .tr-center .st-hero { margin: 0 auto; }
 .sidebar { z-index: 100000; }
 .sidebar .close-btn { min-width: 44px; min-height: 44px; }
@@ -396,6 +402,7 @@ tr:last-child td { border-bottom: none; }
   #counter-arena .score-grid[data-players="3"] .p-card.active-turn, #counter-arena .score-grid[data-players="4"] .p-card.active-turn { height: 176px !important; min-height: 0 !important; max-height: 176px !important; }
   .score-grid[data-players="3"] .p-card:not(.active-turn), .score-grid[data-players="4"] .p-card:not(.active-turn) { height: 54px !important; max-height: 54px !important; }
   .p-card.active-turn .p-score, .score-grid[data-players="1"] .p-card.active-turn .p-score { font-size: 5rem; }
+  @supports (text-box: trim-both cap alphabetic) { .checkout-hint { padding: 6px 9px; } }
 }
 #final-area button[onclick*="Finals"] { opacity: 1 !important; color: #ff8a7a !important; }
 /* Goldener Verlauf unter der Formkurve */
