@@ -5,7 +5,7 @@
 import { minFinishDarts } from "./game.js";
 import { NUMBERS as CRICKET_NUMBERS, dartCode } from "./cricket.js";
 
-// avg: Average, den der Bot in jedem Modus erreicht (wird angezeigt)
+// avg: Match-Average gegen einen gleich starken Gegner, in jedem Modus (wird angezeigt)
 export const DARTBOT_LEVELS = {
   1: { avg: 25, label: "Einsteiger" },
   2: { avg: 32, label: "Anfänger" },
@@ -21,21 +21,27 @@ export const DARTBOT_LEVELS = {
 
 // Streuung in Millimetern für Stufe 1 bis 10. Jeder Modus braucht eigene Werte,
 // weil Doppel und kurze Legs den Average unterschiedlich stark drücken.
-// Per Simulation bestimmt: nach Änderungen an der Zielwahl neu berechnen.
+// Per Simulation im Match bestimmt (gleich starker Gegner, zuerst 3 Legs): Legs,
+// die der Gegner beendet, zählen mit. Nur mit zu Ende gespielten Legs gerechnet,
+// wäre der Bot im Match bis zu 9 Punkte zu stark.
+// Nach Änderungen an der Zielwahl neu berechnen.
 const SPREADS = {
-  "501-double": [31.17, 24.95, 20.17, 16.88, 14.68, 12.64, 10.72, 8.88, 7.21, 5.74],
-  "501-single": [60.04, 39.47, 26.76, 20.65, 17.43, 14.72, 12.35, 10.19, 8.13, 6.22],
-  "701-double": [34.52, 27.17, 21.63, 17.96, 15.52, 13.35, 11.33, 9.46, 7.69, 6.12],
-  "701-single": [65.56, 42.4, 27.8, 21.19, 17.8, 15, 12.63, 10.47, 8.46, 6.58],
-  "301-double": [26.17, 21.49, 17.68, 15.02, 13.09, 11.23, 9.42, 7.71, 6.22, 4.97],
-  "301-single": [51.11, 34.33, 24.52, 19.46, 16.52, 14.05, 11.67, 9.37, 7.23, 5.36],
+  "501-double": [40.37, 30.85, 23.83, 19.34, 16.58, 14.14, 11.91, 9.9, 8.04, 6.4],
+  "501-single": [70.6, 45.23, 28.85, 21.7, 18.12, 15.26, 12.82, 10.67, 8.63, 6.77],
+  "701-double": [44.61, 33.29, 25.11, 20.11, 17.14, 14.58, 12.31, 10.26, 8.38, 6.67],
+  "701-single": [74.34, 47.45, 29.72, 22.07, 18.4, 15.45, 13.02, 10.82, 8.83, 6.98],
+  "301-double": [34.56, 27.16, 21.67, 17.94, 15.43, 13.14, 11.05, 9.08, 7.29, 5.8],
+  "301-single": [63.29, 40.66, 27.21, 20.85, 17.56, 14.82, 12.41, 10.18, 8.09, 6.23],
 };
 
+// Cricket und 170 haben eine eigene Streuung, dort wird kein Average angezeigt
+const OTHER_SPREADS = [31.17, 24.95, 20.17, 16.88, 14.68, 12.64, 10.72, 8.88, 7.21, 5.74];
+
 // 170: Fast jede Aufnahme geht aufs Finish, der Average liegt deshalb bei jedem
-// Spieler viel tiefer als über 501. Der Bot wirft hier so genau wie bei 501
-// Double Out, angezeigt werden statt des Averages seine Darts pro Leg.
+// Spieler viel tiefer als über 501. Angezeigt werden statt des Averages die
+// Darts pro Leg.
 // Per Simulation bestimmt: nach Änderungen an der Zielwahl neu berechnen.
-SPREADS["170-double"] = SPREADS["170-single"] = SPREADS["501-double"];
+SPREADS["170-double"] = SPREADS["170-single"] = OTHER_SPREADS;
 export const DARTS_PER_LEG_170 = {
   double: [36.4, 25.5, 19, 14.9, 12.5, 10.7, 9.2, 7.9, 6.8, 5.9],
   single: [16.9, 14.3, 12, 10.3, 9.1, 8.1, 7.2, 6.4, 5.8, 5.3],
@@ -220,8 +226,8 @@ export function throwBotVisit(score, level, startScore, outMode, spread) {
 }
 
 // --- CRICKET ---
-// Der Bot wirft so genau wie bei 501 Double Out. Angezeigt wird sein MPR
-// (Treffer pro Aufnahme) gegen einen gleich starken Gegner.
+// Der Bot wirft so genau wie bei 170. Angezeigt wird sein MPR (Treffer pro
+// Aufnahme) gegen einen gleich starken Gegner.
 // Per Simulation bestimmt: nach Änderungen an Zielwahl oder Wurf neu berechnen.
 export const CRICKET_MPR = [1.2, 1.6, 2, 2.4, 2.8, 3.2, 3.7, 4.2, 4.8, 5.4];
 
@@ -252,7 +258,7 @@ function chooseCricketTarget(players, index, level) {
 // form: visitForm(), gilt für die ganze Aufnahme
 export function throwBotCricketDart(players, index, level, form) {
   const target = chooseCricketTarget(players, index, level);
-  const hit = throwDart(target, SPREADS["501-double"][level - 1] * form);
+  const hit = throwDart(target, OTHER_SPREADS[level - 1] * form);
   if (!CRICKET_NUMBERS.includes(hit.number)) return 0;
   return dartCode(hit.number, { S: 1, D: 2, T: 3 }[hit.ring]);
 }
