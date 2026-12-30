@@ -880,7 +880,9 @@ function executeBotTurn() {
 const matchStorageKey = (uid) => `fc_match_${uid}`;
 
 function saveMatch() {
-  if (!currentUser || !dartGame) return;
+  // Nach dem Ende meldet sich das eigene Board noch einmal. Ein beendetes Match
+  // darf dann nicht wieder als laufendes gesichert werden.
+  if (!currentUser || !dartGame || matchEnded) return;
   try {
     localStorage.setItem(
       matchStorageKey(currentUser.uid),
@@ -905,8 +907,13 @@ function restoreMatch(uid) {
   if (dartGame) return;
   try {
     const saved = JSON.parse(localStorage.getItem(matchStorageKey(uid)));
-    if (saved) {
-      dartGame = replay(saved.config, saved.log);
+    const game = saved && replay(saved.config, saved.log);
+    // Schon beendet und gespeichert (blieb bis 3.18.0 mit dem Board liegen).
+    // Nur bei zwei Geräten kann ein fertiges Match noch auf die Übertragung warten.
+    if (game?.finished && !saved.config.online) {
+      localStorage.removeItem(matchStorageKey(uid));
+    } else if (game) {
+      dartGame = game;
       setDartInput(saved.dartInput, saved.boardDone);
       matchEnded = false;
     }
