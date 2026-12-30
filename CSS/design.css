@@ -310,6 +310,11 @@ select, input[type="text"], input[type="password"], textarea {
 .game-option .two-digits { font-size: 11.6px; }
 .game-option b { font-size: 1.1rem; }
 .game-option span { font-size: 0.86rem; color: var(--muted); }
+/* Mit der Maus wie die Kacheln im Dashboard. Auf Touch bliebe der Effekt hängen. */
+@media (hover: hover) and (pointer: fine) {
+  .game-option { transition: transform 0.3s ease; }
+  .game-option:hover { transform: translateY(-3px); }
+}
 
 /* Statistik */
 .st-label { font-size: 0.82rem; color: var(--muted); }

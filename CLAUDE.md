@@ -233,7 +233,14 @@ Geprüft in Chrome mit nachgestellten Fingern und nachgebautem iPhone-Ton. Vom N
 
 - Menü links neben dem Eingabefeld: Punkte oder Darts, Rückgängig sitzt jetzt neben OK
 
-Geprüft in Chrome mit nachgebauter Datenbank, Regeln in 9.000 Zufallsfällen mit einer unabhängigen Rechnung verglichen. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+Geprüft in Chrome mit nachgebauter Datenbank, Regeln in 9.000 Zufallsfällen mit einer unabhängigen Rechnung verglichen. Vom Nutzer auf dem iPhone mit echtem Firebase geprüft. Android und Tablet stehen noch aus.
+
+## Fertig (Texte und Hover-Effekt der Spielauswahl, auf `main`)
+
+- Neue, kürzere Texte unter den Spielen, vom Nutzer ausgesucht
+- Mit der Maus heben sich die Spiele wie die Kacheln im Dashboard, auf Touch-Geräten nicht
+
+Geprüft in Chrome am PC und auf fünf Handy- und Tablet-Größen.
 
 ## Als Nächstes
 
