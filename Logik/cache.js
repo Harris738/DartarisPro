@@ -1,5 +1,5 @@
 // Zuletzt geladene Daten auf dem Gerät, für die Anzeige ohne Internet
-const NAMES = ["profile", "matches", "events"];
+const NAMES = ["profile", "matches", "events", "friends"];
 const cacheKey = (uid, name) => `fc_cache_${name}_${uid}`;
 
 export function readCache(uid, name) {

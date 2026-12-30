@@ -1,0 +1,188 @@
+/* --- FREUNDE --- */
+#friends-content,
+#friend-content {
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+#friends-content .st-card,
+#friend-content .st-card {
+  margin-bottom: 12px;
+  padding: 14px;
+}
+
+#friends-content h3 {
+  margin: 18px 2px 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+#friends-content button:not(.fr-person),
+.fr-remove {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #3a362c;
+  border-radius: 12px;
+  background: #1d1b17;
+  color: #efe9da;
+  font: 600 1rem "Barlow", sans-serif;
+  cursor: pointer;
+}
+
+#friends-content button.gold {
+  border: 0;
+  background: var(--metal);
+  box-shadow: var(--shine);
+  color: var(--on-gold);
+}
+
+.fr-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.fr-code b {
+  color: var(--gold);
+  font: 600 2rem var(--num);
+  letter-spacing: 0.08em;
+}
+
+.fr-add {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#friends-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.fr-person {
+  display: grid;
+  grid-template-columns: 46px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+div.fr-person {
+  cursor: default;
+}
+
+#friends-content .fr-list {
+  padding: 4px 14px;
+}
+
+.fr-list .fr-person + .fr-person {
+  border-top: 1px solid var(--hair);
+}
+
+.fr-person > * {
+  min-width: 0;
+}
+
+.fr-person b,
+.fr-person .st-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fr-person b {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.fr-average {
+  text-align: right;
+}
+
+.fr-average b,
+.fr-value b {
+  color: var(--gold);
+  font: 600 1.3rem/1.1 var(--num);
+}
+
+.fr-avatar {
+  box-sizing: border-box;
+  width: 46px;
+  height: 46px;
+  border: 1.5px solid #8a6a2c;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.fr-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+#friend-content .fr-profile {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 22px 14px;
+}
+
+.fr-profile .fr-avatar {
+  width: 92px;
+  height: 92px;
+  margin-bottom: 6px;
+}
+
+.fr-profile b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 1.4rem;
+  text-overflow: ellipsis;
+}
+
+.fr-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fr-value b {
+  font-size: 1.9rem;
+}
+
+.fr-remove {
+  width: 100%;
+  color: #f08c84;
+}
+
+/* Offene Anfragen im Menü */
+#friends-badge {
+  min-width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: #d8493f;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}

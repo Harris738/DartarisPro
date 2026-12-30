@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="CSS/stats.css" />
     <link rel="stylesheet" href="CSS/training.css" />
     <link rel="stylesheet" href="CSS/cricket.css" />
+    <link rel="stylesheet" href="CSS/friends.css" />
     <link rel="stylesheet" href="CSS/design.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#14100a" />
@@ -135,6 +136,9 @@
         <li onclick="showView('view-dashboard')">Dashboard</li>
         <li onclick="showView('view-games')">Dart Counter</li>
         <li onclick="showView('view-creator')">Turnier erstellen</li>
+        <li onclick="showView('view-friends')">
+          Freunde<span id="friends-badge" hidden></span>
+        </li>
         <li onclick="showView('view-profile')">Profil</li>
       </ul>
     </div>
@@ -705,6 +709,14 @@
 
         <div class="section-title">Deine Events</div>
         <div id="tournament-list"></div>
+      </div>
+
+      <div id="view-friends" class="view">
+        <div id="friends-content"></div>
+      </div>
+
+      <div id="view-friend" class="view">
+        <div id="friend-content"></div>
       </div>
 
       <div id="view-profile" class="view">

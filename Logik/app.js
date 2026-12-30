@@ -5,6 +5,12 @@ import { pendingEntries, betterRecords } from "./outbox.js";
 import { readCache, writeCache } from "./cache.js";
 import { matchesForTotals } from "./stats.js";
 import { openStats, updateStats } from "./stats-view.js";
+import {
+  startFriends,
+  updateOwnProfile,
+  openFriends,
+  openFriend,
+} from "./friends.js";
 import { hasActiveTraining, openTraining } from "./training-view.js";
 import {
   hasActiveCricket,
@@ -30,6 +36,8 @@ const CACHED_LOGS = 500;
 let profile = null;
 let matches = null;
 let events = null;
+// Stammen Profil und Matches schon aus Firebase? Nur dann an Freunde weitergeben
+const isFresh = { profile: false, matches: false };
 
 // Gespeicherte und noch nicht übertragene Matches (waiting) zusammen
 function allMatches() {
@@ -58,11 +66,13 @@ window.initDashboard = () => {
   events = readCache(uid, "events");
   renderMatchData();
   if (events) renderEvents();
+  startFriends(uid);
 
   onValue(
     ref(db, "users/" + uid),
     (snap) => {
       profile = snap.val() || {};
+      isFresh.profile = true;
       writeCache(uid, "profile", profile);
       renderMatchData();
     },
@@ -73,6 +83,7 @@ window.initDashboard = () => {
     ownEntries("user_stats", uid),
     (snap) => {
       matches = snap.val() || {};
+      isFresh.matches = true;
       const forCache = Object.entries(matches)
         .sort(([, a], [, b]) => b.createdAt - a.createdAt)
         .map(([id, { log, ...match }], i) => [
@@ -115,6 +126,17 @@ function renderMatchData() {
   const total = averages.reduce((sum, avg) => sum + avg, 0);
   document.getElementById("dash-avg").innerText =
     averages.length > 0 ? (total / averages.length).toFixed(2) : "--";
+
+  if (isFresh.profile && isFresh.matches) {
+    const name = profile.username || currentUser.displayName || "Spieler";
+    updateOwnProfile({
+      name: name.slice(0, 60),
+      photo: profile.photo || currentUser.photoURL || null,
+      avg: averages.length
+        ? Math.round((total / averages.length) * 100) / 100
+        : null,
+    });
+  }
 
   if (document.getElementById("view-stats").classList.contains("active")) {
     updateStats(statsData());
@@ -221,6 +243,8 @@ window.showView = function (viewId) {
 
   if (viewId === "view-training") openTraining();
   if (viewId === "view-cricket") openCricket();
+  if (viewId === "view-friends") openFriends();
+  if (viewId === "view-friend") openFriend();
 
   // --- HEADER TITEL LOGIK ---
   const headerTitle = document.getElementById("current-view-title");
@@ -238,6 +262,10 @@ window.showView = function (viewId) {
         '<span class="gold-part">Dart</span><span class="white-part">Training</span>',
       "view-creator":
         '<span class="gold-part">Event</span><span class="white-part">Manager</span>',
+      "view-friends":
+        '<span class="gold-part">Meine</span><span class="white-part">Freunde</span>',
+      "view-friend":
+        '<span class="gold-part">Meine</span><span class="white-part">Freunde</span>',
       "view-profile":
         '<span class="gold-part">Mein</span><span class="white-part">Profil</span>',
       "view-event":
@@ -255,7 +283,12 @@ window.showView = function (viewId) {
   const backBtn = document.getElementById("header-back-btn");
   const abortBtn = document.getElementById("abort-btn");
 
-  const hasBack = ["view-setup", "view-event", "view-counter"].includes(viewId);
+  const hasBack = [
+    "view-setup",
+    "view-event",
+    "view-counter",
+    "view-friend",
+  ].includes(viewId);
   const isPlaying = [
     "counter-arena",
     "view-training",
@@ -323,6 +356,8 @@ window.goBack = () => {
     window.showView("view-creator");
   } else if (activeView.id === "view-counter") {
     window.leaveSetup();
+  } else if (activeView.id === "view-friend") {
+    window.showView("view-friends");
   } else {
     window.showView("view-dashboard");
   }

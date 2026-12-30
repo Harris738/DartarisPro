@@ -35,6 +35,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 | `Logik/stats-view.js`, `CSS/stats.css` | Statistikseite: Übersicht, Scoring, Doppel, Spiele |
 | `CSS/design.css` | Aussehen der ganzen App (Schwarz & Gold), lädt nach allen anderen Stilen |
 | `fonts/` | Schriften Barlow und Barlow Condensed (OFL), für den Start ohne Internet |
+| `Logik/friends.js`, `CSS/friends.css` | Freunde: Freundescode, Anfragen, Liste, eigenes Profil für Freunde |
 | `Logik/auth.js` | Login, Registrierung, Profil |
 | `Logik/config.js` | Firebase-Start, `ownEntries()` für Abfragen eigener Daten |
 | `Logik/ui.js` | `esc()`, `toast()`, `askConfirm()`, Standard-Profilbild |
@@ -49,11 +50,14 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - `users/{uid}`: Profil und Rekorde (`highFinish`, `bestLeg501`, `bestLeg301`, `bestLeg701`). Das alte Feld `bestLeg` wird nicht mehr verwendet.
 - `user_stats/{id}`: ein Eintrag pro Match, mit `uid`. Ab `v: 2` gilt die neue Average-Berechnung. `log` enthält alle Aufnahmen als `Spieler.Punkte.Darts`, optional gefolgt von `.Fehlversuche auf Doppel`; `b` statt Punkten bedeutet überworfen.
 - `all_events/{id}`: Turniere, mit `uid` des Erstellers. `applied/{id}` merkt sich schon eingetragene Counter-Spiele, damit Bestleistungen nicht doppelt zählen.
+- `profiles/{uid}`: was Freunde sehen (`name`, `photo`, `avg`, `code`). Entsteht erst beim ersten Öffnen der Freunde-Seite, danach hält `updateOwnProfile` es aktuell.
+- `friend_codes/{code}`: uid, einzeln lesbar, nie als Liste
+- `friend_requests/{an}/{von}` und `friends/{uid}/{freund}`: Zeitpunkt. Freunde stehen immer bei beiden.
 - `localStorage`, Schlüssel `fc_match_{uid}`: laufendes Match
 - `localStorage`, `fc_training_{uid}`: laufendes Training. Beendete Durchgänge stehen in `user_stats` mit `mode` `atc` oder `doubles`, `hits`, `darts` und `log` (eine Ziffer pro Eingabe).
 - `localStorage`, `fc_cricket_{uid}`: laufendes Cricket-Match. Beendete stehen in `user_stats` mit `mode` `cricket`, `marks`, `darts` (beide nur Spieler 0) und `log`: ein Eintrag pro Dart, Treffer * 100 + Feld, 0 = daneben (320 = T20, 125 = SB, 225 = Bull). `bestLeg`: wenigste Darts in einem gewonnenen Leg.
 - `localStorage`, `fc_outbox_{uid}`: beendete Matches, die Firebase noch nicht bestätigt hat
-- `localStorage`, `fc_cache_{profile|matches|events}_{uid}`: letzter Stand für die Anzeige ohne Internet, wird beim Abmelden gelöscht
+- `localStorage`, `fc_cache_{profile|matches|events|friends}_{uid}`: letzter Stand für die Anzeige ohne Internet, wird beim Abmelden gelöscht
 
 ## Entscheidungen
 
@@ -88,6 +92,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Bildschirmhöhe auf dem iPhone:** iOS meldet installierten Apps manchmal eine Höhe ohne die Leiste der Uhrzeit (verwandt mit WebKit-Fehler 254868). `refreshScreenHeight` in `app.js` stößt bei jedem Seitenwechsel ein Neurechnen an, und die Spielerkarten werden bei wenig Höhe flacher.
 - **Nichts scrollt, was auf den Bildschirm passt:** `canScroll` in `app.js` blockiert das Wischen dann (Schieberegler sind ausgenommen, neue Elemente zum Ziehen ebenso ausnehmen). Bei neuen Seiten auf Handygröße prüfen, dass sie nicht unnötig höher als der Bildschirm sind.
 - **701 nur im normalen X01-Setup**, nicht bei Turnierspielen.
+- **Freunde nur über Code und Anfrage**, keine öffentliche Suche. Freunde sehen Name, Bild und Average, bei offenen Anfragen sehen beide nur Name und Bild. Beim Entfernen auch alte Anfragen löschen, sonst könnte man sich damit wieder verbinden. Fremde Bilder nur über `SAFE_PHOTO` anzeigen.
 - **Turniere brauchen Internet:** Funktionen, die sie laden oder ändern, beginnen mit `requireOnline()`.
 
 ## Fertig (Stufe 1, auf `main`)
@@ -193,17 +198,23 @@ Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Regeln in 1.000 Z
 
 Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank, Stärke mit 20.000 simulierten Legs je Stufe bestimmt. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
 
+## Fertig (Stufe 5, Freunde, auf `main`)
+
+- Freunde mit Freundescode, Anfragen, Liste mit Average und Entfernen, offene Anfragen als Zahl im Menü
+
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank und drei Konten. Die Regeln wurden dabei nachgerechnet, auch mit Angriffsversuchen. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+
 ## Als Nächstes
 
-1. **Stufe 5, online:** Freunde, Live-Zuschauen, Matches von zwei Geräten
+1. **Stufe 5, online:** Matches von zwei Geräten (Einladung an einen Freund, jeder gibt seine Würfe ein), zuerst X01 zu zweit. Live-Zuschauen hat der Nutzer gestrichen.
 
 ## Offene Fragen
 
 - Fühlt sich der neue DartBot beim Spielen echt an, und passt das Tempo?
 
-## Firebase-Regeln (Realtime Database, veröffentlicht)
+## Firebase-Regeln (Realtime Database)
 
-Lese- und Schreibzugriff nur auf eigene Daten. Setzt Stufe 1 voraus.
+Lese- und Schreibzugriff nur auf eigene Daten, Ausnahmen für Freunde. Vom Nutzer am 30.12.2026 veröffentlicht. Änderungen hier muss er selbst in der Firebase-Konsole eintragen.
 
 ```json
 {
@@ -227,6 +238,48 @@ Lese- und Schreibzugriff nur auf eigene Daten. Setzt Stufe 1 voraus.
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('friends/' + auth.uid + '/' + $uid).exists())",
+        ".write": "auth != null && auth.uid === $uid",
+        "name": {
+          ".read": "auth != null && (root.child('friend_requests/' + auth.uid + '/' + $uid).exists() || root.child('friend_requests/' + $uid + '/' + auth.uid).exists())",
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "photo": {
+          ".read": "auth != null && (root.child('friend_requests/' + auth.uid + '/' + $uid).exists() || root.child('friend_requests/' + $uid + '/' + auth.uid).exists())",
+          ".validate": "newData.isString() && newData.val().length <= 100000"
+        },
+        "avg": { ".validate": "newData.isNumber()" },
+        "code": { ".validate": "newData.isString() && newData.val().length === 6" },
+        "$other": { ".validate": false }
+      }
+    },
+    "friend_codes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+        ".validate": "$code.matches(/^[A-Z2-9]{6}$/)"
+      }
+    },
+    "friend_requests": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && ((!newData.exists() && (auth.uid === $to || auth.uid === $from)) || (newData.exists() && auth.uid === $from && $from !== $to))",
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "friends": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$friend": {
+          ".write": "auth != null && ((!newData.exists() && (auth.uid === $uid || auth.uid === $friend)) || (newData.exists() && ((auth.uid === $uid && root.child('friend_requests/' + $uid + '/' + $friend).exists()) || (auth.uid === $friend && root.child('friend_requests/' + $friend + '/' + $uid).exists()))))",
+          ".validate": "newData.isNumber()"
+        }
       }
     }
   }
