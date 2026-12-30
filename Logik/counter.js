@@ -1231,7 +1231,8 @@ function playVisit(visit) {
     announceScoreAndNext(
       visit.s,
       result === "bust",
-      nextPlayer,
+      // Bei zwei Geräten hört jeder "You require" nur für den eigenen Rest
+      isOwnTurn() ? nextPlayer : null,
       continueMatch,
     );
   }

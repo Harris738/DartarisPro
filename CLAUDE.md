@@ -97,7 +97,7 @@ Eine Darts-Web-App (Dartsport), die man im Alltag wirklich benutzen kann: X01-Co
 - **Nichts scrollt, was auf den Bildschirm passt:** `canScroll` in `app.js` blockiert das Wischen dann (Schieberegler sind ausgenommen, neue Elemente zum Ziehen ebenso ausnehmen). Bei neuen Seiten auf Handygröße prüfen, dass sie nicht unnötig höher als der Bildschirm sind.
 - **701 nur im normalen X01-Setup**, nicht bei Turnierspielen.
 - **Freunde nur über Code und Anfrage**, keine öffentliche Suche. Freunde sehen Name, Bild und Average, bei offenen Anfragen sehen beide nur Name und Bild. Beim Entfernen auch alte Anfragen löschen, sonst könnte man sich damit wieder verbinden. Fremde Bilder nur über `SAFE_PHOTO` anzeigen.
-- **Match von zwei Geräten:** nur X01 zu zweit und nur unter Freunden. Auf jedem Gerät ist der Profil-Inhaber Spieler 0 (`config.online`, `role`), wer einlädt, wirft an. Jeder gibt nur eigene Würfe ein und nimmt nur seine letzte Aufnahme zurück, solange der andere nicht geworfen hat. `online.base` ist der Stand, den zuletzt beide kannten: Weicht nur das eigene Gerät ab, wird gesendet (Transaktion), sonst gilt der Stand des anderen. Zu Ende ist das Match erst, wenn der letzte Wurf übertragen ist, dann speichert jeder seine eigene Statistik. Ein Abbruch endet für beide und wird nicht gespeichert. Einladungen erscheinen nie während eines laufenden Spiels.
+- **Match von zwei Geräten:** nur X01 zu zweit und nur unter Freunden. Auf jedem Gerät ist der Profil-Inhaber Spieler 0 (`config.online`, `role`), wer einlädt, wirft an. Jeder gibt nur eigene Würfe ein und nimmt nur seine letzte Aufnahme zurück, solange der andere nicht geworfen hat. `online.base` ist der Stand, den zuletzt beide kannten: Weicht nur das eigene Gerät ab, wird gesendet (Transaktion), sonst gilt der Stand des anderen. Zu Ende ist das Match erst, wenn der letzte Wurf übertragen ist, dann speichert jeder seine eigene Statistik. Ein Abbruch endet für beide und wird nicht gespeichert. Einladungen erscheinen nie während eines laufenden Spiels. „You require“ sagt der Ansager nur auf dem Gerät des Spielers an, der dran ist, alles andere auf beiden.
 - **Turniere brauchen Internet:** Funktionen, die sie laden oder ändern, beginnen mit `requireOnline()`.
 
 ## Fertig (Stufe 1, auf `main`)
@@ -213,11 +213,11 @@ Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank und drei Konten. D
 
 - Freund zum X01-Match einladen, annehmen, spielen mit gesperrter Eingabe, Rückgängig, Abbrechen, Revanche und Fortsetzen nach Verbindungsabbruch
 
-Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank und zwei Geräten, dazu Zufallsmatches mit Verbindungsabbrüchen und nachgerechnete Regeln. Mit echtem Firebase und auf dem Handy noch nicht geprüft.
+Geprüft in Chrome (iPhone-Breite) mit nachgebauter Datenbank und zwei Geräten, dazu Zufallsmatches mit Verbindungsabbrüchen und nachgerechnete Regeln. Am 30.12.2026 vom Nutzer mit einem Freund auf zwei Handys mit echtem Firebase geprüft.
 
 ## Als Nächstes
 
-1. **Match von zwei Geräten mit einem Freund testen** (echtes Firebase, zwei Handys). Live-Zuschauen hat der Nutzer gestrichen.
+Stufe 5 ist fertig, Live-Zuschauen hat der Nutzer gestrichen. Nächster Schritt offen, möglich wäre Cricket von zwei Geräten.
 
 ## Offene Fragen
 
