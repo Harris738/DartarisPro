@@ -23,12 +23,16 @@ import {
   MODES,
   matchMode,
   isX01Mode,
+  is170,
   isOldMatch,
   inPeriod,
   hasResult,
+  countsForBalance,
   replayMatch,
+  wonLegDarts,
   doubles,
   summarize,
+  summarize170,
   averageTrend,
   formCurve,
   headToHead,
@@ -85,6 +89,7 @@ function opponentName(match) {
   if (isSoloCricket(match)) return "Cricket solo";
   const opponents = (match.players || []).slice(1);
   if (opponents.length) return opponents.map(playerName).join(", ");
+  if (is170(match)) return "170";
   // Ganz alte Matches haben ein Ergebnis, aber keinen Gegner gespeichert
   return /\d+:\d+/.test(match.name || "") ? "Gegner unbekannt" : "Training";
 }
@@ -325,6 +330,29 @@ function trainingOverview(matches) {
     </div>`;
 }
 
+function overview170(matches) {
+  const stats = summarize170(matches);
+  const { hits, attempts } = stats.doubles;
+  // NaN: ohne gewonnenes Leg erscheint das Spiel nicht in der Kurve
+  curve = formCurve(matches, (m) => wonLegDarts(replayMatch(m)) ?? NaN);
+  curveText = (value) => `${num(value)} Darts pro Leg`;
+  curveStep = 10;
+  return `
+    <div class="st-card">
+      <div class="st-label">Wenigste Darts für ein Leg</div>
+      <div class="st-hero">${stats.bestLeg ?? "–"}</div>
+      ${formChart()}
+    </div>
+    ${tiles([
+      ["Legs", stats.legs.length],
+      ["Ø Darts pro Leg", num(stats.dartsPerLeg)],
+      ["Doppelquote", attempts < MIN_DOUBLE_ATTEMPTS ? "–" : percent(hits, attempts)],
+      ["High Finish", stats.highFinish],
+      ["Average", num(stats.average)],
+      ["Siege", stats.results.length ? `${stats.wins} von ${stats.results.length}` : "–"],
+    ])}`;
+}
+
 // Allein zählt nur, wie schnell alle Zahlen zu sind
 function soloCricketOverview(matches) {
   const stats = summarizeSoloCricket(matches);
@@ -474,7 +502,7 @@ function doublesTab(matches) {
 
 // --- SPIELE ---
 function gamesTab(matches) {
-  const results = matches.filter(hasResult);
+  const results = matches.filter(countsForBalance);
   const wins = results.filter((m) => m.won).length;
   const losses = results.length - wins;
   const sorted = [...matches].sort((a, b) => b.createdAt - a.createdAt);
@@ -510,7 +538,8 @@ function gameItem(match) {
 
   let mode = matchMode(match);
   if (isCricket(match)) mode = "Cricket";
-  if (isTraining(match) || isSoloCricket(match)) mode = ""; // steht schon als Name da
+  if (isTraining(match) || isSoloCricket(match) || opponentName(match) === "170")
+    mode = ""; // steht schon als Name da
   const facts = [value, shortDate(match.createdAt), mode].filter(Boolean);
   const isOpen = match.id === openGame;
   return `
@@ -692,6 +721,7 @@ function render() {
     if (activeMode === "cricket") content = cricketOverview(matches);
     else if (activeMode === "cricket-solo")
       content = soloCricketOverview(matches);
+    else if (activeMode === "170") content = overview170(matches);
     else if (activeMode in TRAININGS) content = trainingOverview(matches);
     else content = overview(matches, modeMatches);
   } else if (state.tab === "scoring") {

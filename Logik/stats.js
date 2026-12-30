@@ -21,12 +21,14 @@ export const MODES = [
   { id: "701", label: "701" },
   { id: "cricket", label: "Cricket" },
   { id: "cricket-solo", label: "Cricket solo" },
+  { id: "170", label: "170" },
   ...Object.entries(TRAININGS).map(([id, { label }]) => ({ id, label })),
 ];
 
-// Nur X01 hat Average, Doppelquote und Checkouts
+// Nur X01 zählt zum Average und hat die Bereiche Scoring und Doppel.
+// 170 läuft wie X01, ist aber Training.
 export const isX01Mode = (id) =>
-  !id.startsWith("cricket") && !(id in TRAININGS);
+  id !== "170" && !id.startsWith("cricket") && !(id in TRAININGS);
 
 export function matchMode(match) {
   if (isSoloCricket(match)) return "cricket-solo";
@@ -58,6 +60,11 @@ export function inPeriod(matches, days, skipDays = 0) {
 
 export const hasResult = (match) =>
   match.players?.length > 1 && typeof match.won === "boolean";
+
+export const is170 = (match) => matchMode(match) === "170";
+
+// Zählt zur Bilanz unter "Spiele" und gegen Gegner? Training nicht.
+export const countsForBalance = (match) => hasResult(match) && !is170(match);
 
 const sum = (list, value) => list.reduce((total, x) => total + value(x), 0);
 const mean = (list) => (list.length ? sum(list, (x) => x) / list.length : null);
@@ -115,6 +122,10 @@ export function replayMatch(match) {
   replays.set(match, replay);
   return replay;
 }
+
+// Ø Darts der gewonnenen Legs eines Spielers, null ohne gewonnenes Leg
+export const wonLegDarts = (replay, index = 0) =>
+  mean(replay.legs.filter((l) => l.winner === index).map((l) => l.darts));
 
 function scoring(visits) {
   const count = (min, max) =>
@@ -194,6 +205,12 @@ export function summarize(matches) {
   };
 }
 
+// 170 zählt nicht zum Gesamt-Average, hat hier aber einen eigenen
+export const summarize170 = (matches) => ({
+  ...summarize(matches),
+  average: mean(matches.map((m) => m.finalAvg).filter(Boolean)),
+});
+
 // Unterschied zum gleich langen Zeitraum davor, null ohne fairen Vergleich
 export function averageTrend(matches, days) {
   if (!days) return null;
@@ -235,10 +252,11 @@ export function formCurve(matches, value = (m) => m.finalAvg, limit = 30) {
 
 // Bilanz gegen den Gegner dieses Matches, nur bei zwei Spielern
 export function headToHead(matches, match) {
-  if (!hasResult(match) || match.players.length !== 2) return null;
+  if (!countsForBalance(match) || match.players.length !== 2) return null;
   const key = (m) => m.players[1].trim().toLowerCase();
   const games = matches.filter(
-    (m) => hasResult(m) && m.players.length === 2 && key(m) === key(match),
+    (m) =>
+      countsForBalance(m) && m.players.length === 2 && key(m) === key(match),
   );
   const wins = games.filter((m) => m.won).length;
   return { wins, losses: games.length - wins };

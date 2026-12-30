@@ -597,6 +597,17 @@
   display: none;
 }
 
+/* 170: nur Legs zum Sieg, dazu Single oder Double Out */
+#counter-setup.is-170 .fc-length-modes,
+#counter-setup.is-170 .fc-score-row {
+  display: none !important;
+}
+
+#counter-setup.is-170 .fc-length-grid {
+  grid-template-columns: 78px;
+  justify-content: center;
+}
+
 .fc-pill-btn {
   background: rgba(255, 255, 255, 0.05);
   color: rgba(255, 255, 255, 0.75);

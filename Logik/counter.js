@@ -14,7 +14,7 @@ import {
   first9Average,
   encodeLog,
 } from "./game.js";
-import { DARTBOT_LEVELS, throwBotVisit } from "./bot.js";
+import { DARTBOT_LEVELS, DARTS_PER_LEG_170, throwBotVisit } from "./bot.js";
 import {
   unlockAudioContext,
   startAudioKeepAlive,
@@ -30,6 +30,7 @@ import {
   hasActiveCricket,
 } from "./cricket-view.js";
 import { tournamentResult } from "./tournament.js";
+import { replayMatch, wonLegDarts } from "./stats.js";
 import { readCache, cachedPhoto } from "./cache.js";
 
 // ---Variablen für das Dart-Spiel---
@@ -42,7 +43,7 @@ let currentUserData = null;
 let matchEnded = false;
 
 // --- SETUP-EINSTELLUNGEN ---
-let setupGame = "x01"; // "x01", "cricket" oder "tournament", alle auf einer Seite
+let setupGame = "x01"; // "x01", "170", "cricket" oder "tournament", alle auf einer Seite
 // Turnierspiel im Setup: { eventId, eventName, path, p1, p2 } und die Auswahl
 let tournamentMatch = null;
 let tournamentStarter = "p1"; // wer anwirft
@@ -93,7 +94,7 @@ function announceScoreAndNext(
   enqueueCaller(queue, true, afterDone);
 }
 
-// Öffnet das Setup für X01, Cricket oder ein Turnierspiel
+// Öffnet das Setup für X01, 170, Cricket oder ein Turnierspiel
 window.openSetup = (game) => {
   setupGame = game;
   const isCricket = game === "cricket";
@@ -103,21 +104,25 @@ window.openSetup = (game) => {
   document
     .getElementById("counter-setup")
     .classList.toggle("is-tournament", game === "tournament");
+  document
+    .getElementById("counter-setup")
+    .classList.toggle("is-170", game === "170");
   document.getElementById("setup-title").innerText = {
     x01: "Match-Setup",
+    170: "170-Setup",
     cricket: "Cricket-Setup",
     tournament: "Turnierspiel",
   }[game];
-  document.getElementById("setup-settings-label").innerText = isCricket
-    ? "Legs zum Sieg"
-    : "Spieleinstellungen";
+  document.getElementById("setup-settings-label").innerText =
+    isCricket || game === "170" ? "Legs zum Sieg" : "Spieleinstellungen";
   if (!isCricket) {
     // In Cricket sind andere Werte möglich: 4 Freunde, gerade Zahl bei Best of
     if (selectedPlayers.length > getMaxHumanPlayers()) {
       window.toggleDartBot(false);
     }
-    window.setLengthMode(selectedLengthMode);
+    if (game !== "170") window.setLengthMode(selectedLengthMode);
   }
+  updateDartBotUI();
   renderPlayerChips();
   window.showView("view-counter");
 };
@@ -242,11 +247,17 @@ function updateDartBotUI() {
   const statusEl = document.getElementById("dartbot-status-text");
 
   if (badge) badge.innerText = `Stufe ${dartBotLevel}`;
-  if (avgEl) avgEl.innerText = `Ø ~${cfg.avg} Avg`;
+  // Bei 170 sagt der Average wenig, dort zählen die Darts pro Leg
+  const legDarts = DARTS_PER_LEG_170[selectedOutMode][dartBotLevel - 1];
+  const strength =
+    setupGame === "170"
+      ? `~${String(legDarts).replace(".", ",")} Darts pro Leg`
+      : `~${cfg.avg} Avg`;
+  if (avgEl) avgEl.innerText = `Ø ${strength}`;
   if (tierEl) tierEl.innerText = cfg.label;
   if (statusEl) {
     statusEl.innerText = dartBotEnabled
-      ? `Aktiv • Stufe ${dartBotLevel} (~${cfg.avg} Avg)`
+      ? `Aktiv • Stufe ${dartBotLevel} (${strength})`
       : "Deaktiviert • Tippen zum Aktivieren";
   }
 }
@@ -277,7 +288,11 @@ window.setLengthUnit = (unit) => {
 };
 
 window.changeLegsCount = (delta) => {
-  const isBestOf = setupGame !== "cricket" && selectedLengthMode === "bestof";
+  // Cricket und 170 kennen nur "Legs zum Sieg"
+  const isBestOf =
+    setupGame !== "cricket" &&
+    setupGame !== "170" &&
+    selectedLengthMode === "bestof";
   const step = isBestOf ? delta * 2 : delta;
   let next = selectedLegsCount + step;
   if (next < 1) next = 1;
@@ -316,6 +331,7 @@ window.setOutMode = (mode) => {
   document
     .getElementById("btn-out-double")
     ?.classList.toggle("active", mode === "double");
+  updateDartBotUI(); // bei 170 hängen die Darts pro Leg davon ab
 };
 
 // --- INITIALISIERUNG ---
@@ -378,7 +394,8 @@ function updateHostData() {
 }
 
 // Cricket kann der DartBot noch nicht
-const isBotInSetup = () => dartBotEnabled && setupGame === "x01";
+const isBotInSetup = () =>
+  dartBotEnabled && (setupGame === "x01" || setupGame === "170");
 
 function getMaxHumanPlayers() {
   return isBotInSetup() ? 3 : 4;
@@ -823,6 +840,9 @@ function setupArena() {
   }
 }
 
+// 170 ist Training: eigene Statistik, keine Rekorde
+const is170 = (config) => config.startScore === 170;
+
 const lengthSettings = () => ({
   startScore: parseInt(document.getElementById("start-score").value, 10),
   outMode: selectedOutMode,
@@ -858,7 +878,15 @@ window.startDartGame = () => {
     });
   }
 
-  startMatch({ players, ...lengthSettings() });
+  startMatch({
+    players,
+    ...lengthSettings(),
+    ...(setupGame === "170" && {
+      startScore: 170,
+      lengthMode: "firstto",
+      lengthUnit: "legs",
+    }),
+  });
 };
 
 function startMatch(config) {
@@ -883,8 +911,10 @@ function startMatch(config) {
 // Turnierspiele anderer Spieler gehen nicht in die eigene Statistik
 const countsForHost = () => dartGame.config.tournament?.counts !== false;
 
-function leaveArena(tournament) {
-  if (tournament) window.returnToEvent(tournament.eventId);
+function leaveArena(config) {
+  if (config?.tournament) window.returnToEvent(config.tournament.eventId);
+  // Nach dem Neuladen der App stünde das Setup sonst auf X01
+  else if (config && is170(config)) window.openSetup("170");
   else window.showView("view-counter");
 }
 
@@ -895,13 +925,13 @@ window.resetDartGame = async () => {
     "Weiterspielen",
   );
   if (!confirmed || !window.hasActiveMatch()) return;
-  const { tournament } = dartGame.config;
+  const { config } = dartGame;
   if (currentUser && countsForHost()) {
     queueMatch(currentUser.uid, { records: hostRecords(dartGame) });
   }
   clearSavedMatch();
   endMatchSession();
-  leaveArena(tournament);
+  leaveArena(config);
 };
 
 // --- 1. HAUPTFUNKTION: PUNKTE EINGEBEN ---
@@ -1078,7 +1108,7 @@ function finishMatch(winner) {
 
 // Profil-Rekorde: höchstes Finish und bestes Leg (getrennt nach Startwert)
 function hostRecords(game) {
-  if (game.hostLegs.length === 0) return null;
+  if (game.hostLegs.length === 0 || is170(game)) return null;
   return {
     highFinish: Math.max(...game.hostLegs.map((l) => l.finish)),
     [`bestLeg${game.startScore}`]: Math.min(
@@ -1102,7 +1132,7 @@ function matchStats(winner) {
     v: dartGame.config.allMisses ? 3 : 2,
     uid: currentUser.uid,
     name: `${matchModeLabel()} • ${dartGame.startScore} (${outShort}) — ${training}${scoreString}`,
-    mode: "x01",
+    mode: is170(dartGame) ? "170" : "x01",
     startScore: dartGame.startScore,
     outMode: dartGame.outMode,
     finalAvg: parseFloat(matchAverage(host).toFixed(2)),
@@ -1126,6 +1156,12 @@ function matchStats(winner) {
 }
 
 // --- MATCH-SUMMARY FUNKTIONEN ---
+const matchSettings = () => ({
+  players: dartGame.players.map((p) => p.name),
+  startScore: dartGame.startScore,
+  outMode: dartGame.outMode,
+});
+
 function showMatchSummary(winner) {
   const modal = document.getElementById("match-summary-modal");
   if (!modal) return;
@@ -1140,15 +1176,36 @@ function showMatchSummary(winner) {
 
   if (winnerEl) winnerEl.innerText = winner.name.toUpperCase();
   if (metaEl)
-    metaEl.innerText = `${modeLabel} • ${dartGame.startScore} • ${outLabel}`;
+    metaEl.innerText = is170(dartGame)
+      ? `170 • ${dartGame.targetLegs} ${dartGame.targetLegs === 1 ? "Leg" : "Legs"} zum Sieg • ${outLabel}`
+      : `${modeLabel} • ${dartGame.startScore} • ${outLabel}`;
+
+  // Bei 170 zählen statt First 9 und High Score die Darts pro Leg
+  const replay = is170(dartGame)
+    ? replayMatch({ ...matchSettings(), log: encodeLog(dartGame.log) })
+    : null;
 
   if (listEl) {
     listEl.innerHTML = dartGame.players
-      .map((p) => {
+      .map((p, index) => {
         const matchAvg = matchAverage(p).toFixed(2);
         const f9Avg = first9Average(p).toFixed(2);
         const bestLeg = p.bestLegDarts ? `${p.bestLegDarts} Darts` : "-";
         const isWinner = p === winner;
+        const legDarts = replay && wonLegDarts(replay, index);
+        const values = replay
+          ? [
+              ["Bestes Leg", bestLeg],
+              ["Ø Darts pro Leg", legDarts?.toFixed(1).replace(".", ",") ?? "-"],
+              ["High Finish", replay.players[index].highFinish ?? "-"],
+              ["3-Dart Avg", matchAvg],
+            ]
+          : [
+              ["3-Dart Avg", matchAvg],
+              ["First 9 Avg", f9Avg],
+              ["Bestes Leg", bestLeg],
+              ["High Score", p.highScore || 0],
+            ];
         const scoreLabel = isSetMode ? `${p.sets || 0} Sets` : `${p.legs} Legs`;
 
         return `
@@ -1158,22 +1215,15 @@ function showMatchSummary(winner) {
               <span class="summary-player-legs">${scoreLabel}</span>
             </div>
             <div class="summary-stats-grid">
+              ${values
+                .map(
+                  ([label, value]) => `
               <div class="summary-stat-item">
-                <span class="summary-stat-label">3-Dart Avg</span>
-                <span class="summary-stat-value">${matchAvg}</span>
-              </div>
-              <div class="summary-stat-item">
-                <span class="summary-stat-label">First 9 Avg</span>
-                <span class="summary-stat-value">${f9Avg}</span>
-              </div>
-              <div class="summary-stat-item">
-                <span class="summary-stat-label">Bestes Leg</span>
-                <span class="summary-stat-value">${bestLeg}</span>
-              </div>
-              <div class="summary-stat-item">
-                <span class="summary-stat-label">High Score</span>
-                <span class="summary-stat-value">${p.highScore || 0}</span>
-              </div>
+                <span class="summary-stat-label">${label}</span>
+                <span class="summary-stat-value">${value}</span>
+              </div>`,
+                )
+                .join("")}
             </div>
           </div>
         `;
@@ -1194,11 +1244,11 @@ window.rematchDartGame = () => {
 };
 
 window.closeMatchSummary = () => {
-  const tournament = dartGame?.config.tournament;
+  const config = dartGame?.config;
   endMatchSession();
   const modal = document.getElementById("match-summary-modal");
   if (modal) modal.style.display = "none";
-  leaveArena(tournament);
+  leaveArena(config);
 };
 
 // Score am PC über die Tastatur: Ziffernblock und obere Zahlenreihe

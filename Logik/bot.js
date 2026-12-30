@@ -30,6 +30,16 @@ const SPREADS = {
   "301-single": [51.11, 34.33, 24.52, 19.46, 16.52, 14.05, 11.67, 9.37, 7.23, 5.36],
 };
 
+// 170: Fast jede Aufnahme geht aufs Finish, der Average liegt deshalb bei jedem
+// Spieler viel tiefer als über 501. Der Bot wirft hier so genau wie bei 501
+// Double Out, angezeigt werden statt des Averages seine Darts pro Leg.
+// Per Simulation bestimmt: nach Änderungen an der Zielwahl neu berechnen.
+SPREADS["170-double"] = SPREADS["170-single"] = SPREADS["501-double"];
+export const DARTS_PER_LEG_170 = {
+  double: [36.4, 25.5, 19, 14.9, 12.5, 10.7, 9.2, 7.9, 6.8, 5.9],
+  single: [16.9, 14.3, 12, 10.3, 9.1, 8.1, 7.2, 6.4, 5.8, 5.3],
+};
+
 // --- SCHEIBE (Maße in Millimetern ab Mitte) ---
 const BOARD = [
   20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5,
