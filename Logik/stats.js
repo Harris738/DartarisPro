@@ -175,6 +175,50 @@ const CHECKOUT_RANGES = [
   [121, 170],
 ];
 
+// Geworfene Darts des Profil-Inhabers, 0 bei Matches ohne gespeicherte Würfe.
+// Cricket, Training und Bob's 27 speichern die Anzahl, sonst zählt der Verlauf.
+const thrownDarts = (match) =>
+  match.darts ??
+  (match.log
+    ? sum(
+        decodeLog(match.log).filter((visit) => visit.p === 0),
+        (visit) => visit.d,
+      )
+    : 0);
+
+// Alle Werte für „Mein Profil“. profile enthält die gespeicherten Rekorde.
+export function profileStats(matches, profile) {
+  const x01 = matches.filter((match) => isX01Mode(matchMode(match)));
+  const stats = summarize(x01);
+  const games = matches.filter(countsForBalance);
+  const pickBest = (values, pick) => best(values.filter(Boolean), pick);
+  return {
+    average: stats.average,
+    darts: sum(matches, thrownDarts),
+    matches: games.length,
+    wins: games.filter((match) => match.won).length,
+    high: [
+      { label: "180", count: stats.count(180, 180) },
+      { label: "140+", count: stats.count(140, 179) },
+      { label: "100+", count: stats.count(100, 139) },
+    ],
+    highFinish: pickBest([stats.highFinish, profile.highFinish], Math.max),
+    // 701 spielen nur wenige, deshalb erst mit einem Ergebnis
+    bestLegs: ["501", "301", "701"]
+      .map((start) => ({
+        start,
+        darts: pickBest(
+          [
+            summarize(x01.filter((match) => matchMode(match) === start)).bestLeg,
+            profile[`bestLeg${start}`],
+          ],
+          Math.min,
+        ),
+      }))
+      .filter(({ start, darts }) => start !== "701" || darts),
+  };
+}
+
 // Alle Werte für die Bereiche Übersicht, Scoring und Doppel
 export function summarize(matches) {
   const totals = matchesForTotals(matches);

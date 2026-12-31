@@ -35,6 +35,58 @@ export function toast(message, type = "info") {
   toastTimeout = setTimeout(() => el.classList.remove("is-visible"), 3500);
 }
 
+// Fenster mit Eingabefeldern. onSubmit prüft und speichert und liefert bei
+// einem Fehler dessen Text, das Fenster bleibt dann offen.
+// fields: { name, label, type, value, max, inputmode, autocomplete }
+// Liefert true, wenn es geklappt hat, und false beim Abbrechen.
+export function askForm({ title, text, fields, okLabel, isDanger, onSubmit }) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = `modal-overlay fc-confirm fc-form${isDanger ? " is-danger" : ""}`;
+    overlay.style.display = "flex";
+    overlay.innerHTML = `
+      <form class="modal-content" role="dialog" aria-modal="true" novalidate>
+        <h3>${esc(title)}</h3>
+        ${text ? `<p class="fc-form-text">${esc(text)}</p>` : ""}
+        ${fields
+          .map(
+            ({ name, label, type, value, max, inputmode, autocomplete }) => `
+          <label>${esc(label)}
+            <input type="${type || "text"}" name="${name}" value="${esc(value)}"
+              ${max ? `maxlength="${max}"` : ""} ${inputmode ? `inputmode="${inputmode}" autocapitalize="off"` : ""}
+              autocomplete="${autocomplete}" />
+          </label>`,
+          )
+          .join("")}
+        <p class="fc-form-error" role="alert"></p>
+        <div class="fc-confirm-actions">
+          <button type="button" class="fc-modal-cancel">Abbrechen</button>
+          <button type="submit" class="fc-modal-ok">${esc(okLabel)}</button>
+        </div>
+      </form>`;
+    const form = overlay.querySelector("form");
+    const error = overlay.querySelector(".fc-form-error");
+    const buttons = form.querySelectorAll("button");
+    const close = (result) => {
+      overlay.remove();
+      resolve(result);
+    };
+    overlay.querySelector(".fc-modal-cancel").onclick = () => close(false);
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (buttons[1].disabled) return;
+      buttons.forEach((button) => (button.disabled = true));
+      error.innerText = "";
+      const problem = await onSubmit(Object.fromEntries(new FormData(form)));
+      if (!problem) return close(true);
+      error.innerText = problem;
+      buttons.forEach((button) => (button.disabled = false));
+    };
+    document.body.appendChild(overlay);
+    (form.querySelector("input") || buttons[0]).focus();
+  });
+}
+
 // Rückfrage im App-Design. Liefert true oder false.
 export function askConfirm(message, okLabel = "Ja", cancelLabel = "Nein") {
   return new Promise((resolve) => {

@@ -2,7 +2,7 @@
 //
 // WICHTIG: VERSION bei jeder Veröffentlichung erhöhen, sonst bleibt auf
 // installierten Geräten die alte Version. Neue Dateien in APP_FILES eintragen.
-const VERSION = "3.19.1";
+const VERSION = "3.20.0";
 
 // Nur ändern, wenn sich vorhandene Ansagen in sounds/ geändert haben
 const SOUND_CACHE = "fc-sounds-1";
@@ -20,6 +20,7 @@ const APP_FILES = [
   "CSS/cricket.css",
   "CSS/friends.css",
   "CSS/board.css",
+  "CSS/profile.css",
   "CSS/design.css",
   "fonts/barlow-400-ext.woff2",
   "fonts/barlow-400.woff2",
@@ -63,6 +64,8 @@ const APP_FILES = [
   "Logik/training-view.js",
   "Logik/touch.js",
   "Logik/ui.js",
+  "Logik/account.js",
+  "Logik/profile-view.js",
   "icons/icon-32.png",
   "icons/icon-180.png",
   "icons/icon-192.png",
@@ -132,6 +135,7 @@ async function cacheSounds() {
 }
 
 self.addEventListener("message", (event) => {
+  if (event.data === "version") event.ports[0].postMessage(VERSION);
   if (event.data === "skip-waiting") self.skipWaiting();
   if (event.data === "cache-sounds") {
     // Bricht ab, wenn das Internet weg ist. Der nächste Start macht weiter.

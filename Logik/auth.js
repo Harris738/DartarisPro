@@ -6,8 +6,6 @@ import {
   signOut,
   updateProfile,
   sendPasswordResetEmail,
-  updateEmail,
-  updatePassword,
   signInWithPopup,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import {
@@ -17,6 +15,7 @@ import {
   onValue,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import { DEFAULT_AVATAR, toast, askConfirm } from "./ui.js";
+import { isOnline } from "./online.js";
 import { readCache, clearCache, cachedPhoto } from "./cache.js";
 
 // EXPORT: Damit counter.js und andere Dateien wissen, wer eingeloggt ist
@@ -150,11 +149,13 @@ onAuthStateChanged(auth, (user) => {
   else window.addEventListener("load", hideLoader, { once: true });
 });
 
-// Name auf dem Dashboard, lange Namen kleiner
+// Name auf dem Dashboard und im Profil, lange Namen kleiner
 function showName(name) {
-  const el = document.getElementById("dash-username");
-  el.innerText = name;
-  el.classList.toggle("is-long", el.innerText.length > 10);
+  ["dash-username", "profile-name"].forEach((id) => {
+    const el = document.getElementById(id);
+    el.innerText = name;
+    el.classList.toggle("is-long", name.length > 10);
+  });
 }
 
 function showPhoto(src) {
@@ -196,10 +197,13 @@ function compressPhoto(canvas) {
 // Profil-Funktionen
 window.handleImageUpload = (input) => {
   const file = input.files[0];
+  input.value = ""; // damit sich dasselbe Bild noch einmal wählen lässt
   if (!file) return;
-  const statusEl = document.getElementById("upload-status");
-  statusEl.innerText = "Verarbeite Bild...";
-  statusEl.style.color = "var(--gold)";
+  if (!isOnline()) {
+    toast("Dafür brauchst du eine Internetverbindung.", "error");
+    return;
+  }
+  toast("Bild wird gespeichert …");
   const reader = new FileReader();
   reader.onload = (e) => {
     const img = new Image();
@@ -218,44 +222,15 @@ window.handleImageUpload = (input) => {
       set(ref(db, `users/${auth.currentUser.uid}/photo`), compressedBase64)
         .then(() => {
           showPhoto(compressedBase64);
-          statusEl.innerText = "Profilbild gespeichert!";
-          statusEl.style.color = "var(--qualify-green)";
+          toast("Profilbild gespeichert!");
         })
         .catch((err) => {
-          statusEl.innerText = "Fehler beim Speichern!";
+          toast("Das Bild konnte nicht gespeichert werden.", "error");
           console.error(err);
         });
     };
+    img.onerror = () => toast("Dieses Bild lässt sich nicht öffnen.", "error");
     img.src = e.target.result;
   };
   reader.readAsDataURL(file);
-};
-
-window.updateUserEmail = () => {
-  const newEmail = document.getElementById("profile-email").value;
-  const msg = document.getElementById("profile-msg");
-  updateEmail(auth.currentUser, newEmail)
-    .then(() => {
-      msg.innerText = "E-Mail erfolgreich geändert!";
-      msg.style.color = "var(--qualify-green)";
-    })
-    .catch((e) => {
-      msg.innerText = "Fehler: Erfordert evtl. neuen Login.";
-      msg.style.color = "var(--danger)";
-    });
-};
-
-window.updateUserPassword = () => {
-  const newPass = document.getElementById("profile-pass").value;
-  const msg = document.getElementById("profile-msg");
-  if (newPass.length < 6) return toast("Passwort zu kurz! Mindestens 6 Zeichen.", "error");
-  updatePassword(auth.currentUser, newPass)
-    .then(() => {
-      msg.innerText = "Passwort erfolgreich geändert!";
-      msg.style.color = "var(--qualify-green)";
-    })
-    .catch((e) => {
-      msg.innerText = "Fehler: Erfordert evtl. neuen Login.";
-      msg.style.color = "var(--danger)";
-    });
 };

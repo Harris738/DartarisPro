@@ -395,39 +395,6 @@ td {
 
 /* --- PROFILE & ICONS --- */
 
-.profile-pic-container {
-  position: relative;
-  display: inline-block;
-  margin-bottom: 20px;
-}
-
-.profile-pic {
-  width: 100px;
-  height: 100px;
-  border-radius: 50%;
-  border: 2px solid var(--gold);
-  object-fit: cover;
-  background: #222;
-  display: block;
-}
-
-.profile-upload-label {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  background: var(--gold);
-  color: #000;
-  border-radius: 50%;
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-weight: bold;
-  border: 2px solid #000;
-}
-
 .dash-profile-img {
   width: 30px;
   height: 30px;

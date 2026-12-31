@@ -39,3 +39,14 @@ async function start() {
 
   (await sw.ready).active.postMessage("cache-sounds");
 }
+
+// Version der laufenden App, null ohne Service Worker (Live Server)
+export function appVersion() {
+  const worker = navigator.serviceWorker?.controller;
+  if (!worker) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = (event) => resolve(event.data);
+    worker.postMessage("version", [port2]);
+  });
+}

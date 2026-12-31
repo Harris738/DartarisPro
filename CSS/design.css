@@ -113,14 +113,14 @@ h1, h2, h3 { font-weight: 600; }
   font-family: var(--num); font-weight: 600; font-variant-numeric: tabular-nums;
 }
 /* Gold als Schrift */
-.st-hero, #dash-username, .summary-winner, .finals-title, .header-title .gold-part, .login-title .fc-gold, .ck-winner {
+.st-hero, #dash-username, #profile-name, .pf-tile .gold-part, .summary-winner, .finals-title, .header-title .gold-part, .login-title .fc-gold, .ck-winner {
   background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
 }
 
 /* Flächen */
 .dashboard-hero-card, .action-tile, .stat-card, .st-card, .st-game, .game-option, .tournament-item,
 .day-section, .table-wrapper, .final-match-card, .fc-settings-panel, .fc-bot-panel, .summary-player-card,
-#view-login > div:first-of-type, #view-profile > div, #view-setup > div {
+#view-login > div:first-of-type, #view-setup > div {
   background: var(--satin) !important; border: none !important; border-radius: 18px !important; box-shadow: var(--edge) !important; backdrop-filter: none !important;
 }
 .st-tiles .st-card { border-radius: 14px !important; }
@@ -181,6 +181,14 @@ select, input[type="text"], input[type="password"], textarea {
   --i-dart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='4.8'/%3E%3Ccircle cx='12' cy='12' r='.7'/%3E%3C/svg%3E");
   --i-cup: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v5M8 20h8'/%3E%3C/svg%3E");
   --i-user: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20c1-4 4-6 8-6s7 2 8 6'/%3E%3C/svg%3E");
+  --i-settings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h9M19 7h1M4 17h1M11 17h9'/%3E%3Ccircle cx='16' cy='7' r='2.6'/%3E%3Ccircle cx='8' cy='17' r='2.6'/%3E%3C/svg%3E");
+  --i-mail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2.5'/%3E%3Cpath d='M4 7l8 6 8-6'/%3E%3C/svg%3E");
+  --i-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2.5'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E");
+  --i-name: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h16M6 16l10-10 2.5 2.5-10 10H6z'/%3E%3C/svg%3E");
+  --i-logout: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M11 12h10M18 9l3 3-3 3'/%3E%3C/svg%3E");
+  --i-trash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'/%3E%3C/svg%3E");
+  --i-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8v.01'/%3E%3C/svg%3E");
+  --i-google: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12h-8M20 12a8 8 0 1 1-2.5-5.8'/%3E%3C/svg%3E");
   --i-friends: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8' r='3.6'/%3E%3Cpath d='M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.6 3.6 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8'/%3E%3C/svg%3E");
   --i-board: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4.5'/%3E%3Cpath d='M12 12v.01M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.500 1.500 0 0 1-1.500 1.500H16M8 20H5.500A1.500 1.500 0 0 1 4 18.500V16'/%3E%3C/svg%3E");
   --i-bars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 20v-7M12 20V4M19 20v-11'/%3E%3C/svg%3E");
@@ -193,6 +201,7 @@ select, input[type="text"], input[type="password"], textarea {
 .sidebar-menu li:nth-child(4) { --i: var(--i-friends); }
 .sidebar-menu li:nth-child(5) { --i: var(--i-board); }
 .sidebar-menu li:nth-child(6) { --i: var(--i-user); }
+.sidebar-menu li:nth-child(7) { --i: var(--i-settings); }
 #btn-dashboard-stats .tile-icon { --i: var(--i-bars); }
 .undo-btn { --i: var(--i-undo); padding: 10px 12px 10px 4px; color: var(--ink); }
 .fc-bot-icon, .bot-avatar { --i: var(--i-bot); }
@@ -392,17 +401,12 @@ tr:last-child td { border-bottom: none; }
 .summary-stat-value { font-size: 1.5rem; line-height: 1.1; }
 .summary-actions button { letter-spacing: 0; font-weight: 600; }
 .offline-hint { box-shadow: 0 0 0 1px var(--danger); }
-/* Login und Profil */
+/* Login */
 .login-title { text-align: center; font-size: 1.9rem; letter-spacing: 0; }
 .btn-google { min-height: 50px; border: none; border-radius: 15px; background: #f5f2ea; color: #26241f; font-weight: 600; }
 .info-text { font-size: 0.9rem; color: var(--muted); }
 .pw-group .auth-link { display: inline-block; padding: 6px 0; font-size: 0.88rem !important; opacity: 1 !important; }
-#view-profile label:not(.profile-upload-label) { font-size: 0.88rem !important; color: var(--muted) !important; }
-#view-profile h2, #view-setup h2 { font-size: 1.3rem; }
-.profile-pic { border: 2.5px solid #d3a545; }
-.profile-upload-label { background: var(--pressed); }
-#view-profile .btn-delete { color: #ff8a7a !important; background: none !important; box-shadow: inset 0 0 0 1px #6e2f27; border-radius: 13px; }
-#upload-status { font-size: 0.86rem !important; color: var(--muted) !important; }
+#view-setup h2 { font-size: 1.3rem; }
 /* Einzelheiten */
 .p-card.active-turn .p-score { font-size: 6rem; letter-spacing: -1px; }
 .score-grid[data-players="1"] .p-card.active-turn .p-score { font-size: 7.6rem; }
@@ -466,3 +470,38 @@ button, summary, [onclick] { -webkit-user-select: none; user-select: none; -webk
 .dart-seg { border-radius: 13px; background: var(--well); box-shadow: var(--sunk); }
 .dart-seg button { border-radius: 10px; background: none; color: var(--muted); font-weight: 500; }
 .dart-keys button.is-pressed { background: var(--pressed); color: var(--on-gold); filter: none; }
+
+/* Mein Profil, Einstellungen, Konto */
+.dashboard-hero-card { cursor: pointer; }
+#view-profile .pf-head { background: radial-gradient(70% 120% at 16% 50%, rgba(240, 200, 96, 0.3), transparent), linear-gradient(160deg, #2c2210, #14110c 62%) !important; }
+.pf-photo .hb-gold { stroke: url(#profile-gold); }
+.pf-camera { background: var(--metal); box-shadow: 0 0 0 3px #14110c; color: var(--on-gold); }
+#profile-name { font: 600 2.2rem/1.15 var(--num); }
+#profile-name.is-long { font-size: 1.5rem; }
+.pf-tile strong { font: 600 1.9rem/1 var(--num); font-variant-numeric: tabular-nums; }
+.pf-bars { font-size: 0.92rem; }
+.pf-bars .st-bar { background: var(--well); }
+.pf-bars .st-bar i { border-radius: 4px; background: var(--metal); }
+.pf-bars b { font: 600 1.2rem var(--num); }
+.set-row + .set-row { border-top: 1px solid var(--hair); }
+.set-row b { font-size: 1.02rem; font-weight: 500; }
+.set-value { font-size: 0.95rem; color: var(--muted); }
+.set-icon { width: 24px; height: 24px; background: var(--gold); -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+.set-arrow { width: 8px; height: 8px; margin-right: 3px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.set-row.is-danger b { color: #ff8a7a; }
+.set-row.is-danger .set-icon { background: #ff8a7a; }
+.set-row.is-person img { box-shadow: 0 0 0 1.5px #c99a3a; }
+.set-icon.is-stats { --i: var(--i-bars); }
+.set-icon.is-name { --i: var(--i-name); }
+.set-icon.is-mail { --i: var(--i-mail); }
+.set-icon.is-lock { --i: var(--i-lock); }
+.set-icon.is-google { --i: var(--i-google); }
+.set-icon.is-logout { --i: var(--i-logout); }
+.set-icon.is-trash { --i: var(--i-trash); }
+.set-icon.is-info { --i: var(--i-info); }
+.set-note, .fc-form label { font-size: 0.86rem; line-height: 1.4; color: var(--muted); }
+.fc-form .modal-content { padding: 20px; }
+.fc-form-text { margin: 0; font-size: 0.92rem; line-height: 1.45; color: var(--muted); }
+.fc-form-error { font-size: 0.9rem; color: #ff8a7a; }
+.fc-form.is-danger .fc-modal-ok { background: #b3392c !important; color: #fff !important; }
+.fc-form button:disabled { opacity: 0.5; }

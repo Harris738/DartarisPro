@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="CSS/cricket.css" />
     <link rel="stylesheet" href="CSS/friends.css" />
     <link rel="stylesheet" href="CSS/board.css" />
+    <link rel="stylesheet" href="CSS/profile.css" />
     <link rel="stylesheet" href="CSS/design.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#14100a" />
@@ -141,7 +142,8 @@
           Freunde<span id="friends-badge" hidden></span>
         </li>
         <li onclick="showView('view-board')">Mein Board</li>
-        <li onclick="showView('view-profile')">Profil</li>
+        <li onclick="showView('view-profile')">Mein Profil</li>
+        <li onclick="showView('view-settings')">Einstellungen</li>
       </ul>
     </div>
     <div id="view-counter" class="view">
@@ -666,7 +668,14 @@
 
       <div id="view-dashboard" class="view">
         <div class="dashboard-container">
-          <div class="dashboard-hero-card">
+          <div
+            class="dashboard-hero-card"
+            role="button"
+            tabindex="0"
+            aria-label="Mein Profil öffnen"
+            onclick="showView('view-profile')"
+            onkeydown="if (event.key === 'Enter') this.click()"
+          >
             <!-- Bühnenlicht -->
             <svg class="hero-light" viewBox="0 0 370 456" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
               <path d="M120 -10h30l-214 466h-30z" opacity="0.05" />
@@ -808,105 +817,41 @@
       </div>
 
       <div id="view-profile" class="view">
-        <h2><span>Profil Einstellungen</span></h2>
-        <div
-          style="
-            background: rgba(255, 255, 255, 0.05);
-            padding: 20px;
-            border-radius: 15px;
-            border: 1px solid #333;
-            text-align: center;
-          "
-        >
-          <div class="profile-pic-container">
-            <img
-              id="profile-img-preview"
-              class="profile-pic"
-              src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23222%22/%3E%3C/svg%3E"
-            />
-            <label for="profile-upload" class="profile-upload-label">+</label>
-            <input
-              type="file"
-              id="profile-upload"
-              accept="image/*"
-              style="display: none"
-              onchange="handleImageUpload(this)"
-            />
+        <div>
+          <div class="st-card pf-head">
+            <label class="pf-photo">
+              <!-- Die Dartscheibe kommt vom Dashboard, siehe profile-view.js -->
+              <div class="hero-board">
+                <img id="profile-img-preview" class="hero-profile-pic" alt="Profilbild" />
+              </div>
+              <span class="pf-camera">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.3" />
+                </svg>
+              </span>
+              <input
+                type="file"
+                id="profile-upload"
+                accept="image/*"
+                aria-label="Profilbild ändern"
+                onchange="handleImageUpload(this)"
+              />
+            </label>
+            <div class="pf-name">
+              <strong id="profile-name"></strong>
+              <span id="profile-balance" class="st-label"></span>
+            </div>
           </div>
-          <p
-            id="upload-status"
-            style="font-size: 0.7rem; color: var(--gold); margin-bottom: 20px"
-          >
-            Bild zum Ändern antippen
-          </p>
-
-          <label
-            style="
-              font-size: 0.7rem;
-              color: var(--gold);
-              display: block;
-              margin-bottom: 5px;
-              text-align: left;
-            "
-            >E-Mail-Adresse ändern</label
-          >
-          <input type="text" id="profile-email" placeholder="Neue E-Mail" />
-          <button
-            class="primary"
-            style="margin-bottom: 25px; padding: 10px"
-            onclick="updateUserEmail()"
-          >
-            E-Mail aktualisieren
-          </button>
-
-          <label
-            style="
-              font-size: 0.7rem;
-              color: var(--gold);
-              display: block;
-              margin-bottom: 5px;
-              text-align: left;
-            "
-            >Passwort ändern</label
-          >
-          <input
-            type="password"
-            id="profile-pass"
-            placeholder="Neues Passwort"
-          />
-          <button
-            class="primary"
-            style="padding: 10px"
-            onclick="updateUserPassword()"
-          >
-            Passwort aktualisieren
-          </button>
-          <p
-            id="profile-msg"
-            style="text-align: center; font-size: 0.8rem; margin-top: 15px"
-          ></p>
-          <hr
-            style="
-              border: 0;
-              border-top: 1px solid rgba(255, 255, 255, 0.1);
-              margin: 25px 0;
-            "
-          />
-
-          <button
-            class="btn-delete"
-            onclick="handleLogout()"
-            style="
-              width: 100%;
-              padding: 12px;
-              border-color: var(--danger);
-              color: var(--danger);
-              background: rgba(231, 76, 60, 0.05);
-            "
-          >
-            Abmelden
-          </button>
+          <div id="profile-content"></div>
         </div>
+      </div>
+
+      <div id="view-settings" class="view">
+        <div id="settings-content"></div>
+      </div>
+
+      <div id="view-account" class="view">
+        <div id="account-content"></div>
       </div>
 
       <div id="view-games" class="view">

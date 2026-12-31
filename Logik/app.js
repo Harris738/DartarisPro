@@ -12,6 +12,8 @@ import {
   openFriend,
 } from "./friends.js";
 import { startBoard, openBoard } from "./board.js";
+import { renderProfile } from "./profile-view.js";
+import { openSettings, openAccount } from "./account.js";
 import { hasActiveTraining, openTraining } from "./training-view.js";
 import {
   hasActiveCricket,
@@ -144,6 +146,9 @@ function renderMatchData() {
   if (document.getElementById("view-stats").classList.contains("active")) {
     updateStats(statsData());
   }
+  if (document.getElementById("view-profile").classList.contains("active")) {
+    renderProfile(statsData());
+  }
 }
 window.addEventListener("outboxchange", renderMatchData);
 
@@ -237,16 +242,12 @@ window.showView = function (viewId) {
   if (viewId === "counter-arena") window.resumeMatch?.();
   else window.pauseMatch?.();
 
-  if (viewId !== "view-profile") {
-    document.getElementById("profile-msg").innerText = "";
-    const uploadStatus = document.getElementById("upload-status");
-    uploadStatus.innerText = "Bild zum Ändern antippen";
-    uploadStatus.style.color = "var(--gold)";
-  }
-
   // --- DATEN FÜR STATISTIK LADEN ---
   if (viewId === "view-stats" && currentUser) openStats(statsData());
 
+  if (viewId === "view-profile" && currentUser) renderProfile(statsData());
+  if (viewId === "view-settings" && currentUser) openSettings();
+  if (viewId === "view-account" && currentUser) openAccount();
   if (viewId === "view-training") openTraining();
   if (viewId === "view-cricket") openCricket();
   if (viewId === "view-friends") openFriends();
@@ -277,6 +278,9 @@ window.showView = function (viewId) {
         '<span class="gold-part">Mein</span><span class="white-part">Board</span>',
       "view-profile":
         '<span class="gold-part">Mein</span><span class="white-part">Profil</span>',
+      "view-settings": '<span class="gold-part">Einstellungen</span>',
+      "view-account":
+        '<span class="gold-part">Mein</span><span class="white-part">Konto</span>',
       "view-event":
         '<span class="gold-part">Live</span><span class="white-part">Turnier</span>',
       "counter-arena":
@@ -297,6 +301,7 @@ window.showView = function (viewId) {
     "view-event",
     "view-counter",
     "view-friend",
+    "view-account",
   ].includes(viewId);
   const isPlaying = [
     "counter-arena",
@@ -367,6 +372,8 @@ window.goBack = () => {
     window.leaveSetup();
   } else if (activeView.id === "view-friend") {
     window.showView("view-friends");
+  } else if (activeView.id === "view-account") {
+    window.showView("view-settings");
   } else {
     window.showView("view-dashboard");
   }
