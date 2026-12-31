@@ -121,15 +121,14 @@ window.initDashboard = () => {
 // Alles, was von Matches und Rekorden abhängt
 function renderMatchData() {
   if (!currentUser) return;
-  document.getElementById("dash-best").innerText =
-    currentProfile().highFinish || "--";
-
   const averages = matchesForTotals(allMatches())
     .map((match) => match.finalAvg)
     .filter(Boolean);
   const total = averages.reduce((sum, avg) => sum + avg, 0);
   document.getElementById("dash-avg").innerText =
-    averages.length > 0 ? (total / averages.length).toFixed(2) : "--";
+    averages.length > 0
+      ? (total / averages.length).toFixed(2).replace(".", ",")
+      : "–";
 
   if (isFresh.profile && isFresh.matches) {
     const name = profile.username || currentUser.displayName || "Spieler";
@@ -160,7 +159,10 @@ function renderEvents() {
   const sorted = Object.entries(events).sort(
     ([, a], [, b]) => b.createdAt - a.createdAt,
   );
-  document.getElementById("dash-wins").innerText = sorted.length;
+  document.getElementById("dash-tournament-count").innerText =
+    sorted.length === 0
+      ? "Erstes Event anlegen"
+      : `${sorted.length} ${sorted.length === 1 ? "Event" : "Events"}`;
   document.getElementById("stat-total-events").innerText = sorted.length;
 
   if (sorted.length === 0) {

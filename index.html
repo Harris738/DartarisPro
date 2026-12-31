@@ -667,34 +667,52 @@
       <div id="view-dashboard" class="view">
         <div class="dashboard-container">
           <div class="dashboard-hero-card">
-            <div class="profile-glow-ring">
+            <!-- Bühnenlicht -->
+            <svg class="hero-light" viewBox="0 0 370 456" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+              <path d="M120 -10h30l-214 466h-30z" opacity="0.05" />
+              <path d="M190 -10h14l-214 466h-14z" opacity="0.08" />
+              <path d="M250 -10h46l-214 466h-46z" opacity="0.1" />
+              <path d="M318 -10h22l-214 466h-22z" opacity="0.16" />
+              <path d="M372 -10h70l-214 466h-70z" opacity="0.08" />
+              <path d="M460 -10h40l-214 466h-40z" opacity="0.07" />
+            </svg>
+
+            <!-- Profilbild in der Dartscheibe, jedes zweite Feld ist golden -->
+            <div class="hero-board">
+              <svg viewBox="-100 -100 200 200" aria-hidden="true">
+                <defs>
+                  <linearGradient id="hero-gold" gradientUnits="userSpaceOnUse" x1="-60" y1="-100" x2="60" y2="100">
+                    <stop stop-color="#fbeab0" />
+                    <stop offset="0.35" stop-color="#e3bd57" />
+                    <stop offset="0.7" stop-color="#b98529" />
+                    <stop offset="1" stop-color="#e2bd5c" />
+                  </linearGradient>
+                </defs>
+                <circle class="hb-base" r="99" />
+                <circle class="hb-gold" r="95" stroke-width="8" stroke-dasharray="28.05 31.64" stroke-dashoffset="-15.82" />
+                <circle class="hb-dark" r="82" stroke-width="16" stroke-dasharray="24.99 26.53" stroke-dashoffset="-13.27" />
+                <circle class="hb-light" r="82" stroke-width="16" stroke-dasharray="24.99 26.53" stroke-dashoffset="-39.03" />
+                <circle class="hb-gold" r="69" stroke-width="8" stroke-dasharray="20.38 22.98" stroke-dashoffset="-11.49" />
+                <circle class="hb-rim" r="99.3" />
+                <circle class="hb-wire" r="64" />
+              </svg>
               <img
                 id="dash-img"
                 src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22%23222%22/%3E%3C/svg%3E"
                 class="hero-profile-pic"
                 alt="Profilbild"
               />
-              <div class="pulse-ring"></div>
             </div>
 
-            <div class="hero-welcome-text">
-              <span class="welcome-label">Player Profile</span>
-              <h1 id="dash-username" class="fc-gold">Lade Profil...</h1>
-            </div>
-          </div>
-
-          <div class="stats-banner">
-            <div class="stat-box">
-              <span>Average</span>
-              <strong id="dash-avg">--</strong>
-            </div>
-            <div class="stat-box">
-              <span>Highest Out</span>
-              <strong id="dash-best">--</strong>
-            </div>
-            <div class="stat-box">
-              <span>Offene Events</span>
-              <strong id="dash-wins">0</strong>
+            <div class="hero-info">
+              <div class="hero-name">
+                <span class="welcome-label">Player Profile</span>
+                <h1 id="dash-username">Lade Profil...</h1>
+              </div>
+              <div class="hero-average">
+                <span class="welcome-label">Average</span>
+                <strong id="dash-avg">–</strong>
+              </div>
             </div>
           </div>
 
@@ -703,12 +721,12 @@
               class="action-tile main-tile"
               onclick="showView('view-games')"
             >
-              <div class="tile-icon">🎯</div>
+              <div class="tile-icon"></div>
               <div class="tile-content">
                 <h3 id="match-tile-title">Spiel starten</h3>
-                <p id="match-tile-text">X01 Counter & Training</p>
+                <p id="match-tile-text">X01, Cricket &amp; Training</p>
               </div>
-              <div class="tile-arrow">→</div>
+              <div class="tile-arrow"></div>
             </div>
 
             <div
@@ -716,21 +734,19 @@
               class="action-tile"
               onclick="showView('view-stats')"
             >
-              <div class="tile-icon">📊</div>
+              <div class="tile-icon"></div>
               <div class="tile-content">
                 <h3>Statistiken</h3>
-                <p>Deine Entwicklung ansehen</p>
+                <p>Entwicklung<span class="tile-more"> ansehen</span></p>
               </div>
-              <div class="tile-arrow">→</div>
             </div>
 
             <div id="btn-dashboard-tournaments" class="action-tile">
-              <div class="tile-icon">🏆</div>
+              <div class="tile-icon"></div>
               <div class="tile-content">
                 <h3>Turniere</h3>
-                <p id="dash-tournament-count">Deine Events verwalten</p>
+                <p id="dash-tournament-count">Events verwalten</p>
               </div>
-              <div class="tile-arrow">→</div>
             </div>
           </div>
         </div>

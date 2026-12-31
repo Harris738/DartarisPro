@@ -120,15 +120,13 @@ onAuthStateChanged(auth, (user) => {
     }
 
     //  Name aus Profil oder DB laden
-    const dashNameEl = document.getElementById("dash-username");
-    if (dashNameEl) {
-      dashNameEl.innerText =
-        readCache(user.uid, "profile")?.username || user.displayName || "User";
-    }
+    showName(
+      readCache(user.uid, "profile")?.username || user.displayName || "User",
+    );
 
     // Echtzeit-Update für den Namen aus der DB (falls geändert)
     onValue(ref(db, `users/${user.uid}/username`), (snap) => {
-      if (snap.exists() && dashNameEl) dashNameEl.innerText = snap.val();
+      if (snap.exists()) showName(snap.val());
     });
 
     //  Foto laden (Header & Dashboard), ohne Internet das zuletzt bekannte
@@ -151,6 +149,13 @@ onAuthStateChanged(auth, (user) => {
   if (window.showView) hideLoader();
   else window.addEventListener("load", hideLoader, { once: true });
 });
+
+// Name auf dem Dashboard, lange Namen kleiner
+function showName(name) {
+  const el = document.getElementById("dash-username");
+  el.innerText = name;
+  el.classList.toggle("is-long", el.innerText.length > 10);
+}
 
 function showPhoto(src) {
   ["profile-img-preview", "header-profile-img", "dash-img"].forEach((id) => {
