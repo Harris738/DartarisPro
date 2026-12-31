@@ -4,6 +4,14 @@ import { esc, toast, askConfirm } from "./ui.js";
 import { isOnline } from "./online.js";
 import { pendingEntries } from "./outbox.js";
 import { recordKey, getWinner, isPlayable } from "./tournament.js";
+import { t } from "./i18n.js";
+
+// In der Datenbank stehen diese Wörter immer deutsch
+const roundName = (name) => {
+  const [, word, number] = name.match(/^(Spieltag|Runde) (\d+)$/) || [];
+  return word ? t(`${word} {0}`, number) : t(name);
+};
+const playerName = (name) => (name === "FREILOS" ? t("FREILOS") : name);
 
 // Variable für das aktuell geöffnete Event (wird innerhalb dieser Datei genutzt)
 let currentId = null;
@@ -16,10 +24,10 @@ const reportError = (message) => (error) => {
   console.error(message, error);
   if (auth.currentUser) toast(message, "error");
 };
-const loadFailed = reportError("Turnier konnte nicht geladen werden.");
-const saveFailed = reportError("Turnier konnte nicht gespeichert werden.");
+const loadFailed = reportError(t("Turnier konnte nicht geladen werden."));
+const saveFailed = reportError(t("Turnier konnte nicht gespeichert werden."));
 
-function requireOnline(message = "Turniere brauchen eine Internetverbindung.") {
+function requireOnline(message = t("Turniere brauchen eine Internetverbindung.")) {
   if (!isOnline()) toast(message, "error");
   return isOnline();
 }
@@ -27,7 +35,7 @@ function requireOnline(message = "Turniere brauchen eine Internetverbindung.") {
 function warnIfDraw(m) {
   const s1 = parseInt(m.s1);
   if (!isNaN(s1) && s1 === parseInt(m.s2)) {
-    toast("Gleichstand: Hier braucht es einen Sieger.", "error");
+    toast(t("Gleichstand: Hier braucht es einen Sieger."), "error");
   }
 }
 
@@ -43,11 +51,11 @@ window.generateEvent = () => {
     .filter((s) => s !== "");
 
   if (!name || players.length < 2) {
-    return toast("Bitte Turniername und mindestens 2 Spieler eingeben.", "error");
+    return toast(t("Bitte Turniername und mindestens 2 Spieler eingeben."), "error");
   }
   const uniqueNames = new Set(players.map((p) => p.toLowerCase()));
   if (uniqueNames.size !== players.length) {
-    return toast("Jeder Spielername darf nur einmal vorkommen.", "error");
+    return toast(t("Jeder Spielername darf nur einmal vorkommen."), "error");
   }
 
   let eventData = {
@@ -146,9 +154,9 @@ window.toggleGroupOptions = () => {
 
 window.deleteEvent = async (id) => {
   if (!requireOnline()) return;
-  if (await askConfirm("Event wirklich löschen?", "Löschen", "Abbrechen")) {
+  if (await askConfirm(t("Event wirklich löschen?"), t("Löschen"), t("Abbrechen"))) {
     remove(ref(db, "all_events/" + id)).catch(
-      reportError("Turnier konnte nicht gelöscht werden."),
+      reportError(t("Turnier konnte nicht gelöscht werden.")),
     );
   }
 };
@@ -236,10 +244,10 @@ function playRow(path, m) {
     ({ tournament: t }) => t && t.eventId === currentId && t.path === path,
   )?.tournament;
   if (waiting) {
-    return `<div class="play-row">⏳ ${esc(waiting.s1)} : ${esc(waiting.s2)} wird eingetragen</div>`;
+    return `<div class="play-row">${t("⏳ {0} : {1} wird eingetragen", esc(waiting.s1), esc(waiting.s2))}</div>`;
   }
   if (!isPlayable(m)) return "";
-  return `<div class="play-row"><button type="button" class="play-btn" data-path="${esc(path)}" data-p1="${esc(m.p1)}" data-p2="${esc(m.p2)}">Spielen</button></div>`;
+  return `<div class="play-row"><button type="button" class="play-btn" data-path="${esc(path)}" data-p1="${esc(m.p1)}" data-p2="${esc(m.p2)}">${t("Spielen")}</button></div>`;
 }
 
 const eventView = document.getElementById("view-event");
@@ -335,7 +343,7 @@ function renderLeague(ev) {
 
       h += `<div class="day-section">
               <div class="day-header" onclick="toggleDay(${dIdx})">
-                <strong>${esc(day.round)}</strong>
+                <strong>${esc(roundName(day.round))}</strong>
                 <div style="display:flex; align-items:center; gap:10px;">
                   <span style="font-size:0.7rem; color:var(--gold); opacity:0.8;">${percent}%</span>
                   <span id="arrow-${dIdx}">${arrow}</span>
@@ -346,20 +354,20 @@ function renderLeague(ev) {
                   <div class="progress-bar-bg">
                     <div class="progress-bar-fill" style="width: ${percent}%"></div>
                   </div>
-                  <div class="progress-info">${completedMatches} / ${totalMatches} Spiele fertig</div>
+                  <div class="progress-info">${t("{0} / {1} Spiele fertig", completedMatches, totalMatches)}</div>
                 </div>
 
                 ${day.matches
                   .map(
                     (m, mIdx) => `
                   <div class="match-row">
-                    <div>${esc(m.p1)}</div>
+                    <div>${esc(playerName(m.p1))}</div>
                     <div class="score-box">
                       <input type="number" value="${esc(m.s1)}" oninput="updateScore(${dIdx}, ${mIdx}, 's1', this.value)">
                       :
                       <input type="number" value="${esc(m.s2)}" oninput="updateScore(${dIdx}, ${mIdx}, 's2', this.value)">
                     </div>
-                    <div>${esc(m.p2)}</div>
+                    <div>${esc(playerName(m.p2))}</div>
                   </div>
                   ${playRow(`days/${dIdx}/matches/${mIdx}`, m)}`,
                   )
@@ -373,7 +381,7 @@ function renderLeague(ev) {
 
   if (!ev.finals || !ev.finals.unlocked) {
     document.getElementById("schedule-content").innerHTML +=
-      `<button class="primary" onclick="unlockLeagueFinals()">Finalturnier starten</button>`;
+      `<button class="primary" onclick="unlockLeagueFinals()">${t("Finalturnier starten")}</button>`;
     document.getElementById("final-area").innerHTML = "";
   } else {
     renderFinalMatches(ev.finals);
@@ -417,7 +425,7 @@ window.toggleDay = (idx) => {
   document.getElementById(`arrow-${idx}`).textContent = isActive ? "▲" : "▼";
 };
 window.updateScore = (dIdx, mIdx, side, val) => {
-  if (!requireOnline("Offline: Ergebnis wurde nicht gespeichert.")) return;
+  if (!requireOnline(t("Offline: Ergebnis wurde nicht gespeichert."))) return;
   update(ref(db, `all_events/${currentId}/days/${dIdx}/matches/${mIdx}`), {
     [side]: val,
   }).catch(saveFailed);
@@ -438,7 +446,7 @@ window.updateScore = (dIdx, mIdx, side, val) => {
     );
     const info = document.querySelector(`#day-content-${dIdx} .progress-info`);
     if (container) container.style.width = percent + "%";
-    if (info) info.innerText = `${done} / ${total} Spiele fertig`;
+    if (info) info.innerText = t("{0} / {1} Spiele fertig", done, total);
 
     // 2. DIE %-ANZEIGE IM HEADER (Die kleine Zahl neben dem Pfeil)
     // Wir suchen den Header des aktuellen Spieltags
@@ -488,7 +496,7 @@ function renderFinalMatches(f) {
                     <span class="player-name right">${esc(f[key].p2)}</span>
                 </div>
                 ${playRow(`finals/${key}`, f[key])}
-                <div class="match-info-label">Halbfinale ${i + 1}</div>
+                <div class="match-info-label">${t("Halbfinale {0}", i + 1)}</div>
             </div>`,
     )
     .join("");
@@ -496,7 +504,7 @@ function renderFinalMatches(f) {
   document.getElementById("final-area").innerHTML = `
     <div class="finals-container">
         <div class="finals-header">
-            <span class="finals-title">Der Finaltag</span>
+            <span class="finals-title">${t("Der Finaltag")}</span>
         </div>
 
         <div class="finals-main-section">
@@ -514,7 +522,7 @@ function renderFinalMatches(f) {
                     <span class="player-name right" style="font-size: 1.3rem; color: var(--gold);">${esc(f.final.p2)}</span>
                 </div>
                 ${playRow("finals/final", f.final)}
-                <div class="match-info-label" style="font-size: 1rem;">Finale</div>
+                <div class="match-info-label" style="font-size: 1rem;">${t("Finale")}</div>
             </div>
 
         </div>
@@ -522,13 +530,13 @@ function renderFinalMatches(f) {
         <div style="text-align: center; margin-top: 30px;">
             <button style="color:var(--danger); background:none; border:1px solid var(--danger); padding: 8px 15px; border-radius: 8px; cursor:pointer; font-size:0.8rem; opacity: 0.7;" 
                     onclick="resetFinals()">
-                Finaltag abbrechen
+                ${t("Finaltag abbrechen")}
             </button>
         </div>
     </div>`;
 }
 window.updateF = (m, s, v) => {
-  if (!requireOnline("Offline: Ergebnis wurde nicht gespeichert.")) return;
+  if (!requireOnline(t("Offline: Ergebnis wurde nicht gespeichert."))) return;
   const finalsRef = ref(db, `all_events/${currentId}/finals`);
   update(ref(db, `all_events/${currentId}/finals/${m}`), { [s]: v })
     .then(() => get(finalsRef))
@@ -552,7 +560,7 @@ window.updateF = (m, s, v) => {
 };
 window.resetFinals = async () => {
   if (!requireOnline()) return;
-  if (await askConfirm("Finaltag wirklich abbrechen?")) {
+  if (await askConfirm(t("Finaltag wirklich abbrechen?"))) {
     // Referenz zum Firebase-Pfad
     const finalRef = ref(db, `all_events/${currentId}/finals`);
 
@@ -564,24 +572,24 @@ window.resetFinals = async () => {
       })
       .catch((error) => {
         console.error("Fehler:", error);
-        toast("Abbrechen fehlgeschlagen.", "error");
+        toast(t("Abbrechen fehlgeschlagen."), "error");
       });
   }
 };
 function renderKO(rounds) {
-  let h = `<h2 style="text-align:center; color:var(--gold);">Turnier-Baum</h2>`;
+  let h = `<h2 style="text-align:center; color:var(--gold);">${t("Turnier-Baum")}</h2>`;
   Object.keys(rounds)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     .forEach((r) => {
-      h += `<div class="section-title" style="text-align:center; color:var(--gold); font-weight:bold; text-transform:uppercase;">${r.replace("_", " ")}</div>`;
+      h += `<div class="section-title" style="text-align:center; color:var(--gold); font-weight:bold; text-transform:uppercase;">${esc(roundName(r.replace("_", " ")))}</div>`;
       rounds[r].forEach((m, i) => {
-        h += `<div class="match-row"><div>${esc(m.p1)}</div><div class="score-box"><input type="number" value="${esc(m.s1)}" oninput="updateKO('${r}', ${i}, 's1', this.value)">:<input type="number" value="${esc(m.s2)}" oninput="updateKO('${r}', ${i}, 's2', this.value)"></div><div>${esc(m.p2)}</div></div>${playRow(`koRounds/${r}/${i}`, m)}`;
+        h += `<div class="match-row"><div>${esc(playerName(m.p1))}</div><div class="score-box"><input type="number" value="${esc(m.s1)}" oninput="updateKO('${r}', ${i}, 's1', this.value)">:<input type="number" value="${esc(m.s2)}" oninput="updateKO('${r}', ${i}, 's2', this.value)"></div><div>${esc(playerName(m.p2))}</div></div>${playRow(`koRounds/${r}/${i}`, m)}`;
       });
     });
   document.getElementById("ko-container").innerHTML = h;
 }
 window.updateKO = (r, i, s, v) => {
-  if (!requireOnline("Offline: Ergebnis wurde nicht gespeichert.")) return;
+  if (!requireOnline(t("Offline: Ergebnis wurde nicht gespeichert."))) return;
   const roundsPath = `all_events/${currentId}/koRounds`;
   update(ref(db, `${roundsPath}/${r}/${i}`), { [s]: v })
     .then(() => get(ref(db, roundsPath)))
@@ -655,7 +663,7 @@ function updateOnlyStatsAndRecords(ev) {
 
   // 2. Tabelle rendern
   document.getElementById("league-table-area").innerHTML =
-    `<div class="table-wrapper"><table><thead><tr><th>#</th><th style="text-align:left">Spieler</th><th>SP.</th><th>+/-</th><th>PKT.</th></tr></thead><tbody>${stats.map((s, i) => `<tr><td class="rank-cell ${i < 4 ? "qualify" : ""}">${i + 1}</td><td style="text-align:left; font-weight:bold;">${esc(s.name)}</td><td>${s.sp}</td><td>${s.diff}</td><td><strong>${s.pkt}</strong></td></tr>`).join("")}</tbody></table></div>`;
+    `<div class="table-wrapper"><table><thead><tr><th>#</th><th style="text-align:left">${t("Spieler")}</th><th>${t("SP.")}</th><th>+/-</th><th>${t("PKT.")}</th></tr></thead><tbody>${stats.map((s, i) => `<tr><td class="rank-cell ${i < 4 ? "qualify" : ""}">${i + 1}</td><td style="text-align:left; font-weight:bold;">${esc(s.name)}</td><td>${s.sp}</td><td>${s.diff}</td><td><strong>${s.pkt}</strong></td></tr>`).join("")}</tbody></table></div>`;
 
   // 3. Bestleistungen (Records) rendern
   if (ev.mode === "league" || ev.mode === "groups") {

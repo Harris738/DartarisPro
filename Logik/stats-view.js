@@ -51,18 +51,19 @@ import {
   formCurve,
   headToHead,
 } from "./stats.js";
+import { t, decimal, shortDate } from "./i18n.js";
 
 const TABS = [
-  ["overview", "Übersicht"],
+  ["overview", t("Übersicht")],
   ["scoring", "Scoring"],
-  ["doubles", "Doppel"],
-  ["games", "Spiele"],
+  ["doubles", t("Doppel")],
+  ["games", t("Spiele")],
 ];
 const BOARD_TAB = ["board", "Board"]; // nur mit eigenem Board
 const PERIODS = [
-  [30, "30 Tage"],
-  [365, "12 Monate"],
-  [0, "Alle"],
+  [30, t("30 Tage")],
+  [365, t("12 Monate")],
+  [0, t("Alle")],
 ];
 const PAGE_SIZE = 10;
 const MIN_DOUBLE_ATTEMPTS = 10; // darunter wäre die Quote reiner Zufall
@@ -84,32 +85,26 @@ const container = document.getElementById("stats-content");
 const num = (value, digits = 1) =>
   value === null || value === undefined
     ? "–"
-    : value.toFixed(digits).replace(".", ",");
+    : decimal(value, digits);
 const percent = (part, total) => {
   if (!total) return "–";
   const value = (part / total) * 100;
-  return part > 0 && value < 1 ? "<1 %" : `${Math.round(value)} %`;
+  return part > 0 && value < 1 ? t("<1 %") : t("{0} %", Math.round(value));
 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const shortDate = (time) =>
-  new Date(time).toLocaleDateString("de-DE", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "2-digit",
-  });
 
 const modeName = (match) =>
   MODES.find((mode) => mode.id === matchMode(match)).label;
 const playerName = (name) =>
-  esc(name.replace(/^DartBot \(Lvl (\d+)\)$/, "DartBot Stufe $1"));
+  esc(name.replace(/^DartBot \(Lvl (\d+)\)$/, t("DartBot Stufe $1")));
 function opponentName(match) {
   if (isTraining(match)) return TRAININGS[match.mode].label;
-  if (isSoloCricket(match)) return "Cricket solo";
+  if (isSoloCricket(match)) return t("Cricket solo");
   const opponents = (match.players || []).slice(1);
   if (opponents.length) return opponents.map(playerName).join(", ");
   if (is170(match) || is121(match) || is27(match)) return modeName(match);
   // Ganz alte Matches haben ein Ergebnis, aber keinen Gegner gespeichert
-  return /\d+:\d+/.test(match.name || "") ? "Gegner unbekannt" : "Training";
+  return /\d+:\d+/.test(match.name || "") ? t("Gegner unbekannt") : "Training";
 }
 
 // --- BAUSTEINE ---
@@ -144,7 +139,7 @@ const hint = (text) => `<div class="st-card st-hint">${text}</div>`;
 
 const resultBadge = (match) =>
   hasResult(match)
-    ? `<span class="st-badge ${match.won ? "won" : "lost"}">${match.won ? "Gewonnen" : "Verloren"}</span>`
+    ? `<span class="st-badge ${match.won ? "won" : "lost"}">${match.won ? t("Gewonnen") : t("Verloren")}</span>`
     : "";
 
 // --- FORMKURVE ---
@@ -174,7 +169,7 @@ function chartScale() {
 
 function formChart() {
   if (curve.length < 2) {
-    return '<p class="st-label">Die Formkurve erscheint ab zwei Spielen.</p>';
+    return `<p class="st-label">${t("Die Formkurve erscheint ab zwei Spielen.")}</p>`;
   }
   const { min, max, step, x, y } = chartScale();
   let grid = "";
@@ -202,7 +197,7 @@ function formChart() {
   const last = curve[curve.length - 1];
   return `
     <svg id="stats-chart" viewBox="0 0 ${CHART.width} ${CHART.height}" role="img"
-      aria-label="Formkurve der letzten ${curve.length} Spiele, zuletzt ${curveText(last.value)}">
+      aria-label="${t("Formkurve der letzten {0} Spiele, zuletzt {1}", curve.length, curveText(last.value))}">
       <defs><linearGradient id="st-area-fill" gradientUnits="userSpaceOnUse" x1="0" x2="0"
         y1="${CHART.top}" y2="${CHART.height - CHART.bottom}"><stop offset="0"/><stop offset="1"/></linearGradient></defs>
       ${grid}${line(true)}${line(false)}${dots}
@@ -210,10 +205,10 @@ function formChart() {
     </svg>
     <div class="st-legend st-label">
       <span><i class="st-key-dot"></i>Match</span>
-      ${curve.some((p) => p.old) ? '<span><i class="st-key-dot old"></i>Alte Berechnung</span>' : ""}
-      <span><i class="st-key-line"></i>Schnitt aus 5</span>
+      ${curve.some((p) => p.old) ? `<span><i class="st-key-dot old"></i>${t("Alte Berechnung")}</span>` : ""}
+      <span><i class="st-key-line"></i>${t("Schnitt aus 5")}</span>
     </div>
-    <div id="stats-chart-info" class="st-label">Tippe auf die Kurve für einzelne Spiele</div>`;
+    <div id="stats-chart-info" class="st-label">${t("Tippe auf die Kurve für einzelne Spiele")}</div>`;
 }
 
 function showChartPoint(event) {
@@ -232,7 +227,7 @@ function showChartPoint(event) {
   marker.setAttribute("cy", y(point.value));
   marker.setAttribute("visibility", "visible");
   document.getElementById("stats-chart-info").textContent =
-    `${shortDate(point.createdAt)}: ${curveText(point.value)}, Schnitt ${signed(num(point.smooth))}`;
+    t("{0}: {1}, Schnitt {2}", shortDate(point.createdAt), curveText(point.value), signed(num(point.smooth)));
 }
 
 // --- BEREICHE ---
@@ -268,33 +263,33 @@ function overview(matches, modeMatches) {
   return `
     <div class="st-card">
       <div class="st-row">
-        <span class="st-label">3-Dart-Average</span>
+        <span class="st-label">${t("3-Dart-Average")}</span>
         ${
           trend === null
             ? ""
-            : `<span class="st-trend ${trend < 0 ? "down" : ""}">${trend < 0 ? "▼ −" : "▲ +"}${num(Math.abs(trend))} zum Zeitraum davor</span>`
+            : `<span class="st-trend ${trend < 0 ? "down" : ""}">${t("{0}{1} zum Zeitraum davor", trend < 0 ? "▼ −" : "▲ +", num(Math.abs(trend)))}</span>`
         }
       </div>
       <div class="st-hero">${num(stats.average)}</div>
       ${formChart()}
     </div>
     ${tiles([
-      ["Siegquote", percent(stats.wins, stats.results.length)],
+      [t("Siegquote"), percent(stats.wins, stats.results.length)],
       ["First 9", num(stats.first9)],
-      ["Doppel", attempts < MIN_DOUBLE_ATTEMPTS ? "–" : percent(hits, attempts)],
-      ["Bestes Leg", bestLeg],
+      [t("Doppel"), attempts < MIN_DOUBLE_ATTEMPTS ? "–" : percent(hits, attempts)],
+      [t("Bestes Leg"), bestLeg],
       ["High Finish", highFinish],
-      ["180er", stats.logged.length ? stats.count(180, 180) : "–"],
+      [t("180er"), stats.logged.length ? stats.count(180, 180) : "–"],
     ])}
     ${
       last.length
         ? `<div class="st-card st-row">
-      <span class="st-label">${last.length > 1 ? `Letzte ${last.length}` : "Letztes Spiel"}</span>
+      <span class="st-label">${last.length > 1 ? t("Letzte {0}", last.length) : t("Letztes Spiel")}</span>
       <span class="st-last">${last
         .map((m) =>
           m.won
-            ? '<span class="st-badge won" aria-label="Sieg">S</span>'
-            : '<span class="st-badge lost" aria-label="Niederlage">N</span>',
+            ? `<span class="st-badge won" aria-label="${t("Sieg")}">${t("S|Sieg")}</span>`
+            : `<span class="st-badge lost" aria-label="${t("Niederlage")}">${t("N|Niederlage")}</span>`,
         )
         .join("")}</span>
     </div>`
@@ -313,10 +308,10 @@ function trainingOverview(matches) {
   curveStep = 10;
   if (isClock) {
     curve = formCurve(matches, (m) => m.darts);
-    curveText = (value) => `${value} Darts`;
+    curveText = (value) => t("{0} Darts", value);
   } else {
     curve = formCurve(matches, (m) => (m.hits / m.darts) * 100);
-    curveText = (value) => `${num(value)} %`;
+    curveText = (value) => t("{0} %", num(value));
   }
   const best = stats.fields
     .filter((f) => f.hits && f.darts >= MIN_FIELD_DARTS)
@@ -324,21 +319,21 @@ function trainingOverview(matches) {
 
   return `
     <div class="st-card">
-      <div class="st-label">${isClock ? "Wenigste Darts" : "Trefferquote auf Doppel"}</div>
+      <div class="st-label">${isClock ? t("Wenigste Darts") : t("Trefferquote auf Doppel")}</div>
       <div class="st-hero">${isClock ? stats.fewestDarts : percent(stats.hits, stats.darts)}</div>
       ${formChart()}
     </div>
     ${tiles([
-      ["Durchgänge", stats.count],
+      [t("Durchgänge"), stats.count],
       isClock
-        ? ["Ø Darts", num(stats.darts / stats.count)]
-        : ["Bestwert", percent(stats.bestQuote, 1)],
+        ? [t("Ø Darts"), num(stats.darts / stats.count)]
+        : [t("Bestwert"), percent(stats.bestQuote, 1)],
       isClock
-        ? ["Trefferquote", percent(stats.hits, stats.darts)]
-        : ["Bestes Doppel", best ? label(best) : "–"],
+        ? [t("Trefferquote"), percent(stats.hits, stats.darts)]
+        : [t("Bestes Doppel"), best ? label(best) : "–"],
     ])}
     <div class="st-card">
-      <div class="st-label st-heading">Trefferquote pro ${isClock ? "Zahl" : "Doppel"}</div>
+      <div class="st-label st-heading">${isClock ? t("Trefferquote pro Zahl") : t("Trefferquote pro Doppel")}</div>
       ${fieldGrid(
         stats.fields.map((f) => ({
           label: label(f),
@@ -354,21 +349,21 @@ function overview170(matches) {
   const { hits, attempts } = stats.doubles;
   // NaN: ohne gewonnenes Leg erscheint das Spiel nicht in der Kurve
   curve = formCurve(matches, (m) => wonLegDarts(replayMatch(m)) ?? NaN);
-  curveText = (value) => `${num(value)} Darts pro Leg`;
+  curveText = (value) => t("{0} Darts pro Leg", num(value));
   curveStep = 10;
   return `
     <div class="st-card">
-      <div class="st-label">Wenigste Darts für ein Leg</div>
+      <div class="st-label">${t("Wenigste Darts für ein Leg")}</div>
       <div class="st-hero">${stats.bestLeg ?? "–"}</div>
       ${formChart()}
     </div>
     ${tiles([
       ["Legs", stats.legs.length],
-      ["Ø Darts pro Leg", num(stats.dartsPerLeg)],
-      ["Doppelquote", attempts < MIN_DOUBLE_ATTEMPTS ? "–" : percent(hits, attempts)],
+      [t("Ø Darts pro Leg"), num(stats.dartsPerLeg)],
+      [t("Doppelquote"), attempts < MIN_DOUBLE_ATTEMPTS ? "–" : percent(hits, attempts)],
       ["High Finish", stats.highFinish],
       ["Average", num(stats.average)],
-      ["Siege", stats.results.length ? `${stats.wins} von ${stats.results.length}` : "–"],
+      [t("Siege"), stats.results.length ? t("{0} von {1}", stats.wins, stats.results.length) : "–"],
     ])}`;
 }
 
@@ -381,17 +376,17 @@ function overview121(matches) {
   curveStep = 10;
   return `
     <div class="st-card">
-      <div class="st-label">Höchstes gechecktes Finish</div>
+      <div class="st-label">${t("Höchstes gechecktes Finish")}</div>
       <div class="st-hero">${stats.highCheck ?? "–"}</div>
       ${formChart()}
     </div>
     ${tiles([
-      ["Spiele", matches.length],
-      ["Checkquote", percent(stats.checks, stats.attempts)],
-      ["Ø Darts pro Check", num(stats.dartsPerCheck)],
-      ["Mit 3 Darts", stats.quickChecks],
-      ["Bestes Safehouse", stats.bestSafehouse],
-      ["Doppelquote", attempts < MIN_DOUBLE_ATTEMPTS ? "–" : percent(hits, attempts)],
+      [t("Spiele"), matches.length],
+      [t("Checkquote"), percent(stats.checks, stats.attempts)],
+      [t("Ø Darts pro Check"), num(stats.dartsPerCheck)],
+      [t("Mit 3 Darts"), stats.quickChecks],
+      [t("Bestes Safehouse"), stats.bestSafehouse],
+      [t("Doppelquote"), attempts < MIN_DOUBLE_ATTEMPTS ? "–" : percent(hits, attempts)],
     ])}`;
 }
 
@@ -404,26 +399,26 @@ function overview27(matches) {
     .filter((f) => f.hits && f.darts >= MIN_FIELD_DARTS)
     .sort((a, b) => share(b) - share(a))[0];
   curve = formCurve(matches, (m) => m.points);
-  curveText = (value) => `${signed(value)} Punkte`;
+  curveText = (value) => t("{0} Punkte", signed(value));
   curveStep = 10;
   return `
     <div class="st-card">
-      <div class="st-label">Höchste Punktzahl</div>
+      <div class="st-label">${t("Höchste Punktzahl")}</div>
       <div class="st-hero">${signed(stats.best)}</div>
       ${formChart()}
     </div>
     ${tiles([
-      ["Spiele", stats.count],
-      ["Ø Punkte", signed(Math.round(stats.average))],
-      ["Trefferquote", percent(stats.hits, stats.darts)],
+      [t("Spiele"), stats.count],
+      [t("Ø Punkte"), signed(Math.round(stats.average))],
+      [t("Trefferquote"), percent(stats.hits, stats.darts)],
       state.mode === "bob27-hard"
-        ? ["Bis Bull", `${stats.toBull} von ${stats.count}`]
-        : ["Im Plus", `${stats.positive} von ${stats.count}`],
-      ["Bestes Doppel", best ? doubleLabel(best.field) : "–"],
-      ["Siege", results.length ? `${results.filter((m) => m.won).length} von ${results.length}` : "–"],
+        ? [t("Bis Bull"), t("{0} von {1}", stats.toBull, stats.count)]
+        : [t("Im Plus"), t("{0} von {1}", stats.positive, stats.count)],
+      [t("Bestes Doppel"), best ? doubleLabel(best.field) : "–"],
+      [t("Siege"), results.length ? t("{0} von {1}", results.filter((m) => m.won).length, results.length) : "–"],
     ])}
     <div class="st-card">
-      <div class="st-label st-heading">Trefferquote pro Doppel</div>
+      <div class="st-label st-heading">${t("Trefferquote pro Doppel")}</div>
       ${fieldGrid(
         stats.fields.map((f) => ({
           label: doubleLabel(f.field),
@@ -438,17 +433,17 @@ function overview27(matches) {
 function soloCricketOverview(matches) {
   const stats = summarizeSoloCricket(matches);
   curve = formCurve(matches, dartsPerLeg);
-  curveText = (value) => `${num(value)} Darts pro Leg`;
+  curveText = (value) => t("{0} Darts pro Leg", num(value));
   curveStep = 10;
   return `
     <div class="st-card">
-      <div class="st-label">Wenigste Darts für ein Leg</div>
+      <div class="st-label">${t("Wenigste Darts für ein Leg")}</div>
       <div class="st-hero">${stats.bestLeg}</div>
       ${formChart()}
     </div>
     ${tiles([
       ["Legs", stats.legs],
-      ["Ø Darts pro Leg", num(stats.dartsPerLeg)],
+      [t("Ø Darts pro Leg"), num(stats.dartsPerLeg)],
       ["MPR", num(stats.mpr, 2)],
     ])}`;
 }
@@ -462,17 +457,17 @@ function cricketOverview(matches) {
 
   return `
     <div class="st-card">
-      <div class="st-label">MPR, Treffer pro Aufnahme</div>
+      <div class="st-label">${t("MPR, Treffer pro Aufnahme")}</div>
       <div class="st-hero">${num(stats.mpr, 2)}</div>
       ${formChart()}
     </div>
     ${tiles([
-      ["Siegquote", percent(stats.wins, stats.count)],
-      ["Spiele", stats.count],
-      ["Bester MPR", num(stats.bestMpr, 2)],
+      [t("Siegquote"), percent(stats.wins, stats.count)],
+      [t("Spiele"), stats.count],
+      [t("Bester MPR"), num(stats.bestMpr, 2)],
     ])}
     <div class="st-card">
-      <div class="st-label st-heading">Gewertete Treffer pro Zahl</div>
+      <div class="st-label st-heading">${t("Gewertete Treffer pro Zahl")}</div>
       ${fieldGrid(
         NUMBERS.map((n) => ({
           label: n === 25 ? "Bull" : n,
@@ -485,11 +480,11 @@ function cricketOverview(matches) {
 
 const basisNote = (stats, matches) =>
   stats.logged.length < matches.length
-    ? `<p class="stats-note">Aus ${stats.logged.length} von ${plural(matches.length, "Spiel", "Spielen")}. Bei älteren wurden die einzelnen Würfe noch nicht gespeichert.</p>`
+    ? `<p class="stats-note">${t("Aus {0} von {1}. Bei älteren wurden die einzelnen Würfe noch nicht gespeichert.", stats.logged.length, plural(matches.length, t("Spiel|n"), t("Spielen|n")))}</p>`
     : "";
 
 const NO_THROWS =
-  "Noch zu wenig Spiele. Dieser Bereich füllt sich mit jedem neuen Match, weil jetzt alle Würfe gespeichert werden.";
+  t("Noch zu wenig Spiele. Dieser Bereich füllt sich mit jedem neuen Match, weil jetzt alle Würfe gespeichert werden.");
 
 const SCORE_RANGES = [
   ["0–59", 0, 59],
@@ -511,10 +506,10 @@ function scoringTab(matches) {
   const most = Math.max(...counts.map(([, n]) => n), 1);
   return `
     <div class="st-card">
-      <div class="st-label">Aufnahmen ab 100</div>
+      <div class="st-label">${t("Aufnahmen ab 100")}</div>
       <div class="st-row">
         <div class="st-hero">${high}</div>
-        <div class="st-label st-right">${num(high / stats.legs.length)} pro Leg<br>bei ${plural(stats.legs.length, "Leg", "Legs")}</div>
+        <div class="st-label st-right">${t("{0} pro Leg", num(high / stats.legs.length))}<br>${t("bei {0}", plural(stats.legs.length, t("Leg|n"), t("Legs|n")))}</div>
       </div>
     </div>
     ${tiles([
@@ -523,13 +518,13 @@ function scoringTab(matches) {
       ["180", stats.count(180, 180)],
     ])}
     <div class="st-card">
-      <div class="st-label st-heading">Verteilung deiner ${total} Aufnahmen</div>
+      <div class="st-label st-heading">${t("Verteilung deiner {0} Aufnahmen", total)}</div>
       ${counts.map(([label, n]) => bar(label, `${n} · ${percent(n, total)}`, n / most)).join("")}
     </div>
     ${tiles([
-      ["Darts pro Leg", num(stats.dartsPerLeg)],
-      ["Höchste", stats.highScore],
-      ["Überworfen", percent(stats.busts, total)],
+      [t("Darts pro Leg"), num(stats.dartsPerLeg)],
+      [t("Höchste"), stats.highScore],
+      [t("Überworfen"), percent(stats.busts, total)],
     ])}
     ${basisNote(stats, matches)}`;
 }
@@ -540,43 +535,43 @@ function doublesTab(matches) {
   const { hits, attempts } = stats.doubles;
   const quote =
     attempts < MIN_DOUBLE_ATTEMPTS
-      ? `<p class="st-text">Noch zu wenig Würfe auf Doppel: ${attempts} von ${MIN_DOUBLE_ATTEMPTS}. Gezählt wird in neuen Spielen mit Double Out.</p>`
+      ? `<p class="st-text">${t("Noch zu wenig Würfe auf Doppel: {0} von {1}. Gezählt wird in neuen Spielen mit Double Out.", attempts, MIN_DOUBLE_ATTEMPTS)}</p>`
       : `<div class="st-row">
           <div class="st-hero">${percent(hits, attempts)}</div>
-          <div class="st-label st-right">${plural(hits, "Treffer", "Treffer")}<br>${attempts} Versuche</div>
+          <div class="st-label st-right">${hits} ${t("Treffer|n")}<br>${t("{0} Versuche", attempts)}</div>
         </div>
         <div class="st-bar"><i style="width:${((hits / attempts) * 100).toFixed(1)}%"></i></div>`;
   return `
     <div class="st-card">
-      <div class="st-label">Doppelquote</div>
+      <div class="st-label">${t("Doppelquote")}</div>
       ${quote}
     </div>
     <div class="st-card">
-      <div class="st-label st-heading">Genutzte Checkout-Chancen nach Rest</div>
+      <div class="st-label st-heading">${t("Genutzte Checkout-Chancen nach Rest")}</div>
       ${stats.checkouts
         .map((c) =>
           bar(
             `${c.min}–${c.max}`,
             c.chances
-              ? `${c.hits} von ${c.chances} · ${percent(c.hits, c.chances)}`
-              : "noch keine",
+              ? t("{0} von {1} · {2}", c.hits, c.chances, percent(c.hits, c.chances))
+              : t("noch keine"),
             c.chances ? c.hits / c.chances : 0,
           ),
         )
         .join("")}
     </div>
     <div class="st-card">
-      <div class="st-label st-heading">Höchste Finishes</div>
+      <div class="st-label st-heading">${t("Höchste Finishes")}</div>
       ${
         stats.finishes
           .slice(0, 3)
           .map(
             (v) =>
-              `<div class="st-row"><span class="st-number">${v.s}</span><span class="st-label">${v.match.players.length > 1 ? "gegen " : ""}${opponentName(v.match)} · ${shortDate(v.match.createdAt)}</span></div>`,
+              `<div class="st-row"><span class="st-number">${v.s}</span><span class="st-label">${v.match.players.length > 1 ? `${t("gegen")} ` : ""}${opponentName(v.match)} · ${shortDate(v.match.createdAt)}</span></div>`,
           )
-          .join("") || '<p class="st-text">Noch kein Checkout.</p>'
+          .join("") || `<p class="st-text">${t("Noch kein Checkout.")}</p>`
       }
-      ${stats.finishes.length ? `<div class="st-row st-divider st-label"><span>Ø Darts beim Checkout</span><span>${num(stats.checkoutDarts)}</span></div>` : ""}
+      ${stats.finishes.length ? `<div class="st-row st-divider st-label"><span>${t("Ø Darts beim Checkout")}</span><span>${num(stats.checkoutDarts)}</span></div>` : ""}
     </div>
     ${basisNote(stats, matches)}`;
 }
@@ -595,7 +590,7 @@ function gamesTab(matches) {
       results.length
         ? `<div class="st-card">
       <div class="st-row">
-        <span class="st-balance"><b>${wins}</b> gewonnen <b>${losses}</b> verloren</span>
+        <span class="st-balance"><b>${wins}</b> ${t("gewonnen")} <b>${losses}</b> ${t("verloren")}</span>
         <span class="st-label">${percent(wins, results.length)}</span>
       </div>
       <div class="st-split"><i class="won" style="flex:${wins}"></i><i class="lost" style="flex:${losses}"></i></div>
@@ -603,23 +598,23 @@ function gamesTab(matches) {
         : ""
     }
     ${visible.map(gameItem).join("")}
-    ${hidden > 0 ? `<button type="button" class="st-more" data-more>Mehr anzeigen (${hidden})</button>` : ""}
-    ${visible.some(isOldMatch) ? '<p class="stats-note">* Alte Berechnung ohne überworfene Aufnahmen. Zählt nicht mehr zum Average, sobald neue Spiele da sind.</p>' : ""}`;
+    ${hidden > 0 ? `<button type="button" class="st-more" data-more>${t("Mehr anzeigen ({0})", hidden)}</button>` : ""}
+    ${visible.some(isOldMatch) ? `<p class="stats-note">${t("* Alte Berechnung ohne überworfene Aufnahmen. Zählt nicht mehr zum Average, sobald neue Spiele da sind.")}</p>` : ""}`;
 }
 
 function gameItem(match) {
   const score = match.legsScore || match.name?.match(/\d+:\d+/)?.[0];
   let value; // die wichtigste Zahl des Spiels
-  if (isSoloCricket(match)) value = `<b>${match.darts} Darts</b>`;
+  if (isSoloCricket(match)) value = `<b>${t("{0} Darts", match.darts)}</b>`;
   else if (isCricket(match)) value = `MPR ${num(marksPerRound(match), 2)}`;
-  else if (match.mode === "atc") value = `<b>${match.darts} Darts</b>`;
+  else if (match.mode === "atc") value = `<b>${t("{0} Darts", match.darts)}</b>`;
   else if (match.mode === "doubles")
     value = `<b>${percent(match.hits, match.darts)}</b>`;
   else if (is121(match))
-    value = `<b>${match.highCheck ? `Finish ${match.highCheck}` : "Kein Check"}</b>`;
+    value = `<b>${match.highCheck ? `Finish ${match.highCheck}` : t("Kein Check")}</b>`;
   else if (is27(match)) {
     const { score, out, lastField } = playerStats27(replayMatch27(match).players[0]);
-    value = `<b>${out ? `Aus bei ${doubleLabel(lastField)}` : `${signed(score)} Punkte`}</b>`;
+    value = `<b>${out ? t("Aus bei {0}", doubleLabel(lastField)) : t("{0} Punkte", signed(score))}</b>`;
   } else value = `Ø ${num(match.finalAvg)}${isOldMatch(match) ? "*" : ""}`;
 
   let mode = matchMode(match);
@@ -639,7 +634,7 @@ function gameItem(match) {
           <span class="st-label">${score?.includes(":") && opponentName(match) !== "Training" ? `<b>${esc(score.replace(/:/g, " : "))}</b> · ` : ""}${facts.join(" · ")}</span>
           <span class="st-chevron" aria-hidden="true"></span>
         </div>
-        ${match.waiting ? '<div class="st-label">⏳ Wird übertragen, sobald du online bist</div>' : ""}
+        ${match.waiting ? `<div class="st-label">${t("⏳ Wird übertragen, sobald du online bist")}</div>` : ""}
       </summary>
       <div class="st-details">${isOpen ? gameDetails(match) : ""}</div>
     </details>`;
@@ -651,10 +646,10 @@ function gameDetails(match) {
   if (is27(match)) return details27(match);
   const balance = headToHead(data.matches, match);
   const balanceText = balance
-    ? `<p class="st-label">Gegen ${opponentName(match)} insgesamt: ${balance.wins} gewonnen, ${balance.losses} verloren</p>`
+    ? `<p class="st-label">${t("Gegen {0} insgesamt: {1} gewonnen, {2} verloren", opponentName(match), balance.wins, balance.losses)}</p>`
     : "";
   const eventText = match.tournament
-    ? `<p class="st-label">Turnier: ${esc(match.tournament)}</p>`
+    ? `<p class="st-label">${t("Turnier: {0}", esc(match.tournament))}</p>`
     : "";
   if (isCricket(match)) return balanceText + cricketDetails(match);
 
@@ -663,19 +658,19 @@ function gameDetails(match) {
     const values = [
       ["Average", num(match.finalAvg)],
       ["First 9", match.first9Avg > 0 ? num(match.first9Avg) : null],
-      ["Bestes Leg", match.bestLeg ? `${match.bestLeg} Darts` : null],
-      ["Höchste Aufnahme", match.highScore || null],
+      [t("Bestes Leg"), match.bestLeg ? t("{0} Darts", match.bestLeg) : null],
+      [t("Höchste Aufnahme"), match.highScore || null],
     ].filter(([, value]) => value);
     return `${eventText}${balanceText}
       <table>${values.map(([label, value]) => `<tr><td>${label}</td><td>${value}</td></tr>`).join("")}</table>
-      <p class="st-label">Die einzelnen Würfe wurden bei diesem Spiel noch nicht gespeichert.</p>`;
+      <p class="st-label">${t("Die einzelnen Würfe wurden bei diesem Spiel noch nicht gespeichert.")}</p>`;
   }
 
   const { players, legs } = replay;
   const heads =
     players.length === 2
-      ? ["Du", "Gegner"]
-      : ["Du", ...match.players.slice(1).map(playerName)];
+      ? [t("Du"), t("Gegner")]
+      : [t("Du"), ...match.players.slice(1).map(playerName)];
   const row = (label, value) =>
     `<tr><td>${label}</td>${players.map((p, i) => `<td>${value(p, i) ?? "–"}</td>`).join("")}</tr>`;
   const { hits, attempts } = doubles([match]);
@@ -686,14 +681,14 @@ function gameDetails(match) {
       <tr><th></th>${heads.slice(0, players.length).map((h) => `<th>${h}</th>`).join("")}</tr>
       ${row("Average", (p) => num(p.average))}
       ${row("First 9", (p) => num(p.first9))}
-      ${row("Doppelquote", (_, i) => (i === 0 && attempts ? `${percent(hits, attempts)} (${hits}/${attempts})` : null))}
-      ${row("Höchstes Finish", (p) => p.highFinish)}
-      ${row("Höchste Aufnahme", (p) => p.highScore)}
+      ${row(t("Doppelquote"), (_, i) => (i === 0 && attempts ? `${percent(hits, attempts)} (${hits}/${attempts})` : null))}
+      ${row(t("Höchstes Finish"), (p) => p.highFinish)}
+      ${row(t("Höchste Aufnahme"), (p) => p.highScore)}
       ${row("100+ / 140+ / 180", (p) => `${p.count(100, 139)} / ${p.count(140, 179)} / ${p.count(180, 180)}`)}
     </table>
     ${
       legs.length > MAX_OPEN_LEGS
-        ? `<details class="st-legs"><summary>Alle ${legs.length} Legs anzeigen</summary>${legList}</details>`
+        ? `<details class="st-legs"><summary>${t("Alle {0} Legs anzeigen", legs.length)}</summary>${legList}</details>`
         : legList
     }`;
 }
@@ -704,27 +699,27 @@ function details121(match) {
   const { hits, attempts } = hostStats121(match).doubles;
   const heads =
     players.length === 2
-      ? ["Du", "Gegner"]
-      : ["Du", ...match.players.slice(1).map(playerName)];
+      ? [t("Du"), t("Gegner")]
+      : [t("Du"), ...match.players.slice(1).map(playerName)];
   const row = (label, value) =>
     `<tr><td>${label}</td>${stats.map((s, i) => `<td>${value(s, i) ?? "–"}</td>`).join("")}</tr>`;
   const own = players[0].attempts;
   const list = own.map(attempt121).join("");
   const isDraw = players.length > 1 && !hasResult(match);
   return `
-    <p class="st-label">${match.dartsPerCheck} Darts pro Check · ${safehouseLabel(match.safehouseRule)} · ${roundsLabel(match.rounds)}${isDraw ? " · Unentschieden" : ""}</p>
+    <p class="st-label">${t("{0} Darts pro Check · {1} · {2}{3}", match.dartsPerCheck, safehouseLabel(match.safehouseRule), roundsLabel(match.rounds), isDraw ? ` ${t("· Unentschieden")}` : "")}</p>
     <table>
       <tr><th></th>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>
-      ${row("Höchstes Finish", (s) => s.highCheck)}
-      ${row("Checks", (s) => `${s.checks} von ${s.attempts}`)}
-      ${row("Checkquote", (s) => percent(s.checks, s.attempts))}
-      ${row("Ø Darts pro Check", (s) => num(s.dartsPerCheck))}
-      ${row("Mit 3 Darts", (s) => s.quickChecks)}
-      ${row("Doppelquote", (_, i) => (i === 0 && attempts ? `${percent(hits, attempts)} (${hits}/${attempts})` : null))}
+      ${row(t("Höchstes Finish"), (s) => s.highCheck)}
+      ${row(t("Checks"), (s) => t("{0} von {1}", s.checks, s.attempts))}
+      ${row(t("Checkquote"), (s) => percent(s.checks, s.attempts))}
+      ${row(t("Ø Darts pro Check"), (s) => num(s.dartsPerCheck))}
+      ${row(t("Mit 3 Darts"), (s) => s.quickChecks)}
+      ${row(t("Doppelquote"), (_, i) => (i === 0 && attempts ? `${percent(hits, attempts)} (${hits}/${attempts})` : null))}
     </table>
     ${
       own.length > MAX_OPEN_LEGS
-        ? `<details class="st-legs"><summary>Alle ${own.length} Runden anzeigen</summary>${list}</details>`
+        ? `<details class="st-legs"><summary>${t("Alle {0} Runden anzeigen", own.length)}</summary>${list}</details>`
         : list
     }`;
 }
@@ -735,8 +730,8 @@ function attempt121({ target, checked, darts, secured, visits }, index) {
   return `
     <div class="st-leg">
       <div class="st-row">
-        <span>Runde ${index + 1}: ${target} <span class="${checked ? "st-won" : "st-lost"}">${checked ? "gecheckt" : "nicht geschafft"}</span></span>
-        <span class="st-label">${checked ? `${darts} Darts${secured ? " · Safehouse" : ""}` : `${rest} Rest`}</span>
+        <span>${t("Runde {0}: {1}", index + 1, target)} <span class="${checked ? "st-won" : "st-lost"}">${checked ? t("gecheckt") : t("nicht geschafft")}</span></span>
+        <span class="st-label">${checked ? t("{0} Darts{1}", darts, secured ? " · Safehouse" : "") : t("{0} Rest", rest)}</span>
       </div>
       <div class="st-throws">
         ${visits.map((v, i) => `<span class="${checked && i === visits.length - 1 ? "finish" : !v.b && v.s >= 100 ? "high" : ""}">${v.b ? "Bust" : v.s}</span>`).join("")}
@@ -749,29 +744,29 @@ function details27(match) {
   const stats = players.map(playerStats27);
   const heads =
     players.length === 2
-      ? ["Du", "Gegner"]
-      : ["Du", ...match.players.slice(1).map(playerName)];
+      ? [t("Du"), t("Gegner")]
+      : [t("Du"), ...match.players.slice(1).map(playerName)];
   const row = (label, value) =>
     `<tr><td>${label}</td>${stats.map((s) => `<td>${value(s)}</td>`).join("")}</tr>`;
   const isDraw = players.length > 1 && !hasResult(match);
   return `
-    <p class="st-label">${modeName(match)}${isDraw ? " · Unentschieden" : ""}</p>
+    <p class="st-label">${modeName(match)}${isDraw ? ` ${t("· Unentschieden")}` : ""}</p>
     <table>
       <tr><th></th>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>
-      ${row("Punkte", (s) => signed(s.score))}
-      ${row("Trefferquote", (s) => percent(s.hits, s.darts))}
-      ${row("Treffer", (s) => `${s.hits} von ${s.darts}`)}
-      ${row("Bestes Doppel", (s) => (s.bestField ? doubleLabel(s.bestField) : "–"))}
-      ${row("Gekommen bis", (s) => doubleLabel(s.lastField))}
+      ${row(t("Punkte"), (s) => signed(s.score))}
+      ${row(t("Trefferquote"), (s) => percent(s.hits, s.darts))}
+      ${row(t("Treffer"), (s) => t("{0} von {1}", s.hits, s.darts))}
+      ${row(t("Bestes Doppel"), (s) => (s.bestField ? doubleLabel(s.bestField) : "–"))}
+      ${row(t("Gekommen bis"), (s) => doubleLabel(s.lastField))}
     </table>
-    <p class="st-label">Deine Treffer pro Feld</p>
+    <p class="st-label">${t("Deine Treffer pro Feld")}</p>
     ${sessionGrid("doubles", players[0].rounds.map((r) => r.hits))}`;
 }
 
 function trainingDetails(match) {
-  const heading = match.mode === "atc" ? "Darts pro Zahl" : "Treffer pro Feld";
+  const heading = match.mode === "atc" ? t("Darts pro Zahl") : t("Treffer pro Feld");
   return `
-    <p class="st-label">${match.hits} Treffer mit ${match.darts} Darts, Quote ${percent(match.hits, match.darts)}</p>
+    <p class="st-label">${t("{0} Treffer mit {1} Darts, Quote {2}", match.hits, match.darts, percent(match.hits, match.darts))}</p>
     ${match.log ? `<p class="st-label">${heading}</p>${sessionGrid(match.mode, [...match.log].map(Number))}` : ""}`;
 }
 
@@ -780,9 +775,9 @@ function cricketDetails(match) {
   if (!replay) return "";
   const { players, legs } = replay;
   const heads = [
-    "Du",
+    t("Du"),
     ...(players.length === 2
-      ? ["Gegner"]
+      ? [t("Gegner")]
       : match.players.slice(1).map(playerName)),
   ];
   const row = (label, value) =>
@@ -793,13 +788,13 @@ function cricketDetails(match) {
       if (players.length === 1) {
         return `
     <div class="st-leg st-row">
-      <span>Leg ${i + 1}</span><span class="st-label">${darts} Darts</span>
+      <span>Leg ${i + 1}</span><span class="st-label">${t("{0} Darts", darts)}</span>
     </div>`;
       }
       return `
     <div class="st-leg st-row">
-      <span>Leg ${i + 1} <span class="${won ? "st-won" : "st-lost"}">${won ? "gewonnen" : "verloren"}</span></span>
-      <span class="st-label">${scores.join(" : ")} Punkte</span>
+      <span>Leg ${i + 1} <span class="${won ? "st-won" : "st-lost"}">${won ? t("gewonnen") : t("verloren")}</span></span>
+      <span class="st-label">${t("{0} Punkte", scores.join(" : "))}</span>
     </div>`;
     })
     .join("");
@@ -807,7 +802,7 @@ function cricketDetails(match) {
     <table>
       <tr><th></th>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>
       ${row("MPR", (p) => num(marksPerRound(p), 2))}
-      ${row("Treffer", (p) => p.marks)}
+      ${row(t("Treffer|Cricket"), (p) => p.marks)}
       ${row("Darts", (p) => p.darts)}
       ${players.length > 1 ? NUMBERS.map((n) => row(n === 25 ? "Bull" : n, (p) => p.hits[n])).join("") : ""}
     </table>
@@ -824,8 +819,8 @@ function gameLeg(match, leg, index) {
   return `
     <div class="st-leg">
       <div class="st-row">
-        <span>Leg ${index + 1} <span class="${won ? "st-won" : "st-lost"}">${won ? "gewonnen" : "verloren"}</span></span>
-        <span class="st-label">${average === null ? "" : `Ø ${num(average)} · `}${won ? `${leg.darts} Darts` : `${rest} Rest`}</span>
+        <span>Leg ${index + 1} <span class="${won ? "st-won" : "st-lost"}">${won ? t("gewonnen") : t("verloren")}</span></span>
+        <span class="st-label">${average === null ? "" : `Ø ${num(average)} · `}${won ? t("{0} Darts", leg.darts) : t("{0} Rest", rest)}</span>
       </div>
       <div class="st-throws">
         ${own.map((v) => `<span class="${v.finish ? "finish" : !v.b && v.s >= 100 ? "high" : ""}">${v.b ? "Bust" : v.s}</span>`).join("")}
@@ -841,25 +836,25 @@ function recognitionCard({ total, right, wrong, missed, extra, mixups }) {
   if (!total) return "";
   // Mit einer Nachkommastelle, sonst wird aus wenigen Fehlern schnell 100 %
   const share =
-    right === total ? "100 %" : `${num(Math.min((right / total) * 100, 99.9))} %`;
+    t("{0} %", right === total ? 100 : num(Math.min((right / total) * 100, 99.9)));
   const row = (label, value) =>
     `<div class="st-row st-text"><span>${label}</span><b>${value}</b></div>`;
   return `
     <div class="st-card">
-      <div class="st-label">Erkennung</div>
-      <div class="st-number">${share} richtig</div>
-      ${row("Korrigiert", `${total - right} von ${plural(total, "Dart", "Darts")}`)}
-      ${row("Falsches Feld", wrong)}
-      ${row("Nicht erkannt", missed)}
-      ${row("Zu viel erkannt", extra)}
+      <div class="st-label">${t("Erkennung")}</div>
+      <div class="st-number">${t("{0} richtig", share)}</div>
+      ${row(t("Korrigiert"), t("{0} von {1}", total - right, plural(total, t("Dart|n"), t("Darts|n"))))}
+      ${row(t("Falsches Feld"), wrong)}
+      ${row(t("Nicht erkannt"), missed)}
+      ${row(t("Zu viel erkannt"), extra)}
       ${
         mixups.length
-          ? `<div class="st-label st-mixups">Häufigste Verwechslungen</div>
+          ? `<div class="st-label st-mixups">${t("Häufigste Verwechslungen")}</div>
       ${mixups
         .slice(0, 3)
         .map(({ seen, label, times }) => {
-          const name = (field) => (field === "0" ? "Daneben" : field);
-          return row(`${name(seen)} erkannt, war ${name(label)}`, `${times}-mal`);
+          const name = (field) => (field === "0" ? t("Daneben") : field);
+          return row(t("{0} erkannt, war {1}", name(seen), name(label)), t("{0}-mal", times));
         })
         .join("")}`
           : ""
@@ -874,22 +869,22 @@ function boardTab(matches) {
   return `
     <div class="st-card">
       <div class="st-row">
-        <span class="st-label">Wo deine Darts stecken</span>
-        <span class="st-label">${plural(stats.darts, "Dart", "Darts")}</span>
+        <span class="st-label">${t("Wo deine Darts stecken")}</span>
+        <span class="st-label">${plural(stats.darts, t("Dart|n"), t("Darts|n"))}</span>
       </div>
       <canvas id="stats-heatmap" width="660" height="660" role="img"
-        aria-label="Heatmap deiner Darts auf der Dartscheibe"></canvas>
-      <div class="st-scale st-label"><span>selten</span><i></i><span>oft</span></div>
+        aria-label="${t("Heatmap deiner Darts auf der Dartscheibe")}"></canvas>
+      <div class="st-scale st-label"><span>${t("selten")}</span><i></i><span>${t("oft")}</span></div>
     </div>
     ${tiles([
       ["Triple", percent(stats.trebles, stats.darts)],
-      ["Doppel", percent(stats.doubles, stats.darts)],
-      ["Daneben", percent(stats.misses, stats.darts)],
+      [t("Doppel"), percent(stats.doubles, stats.darts)],
+      [t("Daneben"), percent(stats.misses, stats.darts)],
     ])}
     ${
       top.length
         ? `<div class="st-card">
-      <div class="st-label st-heading">Häufigste Felder</div>
+      <div class="st-label st-heading">${t("Häufigste Felder")}</div>
       ${top.map(([field, times]) => bar(field, times, times / top[0][1])).join("")}
     </div>`
         : ""
@@ -936,16 +931,16 @@ function render() {
   if (data.matches.length === 0) {
     content = hint(
       data.loaded
-        ? "Noch keine Spiele aufgezeichnet."
-        : "Noch keine Daten auf diesem Gerät.",
+        ? t("Noch keine Spiele aufgezeichnet.")
+        : t("Noch keine Daten auf diesem Gerät."),
     );
   } else if (isBoardTab && modeMatches.length === 0) {
     content = hint(
-      "Spiele ein X01-Match mit der Eingabe „Board“. Danach siehst du hier, wo deine Darts stecken.",
+      t("Spiele ein X01-Match mit der Eingabe „Board“. Danach siehst du hier, wo deine Darts stecken."),
     );
   } else if (matches.length === 0) {
     content = hint(
-      `Keine Spiele${isBoardTab ? " mit dem Board" : isGames ? "" : ` „${esc(modes.find((m) => m.id === activeMode).label)}“`}${state.days ? " in diesem Zeitraum" : ""}.`,
+      t("Keine Spiele{0}{1}.", isBoardTab ? ` ${t("mit dem Board")}` : isGames ? "" : ` ${t("„{0}“", esc(modes.find((m) => m.id === activeMode).label))}`, state.days ? ` ${t("in diesem Zeitraum")}` : ""),
     );
   } else if (state.tab === "overview") {
     if (activeMode === "cricket") content = cricketOverview(matches);
@@ -973,7 +968,7 @@ function render() {
       ${
         isGames || isBoardTab
           ? ""
-          : `<select id="stats-mode" aria-label="Spielmodus">
+          : `<select id="stats-mode" aria-label="${t("Spielmodus")}">
         ${modes.map(({ id, label }) => `<option value="${esc(id)}" ${id === activeMode ? "selected" : ""}>${esc(label)}</option>`).join("")}
       </select>`
       }

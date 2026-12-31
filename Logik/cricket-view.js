@@ -19,6 +19,7 @@ import {
   cricketEntry,
   marksPerRound,
 } from "./cricket.js";
+import { t, decimal } from "./i18n.js";
 
 const container = document.getElementById("cricket-content");
 const storageKey = (uid) => `fc_cricket_${uid}`;
@@ -97,7 +98,7 @@ const MARKS = [
   '<path d="M7.5 16.5l9-9M7.5 7.5l9 9" /><circle cx="12" cy="12" r="10" />',
 ];
 const markCell = (marks) =>
-  `<td>${marks ? `<svg viewBox="0 0 24 24" role="img" aria-label="${marks === 3 ? "zu" : `${marks} Treffer`}" class="${marks === 3 ? "closed" : ""}">${MARKS[marks]}</svg>` : ""}</td>`;
+  `<td>${marks ? `<svg viewBox="0 0 24 24" role="img" aria-label="${marks === 3 ? "zu" : t("{0} Treffer", marks)}" class="${marks === 3 ? "closed" : ""}">${MARKS[marks]}</svg>` : ""}</td>`;
 
 // Zu zweit stehen die Zahlen in der Mitte, sonst links. dead: bei allen zu
 function boardTable(players) {
@@ -126,7 +127,7 @@ function render() {
   container.innerHTML = `
     <div class="ck-head">
       <h2 class="tr-title">Cricket</h2>
-      <button type="button" data-undo aria-label="Rückgängig" ${log.length ? "" : "disabled"}>↩</button>
+      <button type="button" data-undo aria-label="${t("Rückgängig")}" ${log.length ? "" : "disabled"}>↩</button>
     </div>
     <div class="ck-scores count-${count}">
       ${players
@@ -142,7 +143,7 @@ function render() {
     </div>
     <div class="st-card ck-table">${boardTable(players)}</div>
     <div class="ck-turn st-label">
-      <span class="ck-name"><b>${esc(nameOf(config, active))}</b>${botTurn ? " wirft" : ""} · Dart ${dartNumber} von 3</span>
+      <span class="ck-name"><b>${esc(nameOf(config, active))}</b>${t("{0} · Dart {1} von 3", botTurn ? ` ${t("wirft")}` : "", dartNumber)}</span>
       <span class="ck-darts">${
         visit
           ? `${visit.done ? `<i>${esc(nameOf(config, visit.player))}</i>` : ""}${visit.darts.map((d) => `<span>${dartLabel(d)}</span>`).join("")}`
@@ -151,7 +152,7 @@ function render() {
     </div>
     <fieldset class="ck-input" ${botTurn ? "disabled" : ""}>
     <div class="ck-buttons three">
-      ${["Single", "Doppel", "Triple"]
+      ${["Single", t("Doppel|Feld"), "Triple"]
         .map(
           (label, i) =>
             `<button type="button" data-multiplier="${i + 1}" aria-pressed="${multiplier === i + 1}">${label}</button>`,
@@ -165,7 +166,7 @@ function render() {
       ${numberButton("SB", 25, 1)}
       ${numberButton("Bull", 25, 2)}
     </div>
-    <button type="button" class="ck-miss" data-miss>Daneben</button>
+    <button type="button" class="ck-miss" data-miss>${t("Daneben")}</button>
     </fieldset>`;
 }
 
@@ -175,21 +176,21 @@ function renderResult(config, log) {
   container.innerHTML = `
     <h2 class="tr-title">Cricket</h2>
     <div class="st-card tr-center">
-      <div class="st-label">${solo ? "Alles zu mit" : "Gewonnen hat"}</div>
+      <div class="st-label">${solo ? t("Alles zu mit") : t("Gewonnen hat")}</div>
       <div class="ck-winner">${solo ? plural(players[0].darts, "Dart") : esc(nameOf(config, winner))}</div>
       <div class="st-label">${solo ? plural(legs.length, "Leg") : `${players.map((p) => p.legs).join(" : ")} Legs`}</div>
     </div>
     <div class="st-card">
       <table class="ck-result">
-        <tr><th>Spieler</th><th>Legs</th><th>MPR</th></tr>
+        <tr><th>${t("Spieler")}</th><th>Legs</th><th>MPR</th></tr>
         ${players
           .map(
             (p, i) =>
-              `<tr><td class="ck-name">${esc(nameOf(config, i))}</td><td>${p.legs}</td><td>${marksPerRound(p).toFixed(2).replace(".", ",")}</td></tr>`,
+              `<tr><td class="ck-name">${esc(nameOf(config, i))}</td><td>${p.legs}</td><td>${decimal(marksPerRound(p), 2)}</td></tr>`,
           )
           .join("")}
       </table>
-      <p class="st-label">MPR: Treffer pro Aufnahme mit drei Darts</p>
+      <p class="st-label">${t("MPR: Treffer pro Aufnahme mit drei Darts")}</p>
     </div>
     <div class="st-card">
       ${legs
@@ -200,8 +201,8 @@ function renderResult(config, log) {
         .join("")}
     </div>
     <div class="tr-buttons two">
-      <button type="button" data-close>Fertig</button>
-      <button type="button" data-again class="gold">${solo ? "Nochmal" : "Revanche"}</button>
+      <button type="button" data-close>${t("Fertig")}</button>
+      <button type="button" data-again class="gold">${solo ? t("Nochmal") : t("Revanche")}</button>
     </div>`;
 }
 
@@ -254,8 +255,8 @@ function throwDart(code) {
     const leg = legs.at(-1);
     toast(
       players.length === 1
-        ? `Leg geschafft mit ${plural(leg.darts, "Dart")}!`
-        : `Leg für ${nameOf(session.config, leg.winner)}!`,
+        ? t("Leg geschafft mit {0}!", plural(leg.darts, "Dart"))
+        : t("Leg für {0}!", nameOf(session.config, leg.winner)),
     );
     announce("game_shot_leg.mp3", "Game shot, and the leg!");
   }
@@ -295,9 +296,9 @@ export async function abortCricket() {
   if (loadSession()?.log.length) {
     clearTimeout(botTimeout); // der DartBot wartet, solange gefragt wird
     const confirmed = await askConfirm(
-      "Match abbrechen? Der Spielstand geht verloren.",
-      "Match abbrechen",
-      "Weiterspielen",
+      t("Match abbrechen? Der Spielstand geht verloren."),
+      t("Match abbrechen"),
+      t("Weiterspielen"),
     );
     if (!confirmed) return scheduleBot();
   }

@@ -4,6 +4,7 @@ import { auth, db, ref, push, set, get, update } from "./config.js";
 import { isOnline, isConnected, onConnectionChange } from "./online.js";
 import { toast } from "./ui.js";
 import { resultChanges } from "./tournament.js";
+import { t } from "./i18n.js";
 
 const storageKey = (uid) => `fc_outbox_${uid}`;
 let sending = false;
@@ -68,7 +69,7 @@ async function sendTournamentResult(id, result) {
   const changes = event && resultChanges(event, id, result);
   if (!changes) {
     toast(
-      `${result.p1} – ${result.p2} ${result.s1}:${result.s2} passt nicht mehr zum Turnier und wurde nicht eingetragen.`,
+      t("{0} – {1} {2}:{3} passt nicht mehr zum Turnier und wurde nicht eingetragen.", result.p1, result.p2, result.s1, result.s2),
       "error",
     );
   } else if (Object.keys(changes).length > 0) {
@@ -79,7 +80,7 @@ async function sendTournamentResult(id, result) {
 function reportSendError(error) {
   console.error("Übertragen fehlgeschlagen:", error);
   if (auth.currentUser && isOnline()) {
-    toast("Match konnte noch nicht übertragen werden.", "error");
+    toast(t("Match konnte noch nicht übertragen werden."), "error");
   }
 }
 
@@ -128,7 +129,7 @@ export function queueMatch(
     return;
   }
   if (!isOnline()) {
-    toast("Offline: Match ist gesichert und wird später übertragen.");
+    toast(t("Offline: Match ist gesichert und wird später übertragen."));
   }
   sendPending(uid);
 }

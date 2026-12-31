@@ -2,6 +2,8 @@
 // Reine Regeln ohne Oberfläche und Datenbank. Ein Durchgang ist eine Liste von
 // Eingaben (log), der Stand wird daraus jedes Mal neu berechnet.
 
+import { t } from "./i18n.js";
+
 // 1 bis 20, danach Bull (25)
 export const FIELDS = [...Array.from({ length: 20 }, (_, i) => i + 1), 25];
 
@@ -9,7 +11,7 @@ export const FIELDS = [...Array.from({ length: 20 }, (_, i) => i + 1), 25];
 // doubles: eine Eingabe pro Feld, Zahl der Treffer mit drei Darts
 export const TRAININGS = {
   atc: { label: "Around the Clock" },
-  doubles: { label: "Doppeltraining" },
+  doubles: { label: t("Doppeltraining") },
 };
 
 export const isTraining = (match) => match.mode in TRAININGS;

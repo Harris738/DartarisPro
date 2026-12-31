@@ -3,6 +3,7 @@
 // besteht ein Spiel aus Einstellungen (config) und allen Aufnahmen (log).
 // config: { players, dartsPerCheck, safehouseRule, rounds } (rounds 0 = unendlich)
 import { minFinishDarts, decodeLog } from "./game.js";
+import { t } from "./i18n.js";
 
 const START = 121;
 const END = 170;
@@ -13,17 +14,17 @@ export const SAFEHOUSE_RULES = [
   {
     id: "three",
     label: "After Check with 3 Darts",
-    text: "Nur ein Finish mit höchstens 3 Darts wird gesichert",
+    text: t("Nur ein Finish mit höchstens 3 Darts wird gesichert"),
   },
   {
     id: "each",
     label: "After each Check",
-    text: "Jedes gecheckte Finish wird gesichert",
+    text: t("Jedes gecheckte Finish wird gesichert"),
   },
   {
     id: "start",
     label: "Back to the Start",
-    text: "Nicht geschafft: zurück auf 121",
+    text: t("Nicht geschafft: zurück auf 121"),
   },
 ];
 

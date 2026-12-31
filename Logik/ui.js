@@ -1,5 +1,7 @@
 // Gemeinsame Helfer für die Oberfläche
 
+import { t } from "./i18n.js";
+
 // Neutrales Profilbild, falls noch keines hochgeladen wurde
 export const DEFAULT_AVATAR =
   "data:image/svg+xml," +
@@ -60,7 +62,7 @@ export function askForm({ title, text, fields, okLabel, isDanger, onSubmit }) {
           .join("")}
         <p class="fc-form-error" role="alert"></p>
         <div class="fc-confirm-actions">
-          <button type="button" class="fc-modal-cancel">Abbrechen</button>
+          <button type="button" class="fc-modal-cancel">${t("Abbrechen")}</button>
           <button type="submit" class="fc-modal-ok">${esc(okLabel)}</button>
         </div>
       </form>`;
@@ -91,7 +93,7 @@ export function askForm({ title, text, fields, okLabel, isDanger, onSubmit }) {
 }
 
 // Rückfrage im App-Design. Liefert true oder false.
-export function askConfirm(message, okLabel = "Ja", cancelLabel = "Nein") {
+export function askConfirm(message, okLabel = t("Ja"), cancelLabel = t("Nein")) {
   return new Promise((resolve) => {
     const overlay = document.createElement("div");
     overlay.className = "modal-overlay fc-confirm";

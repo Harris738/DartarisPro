@@ -14,9 +14,14 @@ import {
 import { esc, toast, askForm } from "./ui.js";
 import { isOnline } from "./online.js";
 import { appVersion } from "./pwa.js";
+import { t, LANGUAGE, setLanguage } from "./i18n.js";
 
 const MAX_NAME = 30;
 const MIN_PASSWORD = 6;
+const LANGUAGES = [
+  ["de", "Deutsch"],
+  ["en", "English"],
+];
 const CHUNK = 200; // so viele Einträge löscht eine Anfrage
 
 const settings = document.getElementById("settings-content");
@@ -29,29 +34,29 @@ const shownName = () => document.getElementById("dash-username").innerText;
 
 function requireOnline() {
   if (isOnline()) return true;
-  toast("Dafür brauchst du eine Internetverbindung.", "error");
+  toast(t("Dafür brauchst du eine Internetverbindung."), "error");
   return false;
 }
 
 // Verständliche Meldungen zu den Fehlern von Firebase
 const ERRORS = {
-  "auth/wrong-password": "Das Passwort stimmt nicht.",
-  "auth/invalid-credential": "Das Passwort stimmt nicht.",
-  "auth/invalid-login-credentials": "Das Passwort stimmt nicht.",
-  "auth/invalid-email": "Das ist keine gültige E-Mail-Adresse.",
-  "auth/invalid-new-email": "Das ist keine gültige E-Mail-Adresse.",
-  "auth/email-already-in-use": "Diese E-Mail-Adresse wird schon verwendet.",
-  "auth/weak-password": "Das neue Passwort ist zu einfach.",
-  "auth/too-many-requests": "Zu viele Versuche. Warte ein paar Minuten.",
-  "auth/network-request-failed": "Keine Verbindung. Versuche es noch einmal.",
-  "auth/popup-closed-by-user": "Die Anmeldung bei Google wurde abgebrochen.",
-  "auth/cancelled-popup-request": "Die Anmeldung bei Google wurde abgebrochen.",
-  "auth/popup-blocked": "Das Fenster von Google wurde blockiert.",
-  "auth/user-mismatch": "Das ist ein anderes Google-Konto.",
+  "auth/wrong-password": t("Das Passwort stimmt nicht."),
+  "auth/invalid-credential": t("Das Passwort stimmt nicht."),
+  "auth/invalid-login-credentials": t("Das Passwort stimmt nicht."),
+  "auth/invalid-email": t("Das ist keine gültige E-Mail-Adresse."),
+  "auth/invalid-new-email": t("Das ist keine gültige E-Mail-Adresse."),
+  "auth/email-already-in-use": t("Diese E-Mail-Adresse wird schon verwendet."),
+  "auth/weak-password": t("Das neue Passwort ist zu einfach."),
+  "auth/too-many-requests": t("Zu viele Versuche. Warte ein paar Minuten."),
+  "auth/network-request-failed": t("Keine Verbindung. Versuche es noch einmal."),
+  "auth/popup-closed-by-user": t("Die Anmeldung bei Google wurde abgebrochen."),
+  "auth/cancelled-popup-request": t("Die Anmeldung bei Google wurde abgebrochen."),
+  "auth/popup-blocked": t("Das Fenster von Google wurde blockiert."),
+  "auth/user-mismatch": t("Das ist ein anderes Google-Konto."),
 };
 function errorText(error) {
   console.error("Konto:", error);
-  return ERRORS[error.code] || "Das hat nicht geklappt. Versuche es noch einmal.";
+  return ERRORS[error.code] || t("Das hat nicht geklappt. Versuche es noch einmal.");
 }
 
 // Firebase verlangt vor heiklen Änderungen eine frische Anmeldung
@@ -77,13 +82,20 @@ const list = (...rows) => `<div class="st-card set-list">${rows.join("")}</div>`
 export async function openSettings() {
   const { email } = auth.currentUser;
   settings.innerHTML = `
-    <h3>Konto</h3>
+    <h3>${t("Konto")}</h3>
     <div class="st-card set-list">
       <button type="button" class="set-row is-person" onclick="showView('view-account')">
         <img alt="" />
         <span class="set-text"><b>${esc(shownName())}</b><span class="st-label">${esc(email)}</span></span>
         <i class="set-arrow"></i>
       </button>
+    </div>
+    <h3>${t("Sprache")}</h3>
+    <div class="st-seg set-language" role="group" aria-label="${t("Sprache")}">
+      ${LANGUAGES.map(
+        ([id, label]) =>
+          `<button type="button" lang="${id}" data-language="${id}" aria-pressed="${id === LANGUAGE}">${label}</button>`,
+      ).join("")}
     </div>
     <div id="settings-version"></div>`;
   settings.querySelector("img").src =
@@ -92,7 +104,7 @@ export async function openSettings() {
   const version = await appVersion();
   const box = document.getElementById("settings-version");
   if (version && box) {
-    box.innerHTML = `<h3>Über</h3>${list(row({ icon: "info", title: "Version", value: version }))}`;
+    box.innerHTML = `<h3>${t("Über")}</h3>${list(row({ icon: "info", title: "Version", value: version }))}`;
   }
 }
 
@@ -100,41 +112,41 @@ export function openAccount() {
   const { email } = auth.currentUser;
   const withPassword = hasPassword();
   account.innerHTML = `
-    <h3>Meine Daten</h3>
+    <h3>${t("Meine Daten")}</h3>
     ${list(
       row({ action: "name", icon: "name", title: "Name", value: shownName() }),
-      row({ action: withPassword && "email", icon: "mail", title: "E-Mail", detail: email }),
+      row({ action: withPassword && "email", icon: "mail", title: t("E-Mail"), detail: email }),
     )}
-    <h3>Anmeldung</h3>
+    <h3>${t("Anmeldung")}</h3>
     ${list(
       withPassword
-        ? row({ action: "password", icon: "lock", title: "Passwort", value: "••••••••" })
+        ? row({ action: "password", icon: "lock", title: t("Passwort"), value: "••••••••" })
         : "",
       hasProvider("google.com")
         ? row({
             icon: "google",
-            title: "Mit Google angemeldet",
-            detail: withPassword ? "" : "Passwort und E-Mail verwaltest du bei Google",
+            title: t("Mit Google angemeldet"),
+            detail: withPassword ? "" : t("Passwort und E-Mail verwaltest du bei Google"),
           })
         : "",
     )}
     <div class="set-gap"></div>
-    ${list(row({ action: "logout", icon: "logout", title: "Abmelden" }))}
-    ${list(row({ action: "remove", icon: "trash", title: "Konto löschen", type: "is-danger" }))}
-    <p class="set-note">Beim Löschen verschwinden Profil, Statistiken, Turniere und Freunde für immer.</p>`;
+    ${list(row({ action: "logout", icon: "logout", title: t("Abmelden") }))}
+    ${list(row({ action: "remove", icon: "trash", title: t("Konto löschen"), type: "is-danger" }))}
+    <p class="set-note">${t("Beim Löschen verschwinden Profil, Statistiken, Turniere und Freunde für immer.")}</p>`;
 }
 
 // --- NAME, E-MAIL, PASSWORT ---
 async function changeName() {
   const done = await askForm({
-    title: "Name ändern",
+    title: t("Name ändern"),
     fields: [
-      { name: "name", label: "Dein Name", value: shownName(), max: MAX_NAME, autocomplete: "nickname" },
+      { name: "name", label: t("Dein Name"), value: shownName(), max: MAX_NAME, autocomplete: "nickname" },
     ],
-    okLabel: "Speichern",
+    okLabel: t("Speichern"),
     onSubmit: async ({ name }) => {
       const value = name.trim();
-      if (!value) return "Bitte gib einen Namen ein.";
+      if (!value) return t("Bitte gib einen Namen ein.");
       const user = auth.currentUser;
       try {
         await set(ref(db, `users/${user.uid}/username`), value);
@@ -145,12 +157,12 @@ async function changeName() {
       document.getElementById("stat-active-user").textContent = value;
     },
   });
-  if (done) toast("Name gespeichert!");
+  if (done) toast(t("Name gespeichert!"));
 }
 
 const currentPassword = {
   name: "password",
-  label: "Aktuelles Passwort",
+  label: t("Aktuelles Passwort"),
   type: "password",
   autocomplete: "current-password",
 };
@@ -158,44 +170,44 @@ const currentPassword = {
 async function changeEmail() {
   let newEmail = "";
   const done = await askForm({
-    title: "E-Mail ändern",
-    text: "Du bekommst einen Link an die neue Adresse. Erst wenn du ihn antippst, gilt sie. Danach meldest du dich neu an.",
+    title: t("E-Mail ändern"),
+    text: t("Du bekommst einen Link an die neue Adresse. Erst wenn du ihn antippst, gilt sie. Danach meldest du dich neu an."),
     fields: [
-      { name: "email", label: "Neue E-Mail", inputmode: "email", autocomplete: "email" },
+      { name: "email", label: t("Neue E-Mail"), inputmode: "email", autocomplete: "email" },
       currentPassword,
     ],
-    okLabel: "Link senden",
+    okLabel: t("Link senden"),
     onSubmit: async ({ email, password }) => {
       newEmail = email.trim();
       if (!/^\S+@\S+\.\S+$/.test(newEmail)) return ERRORS["auth/invalid-email"];
       if (newEmail.toLowerCase() === auth.currentUser.email.toLowerCase()) {
-        return "Das ist schon deine E-Mail-Adresse.";
+        return t("Das ist schon deine E-Mail-Adresse.");
       }
-      if (!password) return "Bitte gib dein aktuelles Passwort ein.";
+      if (!password) return t("Bitte gib dein aktuelles Passwort ein.");
       try {
         await confirmPassword(password);
-        auth.languageCode = "de"; // Sprache der E-Mail
+        auth.languageCode = LANGUAGE; // Sprache der E-Mail
         await verifyBeforeUpdateEmail(auth.currentUser, newEmail);
       } catch (error) {
         return errorText(error);
       }
     },
   });
-  if (done) toast(`Link gesendet an ${newEmail}. Schau auch im Spam-Ordner nach.`);
+  if (done) toast(t("Link gesendet an {0}. Schau auch im Spam-Ordner nach.", newEmail));
 }
 
 async function changePassword() {
   const done = await askForm({
-    title: "Passwort ändern",
+    title: t("Passwort ändern"),
     fields: [
       currentPassword,
-      { name: "next", label: "Neues Passwort", type: "password", autocomplete: "new-password" },
+      { name: "next", label: t("Neues Passwort"), type: "password", autocomplete: "new-password" },
     ],
-    okLabel: "Speichern",
+    okLabel: t("Speichern"),
     onSubmit: async ({ password, next }) => {
-      if (!password) return "Bitte gib dein aktuelles Passwort ein.";
+      if (!password) return t("Bitte gib dein aktuelles Passwort ein.");
       if (next.length < MIN_PASSWORD) {
-        return `Das neue Passwort braucht mindestens ${MIN_PASSWORD} Zeichen.`;
+        return t("Das neue Passwort braucht mindestens {0} Zeichen.", MIN_PASSWORD);
       }
       try {
         await confirmPassword(password);
@@ -205,20 +217,20 @@ async function changePassword() {
       }
     },
   });
-  if (done) toast("Passwort geändert!");
+  if (done) toast(t("Passwort geändert!"));
 }
 
 // --- KONTO LÖSCHEN ---
 async function removeAccount() {
   const withPassword = hasPassword();
   const done = await askForm({
-    title: "Konto endgültig löschen?",
-    text: `Profil, Statistiken, Turniere und Freunde werden für immer gelöscht. Das lässt sich nicht rückgängig machen.${withPassword ? "" : " Zur Sicherheit meldest du dich noch einmal bei Google an."}`,
+    title: t("Konto endgültig löschen?"),
+    text: t("Profil, Statistiken, Turniere und Freunde werden für immer gelöscht. Das lässt sich nicht rückgängig machen.{0}", withPassword ? "" : ` ${t("Zur Sicherheit meldest du dich noch einmal bei Google an.")}`),
     fields: withPassword ? [currentPassword] : [],
-    okLabel: "Löschen",
+    okLabel: t("Löschen"),
     isDanger: true,
     onSubmit: async ({ password }) => {
-      if (withPassword && !password) return "Bitte gib dein Passwort ein.";
+      if (withPassword && !password) return t("Bitte gib dein Passwort ein.");
       const user = auth.currentUser;
       try {
         // Zuerst bestätigen: Ohne frische Anmeldung bliebe ein leeres Konto übrig
@@ -284,6 +296,11 @@ const ACTIONS = {
   password: changePassword,
   remove: removeAccount,
 };
+
+settings.addEventListener("click", (event) => {
+  const { language } = event.target.closest("[data-language]")?.dataset || {};
+  if (language) setLanguage(language);
+});
 
 account.addEventListener("click", async (event) => {
   const action = event.target.closest("[data-action]")?.dataset.action;

@@ -1,5 +1,5 @@
 import { db, auth, ref, onValue, ownEntries } from "./config.js";
-import { currentUser, authReady } from "./auth.js";
+import { currentUser, authReady, startView } from "./auth.js";
 import { esc, toast } from "./ui.js";
 import { pendingEntries, betterRecords } from "./outbox.js";
 import { readCache, writeCache } from "./cache.js";
@@ -20,12 +20,13 @@ import {
   openCricket,
   abortCricket,
 } from "./cricket-view.js";
+import { t, decimal } from "./i18n.js";
 
 // Meldet abgelehnte oder fehlgeschlagene Abfragen (nicht beim Abmelden)
 const loadFailed = (error) => {
   console.error("Laden fehlgeschlagen:", error);
   if (auth.currentUser) {
-    toast("Deine Daten konnten nicht geladen werden.", "error");
+    toast(t("Deine Daten konnten nicht geladen werden."), "error");
   }
 };
 
@@ -129,11 +130,11 @@ function renderMatchData() {
   const total = averages.reduce((sum, avg) => sum + avg, 0);
   document.getElementById("dash-avg").innerText =
     averages.length > 0
-      ? (total / averages.length).toFixed(2).replace(".", ",")
+      ? decimal(total / averages.length, 2)
       : "–";
 
   if (isFresh.profile && isFresh.matches) {
-    const name = profile.username || currentUser.displayName || "Spieler";
+    const name = profile.username || currentUser.displayName || t("Spieler");
     updateOwnProfile({
       name: name.slice(0, 60),
       photo: profile.photo || currentUser.photoURL || null,
@@ -166,13 +167,13 @@ function renderEvents() {
   );
   document.getElementById("dash-tournament-count").innerText =
     sorted.length === 0
-      ? "Erstes Event anlegen"
+      ? t("Erstes Event anlegen")
       : `${sorted.length} ${sorted.length === 1 ? "Event" : "Events"}`;
   document.getElementById("stat-total-events").innerText = sorted.length;
 
   if (sorted.length === 0) {
     list.innerHTML =
-      "<p style='opacity:0.5; text-align:center;'>Keine Events gefunden.</p>";
+      `<p style='opacity:0.5; text-align:center;'>${t("Keine Events gefunden.")}</p>`;
     return;
   }
 
@@ -184,10 +185,10 @@ function renderEvents() {
       <div onclick="window.openEvent('${id}')" style="cursor:pointer; flex:1;">
         <div style="font-weight:bold; font-size:1rem; color:#fff;">${esc(event.name)}</div>
         <div style="font-size:0.65rem; color:var(--gold); margin-top:4px;">
-          ${esc(event.mode.toUpperCase())} • ${event.players.length} Spieler
+          ${t("{0} • {1} Spieler", esc(event.mode.toUpperCase()), event.players.length)}
         </div>
       </div>
-      <button class="btn-delete" onclick="window.deleteEvent('${id}')">Löschen</button>
+      <button class="btn-delete" onclick="window.deleteEvent('${id}')">${t("Löschen")}</button>
     `;
     list.appendChild(item);
   });
@@ -261,7 +262,7 @@ window.showView = function (viewId) {
       "view-counter":
         '<span class="gold-part">Dart</span><span class="white-part">Counter</span>',
       "view-games":
-        '<span class="gold-part">Neues</span><span class="white-part">Spiel</span>',
+        `<span class="gold-part">${t("Neues")}</span><span class="white-part">${t("Spiel")}</span>`,
       "view-cricket":
         '<span class="gold-part">Dart</span><span class="white-part">Cricket</span>',
       "view-training":
@@ -269,18 +270,18 @@ window.showView = function (viewId) {
       "view-creator":
         '<span class="gold-part">Event</span><span class="white-part">Manager</span>',
       "view-friends":
-        '<span class="gold-part">Meine</span><span class="white-part">Freunde</span>',
+        `<span class="gold-part">${t("Meine")}</span><span class="white-part">${t("Freunde")}</span>`,
       "view-friend":
-        '<span class="gold-part">Meine</span><span class="white-part">Freunde</span>',
+        `<span class="gold-part">${t("Meine")}</span><span class="white-part">${t("Freunde")}</span>`,
       "view-board":
-        '<span class="gold-part">Mein</span><span class="white-part">Board</span>',
+        `<span class="gold-part">${t("Mein")}</span><span class="white-part">Board</span>`,
       "view-profile":
-        '<span class="gold-part">Mein</span><span class="white-part">Profil</span>',
-      "view-settings": '<span class="gold-part">Einstellungen</span>',
+        `<span class="gold-part">${t("Mein")}</span><span class="white-part">${t("Profil")}</span>`,
+      "view-settings": `<span class="gold-part">${t("Einstellungen")}</span>`,
       "view-account":
-        '<span class="gold-part">Mein</span><span class="white-part">Konto</span>',
+        `<span class="gold-part">${t("Mein")}</span><span class="white-part">${t("Konto")}</span>`,
       "view-event":
-        '<span class="gold-part">Live</span><span class="white-part">Turnier</span>',
+        `<span class="gold-part">Live</span><span class="white-part">${t("Turnier")}</span>`,
       "counter-arena":
         '<span class="gold-part">Dart</span><span class="white-part">Arena</span>',
       "view-stats":
@@ -385,6 +386,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // Falls der Login schneller war als das Laden dieser Datei: Ansicht jetzt zeigen
 if (authReady) {
-  window.showView(currentUser ? "view-dashboard" : "view-login");
+  window.showView(currentUser ? startView() : "view-login");
   window.initDashboard();
 }

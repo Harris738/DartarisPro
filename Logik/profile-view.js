@@ -1,6 +1,7 @@
 // --- MEIN PROFIL ---
 // Zeigt die wichtigsten Werte des Spielers. Berechnet werden sie in stats.js.
 import { profileStats } from "./stats.js";
+import { t, decimal, whole } from "./i18n.js";
 
 const page = document.getElementById("profile-content");
 
@@ -11,8 +12,6 @@ const ring = document
   .cloneNode(true);
 ring.querySelector("linearGradient").id = "profile-gold";
 document.querySelector("#view-profile .hero-board").prepend(ring);
-
-const whole = (value) => value.toLocaleString("de-DE");
 
 // Bis 10.000 die ganze Zahl, darüber kurz: 21.480 wird zu 21K
 const MAX_FULL = 10000;
@@ -30,8 +29,8 @@ const row = (label, value) =>
 
 function balance({ loaded, matches, wins }) {
   if (!loaded) return "";
-  if (!matches) return "Noch kein Match";
-  return `${whole(matches)} ${matches === 1 ? "Match" : "Matches"}, ${whole(wins)} gewonnen`;
+  if (!matches) return t("Noch kein Match");
+  return t("{0} {1}, {2} gewonnen", whole(matches), matches === 1 ? t("Match|n") : t("Matches|n"), whole(wins));
 }
 
 export function renderProfile({ matches, profile, loaded }) {
@@ -43,11 +42,11 @@ export function renderProfile({ matches, profile, loaded }) {
   const most = Math.max(...stats.high.map(({ count }) => count), 1);
   page.innerHTML = `
     <div class="pf-tiles">
-      ${tile("Average", stats.average === null ? "–" : stats.average.toFixed(2).replace(".", ","), "gold-part")}
+      ${tile("Average", stats.average === null ? "–" : decimal(stats.average, 2), "gold-part")}
       ${tile("Darts", loaded ? shortNumber(stats.darts) : "–")}
-      ${tile("180er", loaded ? whole(stats.high[0].count) : "–")}
+      ${tile(t("180er"), loaded ? whole(stats.high[0].count) : "–")}
     </div>
-    <h3>Hohe Aufnahmen</h3>
+    <h3>${t("Hohe Aufnahmen")}</h3>
     <div class="st-card pf-bars">
       ${stats.high
         .map(
@@ -58,18 +57,18 @@ export function renderProfile({ matches, profile, loaded }) {
         )
         .join("")}
     </div>
-    <h3>Bestleistungen</h3>
+    <h3>${t("Bestleistungen")}</h3>
     <div class="st-card set-list">
-      ${row("Höchstes Finish", stats.highFinish ?? "–")}
+      ${row(t("Höchstes Finish"), stats.highFinish ?? "–")}
       ${stats.bestLegs
         .map(({ start, darts }) =>
-          row(`Bestes Leg ${start}`, darts ? `${darts} Darts` : "–"),
+          row(t("Bestes Leg {0}", start), darts ? t("{0} Darts", darts) : "–"),
         )
         .join("")}
     </div>
     <div class="st-card set-list">
       <button type="button" class="set-row" onclick="showView('view-stats')">
-        <i class="set-icon is-stats"></i><b>Alle Statistiken ansehen</b><i class="set-arrow"></i>
+        <i class="set-icon is-stats"></i><b>${t("Alle Statistiken ansehen")}</b><i class="set-arrow"></i>
       </button>
     </div>`;
 }

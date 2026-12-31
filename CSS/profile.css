@@ -172,6 +172,12 @@ button.set-row {
   text-align: left;
 }
 
+/* Sprache */
+.set-language button {
+  flex: 1;
+  min-height: 40px;
+}
+
 /* Fenster zum Ändern: oben, damit die Tastatur nichts verdeckt */
 .fc-form {
   align-items: flex-start;

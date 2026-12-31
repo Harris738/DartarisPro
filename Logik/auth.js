@@ -17,10 +17,18 @@ import {
 import { DEFAULT_AVATAR, toast, askConfirm } from "./ui.js";
 import { isOnline } from "./online.js";
 import { readCache, clearCache, cachedPhoto } from "./cache.js";
+import { t } from "./i18n.js";
 
 // EXPORT: Damit counter.js und andere Dateien wissen, wer eingeloggt ist
 export let currentUser = null;
 export let authReady = false; // true, sobald Firebase den Login-Status kennt
+
+// Nach dem Umstellen der Sprache geht es zurück in die Einstellungen
+export function startView() {
+  const view = sessionStorage.getItem("fc_open") || "view-dashboard";
+  sessionStorage.removeItem("fc_open");
+  return view;
+}
 
 window.toggleAuthMode = (isRegistering) => {
   document.getElementById("username-wrapper").style.display = isRegistering
@@ -33,8 +41,8 @@ window.toggleAuthMode = (isRegistering) => {
     ? "block"
     : "none";
   document.getElementById("auth-title").innerText = isRegistering
-    ? "Neuen Account erstellen"
-    : "Bei Dartaris anmelden";
+    ? t("Neuen Account erstellen")
+    : t("Bei Dartaris anmelden");
   document.getElementById("auth-error").innerText = "";
   const forgotPw = document.getElementById("forgot-pw-wrapper");
   if (forgotPw) {
@@ -49,7 +57,7 @@ window.handleAuth = (mode) => {
   const errEl = document.getElementById("auth-error");
 
   if (mode === "register") {
-    if (!username) return toast("Benutzername erforderlich!", "error");
+    if (!username) return toast(t("Benutzername erforderlich!"), "error");
     createUserWithEmailAndPassword(auth, email, pass)
       .then((cred) =>
         updateProfile(cred.user, { displayName: username }).then(() =>
@@ -59,7 +67,7 @@ window.handleAuth = (mode) => {
       .catch((e) => (errEl.innerText = e.message));
   } else {
     signInWithEmailAndPassword(auth, email, pass).catch(
-      (e) => (errEl.innerText = "Login fehlgeschlagen."),
+      (e) => (errEl.innerText = t("Login fehlgeschlagen.")),
     );
   }
 };
@@ -77,22 +85,22 @@ window.handleGoogleLogin = () => {
     .catch((error) => {
       console.error("Google Error:", error.code, error.message);
       document.getElementById("auth-error").innerText =
-        "Login fehlgeschlagen oder abgebrochen.";
+        t("Login fehlgeschlagen oder abgebrochen.");
     });
 };
 
 window.forgotPassword = () => {
   const email = document.getElementById("auth-email").value;
-  if (!email) return toast("Bitte E-Mail Adresse eingeben.", "error");
+  if (!email) return toast(t("Bitte E-Mail Adresse eingeben."), "error");
   sendPasswordResetEmail(auth, email)
     .then(() =>
-      toast("Reset-Link wurde an deine E-Mail gesendet! (Spam-Ordner prüfen)"),
+      toast(t("Reset-Link wurde an deine E-Mail gesendet! (Spam-Ordner prüfen)")),
     )
-    .catch((e) => toast("Fehler: " + e.message, "error"));
+    .catch((e) => toast(`${t("Fehler:")} ` + e.message, "error"));
 };
 
 window.handleLogout = async () => {
-  if (await askConfirm("Möchtest du dich wirklich abmelden?", "Abmelden")) {
+  if (await askConfirm(t("Möchtest du dich wirklich abmelden?"), t("Abmelden"))) {
     if (currentUser) clearCache(currentUser.uid);
     signOut(auth)
       .then(() => {
@@ -136,7 +144,7 @@ onAuthStateChanged(auth, (user) => {
       })
       .catch((error) => console.warn("Profilbild nicht geladen:", error));
 
-    if (window.showView) window.showView("view-dashboard");
+    if (window.showView) window.showView(startView());
     if (window.initDashboard) window.initDashboard();
   } else {
     currentUser = null;
@@ -200,10 +208,10 @@ window.handleImageUpload = (input) => {
   input.value = ""; // damit sich dasselbe Bild noch einmal wählen lässt
   if (!file) return;
   if (!isOnline()) {
-    toast("Dafür brauchst du eine Internetverbindung.", "error");
+    toast(t("Dafür brauchst du eine Internetverbindung."), "error");
     return;
   }
-  toast("Bild wird gespeichert …");
+  toast(t("Bild wird gespeichert …"));
   const reader = new FileReader();
   reader.onload = (e) => {
     const img = new Image();
@@ -222,14 +230,14 @@ window.handleImageUpload = (input) => {
       set(ref(db, `users/${auth.currentUser.uid}/photo`), compressedBase64)
         .then(() => {
           showPhoto(compressedBase64);
-          toast("Profilbild gespeichert!");
+          toast(t("Profilbild gespeichert!"));
         })
         .catch((err) => {
-          toast("Das Bild konnte nicht gespeichert werden.", "error");
+          toast(t("Das Bild konnte nicht gespeichert werden."), "error");
           console.error(err);
         });
     };
-    img.onerror = () => toast("Dieses Bild lässt sich nicht öffnen.", "error");
+    img.onerror = () => toast(t("Dieses Bild lässt sich nicht öffnen."), "error");
     img.src = e.target.result;
   };
   reader.readAsDataURL(file);

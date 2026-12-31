@@ -505,3 +505,6 @@ button, summary, [onclick] { -webkit-user-select: none; user-select: none; -webk
 .fc-form-error { font-size: 0.9rem; color: #ff8a7a; }
 .fc-form.is-danger .fc-modal-ok { background: #b3392c !important; color: #fff !important; }
 .fc-form button:disabled { opacity: 0.5; }
+
+/* „Tournaments“ ist auf den schmalsten Handys zu breit */
+@media (max-width: 340px) { :root:lang(en) .action-tile:not(.main-tile) h3 { font-size: 0.86rem; } }

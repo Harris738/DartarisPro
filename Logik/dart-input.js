@@ -23,6 +23,7 @@ import {
   resetBoard,
   keepAwake,
 } from "./board.js";
+import { t } from "./i18n.js";
 
 // --- EINGABE IM COUNTER: PUNKTE, EINZELNE DARTS ODER EIGENES BOARD ---
 // Hier liegt nur die Eingabe. Aus drei Darts wird eine Aufnahme mit ihrer
@@ -187,7 +188,7 @@ export function readDarts() {
   if (result.state === "open") {
     const open = 3 - darts.length;
     toast(
-      `Noch ${open === 1 ? "1 Dart" : `${open} Darts`} offen. Bei einem Fehlwurf auf „Daneben“ tippen.`,
+      t("Noch {0} offen. Bei einem Fehlwurf auf „Daneben“ tippen.", open === 1 ? t("1 Dart") : t("{0} Darts", open)),
     );
     return null;
   }
@@ -210,8 +211,8 @@ const nextText = document.getElementById("board-next");
 const hint = document.getElementById("board-hint");
 
 const MESSAGES = {
-  ignored: "Diese Aufnahme zählt nicht, du warst noch nicht dran.",
-  lost: "Eine Aufnahme kam nicht an. Bitte prüfe den Punktestand.",
+  ignored: t("Diese Aufnahme zählt nicht, du warst noch nicht dran."),
+  lost: t("Eine Aufnahme kam nicht an. Bitte prüfe den Punktestand."),
 };
 
 function syncBoard() {
@@ -242,17 +243,17 @@ function boardText(player) {
   const live = boardLive();
   const isStuck = !!live?.darts;
   if (!player) {
-    return isStuck ? "Zieh deine Darts" : "Gleich geht es weiter";
+    return isStuck ? t("Zieh deine Darts") : t("Gleich geht es weiter");
   }
   const { state, visit: result } = dartsVisit(player, darts);
-  if (waitsForOk(visit)) return "Aufnahme prüfen und auf OK tippen";
-  if (!isBoardOnline()) return "Darts selbst antippen, dann OK";
-  if (boardStatus() === "clear") return "Bitte alle Darts ziehen";
-  if (isStuck && visit.done === live.visit) return "Zieh die Darts";
-  if (state === "finish") return `Check! Zieh die Darts, um ${result.s} zu übernehmen`;
-  if (state === "bust") return "Überworfen! Zieh die Darts";
-  if (state === "score") return `Zieh die Darts, um ${result.s} zu übernehmen`;
-  return darts.length ? "Wirf den nächsten Dart" : "Wirf deinen ersten Dart";
+  if (waitsForOk(visit)) return t("Aufnahme prüfen und auf OK tippen");
+  if (!isBoardOnline()) return t("Darts selbst antippen, dann OK");
+  if (boardStatus() === "clear") return t("Bitte alle Darts ziehen");
+  if (isStuck && visit.done === live.visit) return t("Zieh die Darts");
+  if (state === "finish") return t("Check! Zieh die Darts, um {0} zu übernehmen", result.s);
+  if (state === "bust") return t("Überworfen! Zieh die Darts");
+  if (state === "score") return t("Zieh die Darts, um {0} zu übernehmen", result.s);
+  return darts.length ? t("Wirf den nächsten Dart") : t("Wirf deinen ersten Dart");
 }
 
 function renderBoard(player) {
@@ -260,8 +261,8 @@ function renderBoard(player) {
   const status = boardView.querySelector(".board-state");
   status.classList.toggle("is-on", online);
   status.querySelector("span").innerText = online
-    ? "Board verbunden"
-    : "Board nicht erreichbar";
+    ? t("Board verbunden")
+    : t("Board nicht erreichbar");
   boardDarts.querySelectorAll("i").forEach((slot, i) => {
     slot.classList.toggle("is-long", darts[i]?.label.length > 3);
     slot.classList.toggle("is-ring", /^[DTB]/.test(darts[i]?.label ?? ""));
@@ -276,15 +277,15 @@ function renderBoard(player) {
     (boardStatus() === "clear" ||
       (!!boardLive().darts && visit.done === boardLive().visit));
   hint.toggleAttribute("data-reset", needsReset);
-  if (needsReset) hint.innerText = "Es steckt keiner mehr? Hier tippen.";
+  if (needsReset) hint.innerText = t("Es steckt keiner mehr? Hier tippen.");
   else if (!player) hint.innerText = "";
   else if (darts.length) {
-    hint.innerText = "Falsch erkannt? Auf den Dart tippen.";
-  } else hint.innerText = "Alle daneben? Dann auf OK tippen.";
+    hint.innerText = t("Falsch erkannt? Auf den Dart tippen.");
+  } else hint.innerText = t("Alle daneben? Dann auf OK tippen.");
   document.getElementById("board-fix").innerText =
     fixing !== null && fixing < darts.length
-      ? `Dart ${fixing + 1} ändern, ${darts[fixing].label} war falsch`
-      : `Dart ${darts.length + 1} eintragen`;
+      ? t("Dart {0} ändern, {1} war falsch", fixing + 1, darts[fixing].label)
+      : t("Dart {0} eintragen", darts.length + 1);
 }
 
 function fixDart(event) {

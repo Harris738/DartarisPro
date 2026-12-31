@@ -4,6 +4,7 @@
 // config: { players, hard }, eine Aufnahme { s } ist die Zahl der Treffer (0 bis 3)
 import { decodeLog } from "./game.js";
 import { FIELDS, fieldLabel } from "./training.js";
+import { t } from "./i18n.js";
 
 export const START_27 = 27;
 export const ROUNDS_27 = FIELDS.length;
@@ -11,13 +12,13 @@ export const ROUNDS_27 = FIELDS.length;
 export const MODES_27 = [
   {
     hard: false,
-    label: "Einfach",
-    text: "Du spielst immer bis Bull, auch mit Minuspunkten.",
+    label: t("Einfach"),
+    text: t("Du spielst immer bis Bull, auch mit Minuspunkten."),
   },
   {
     hard: true,
-    label: "Schwierig",
-    text: "Bei 0 Punkten oder weniger ist Schluss.",
+    label: t("Schwierig"),
+    text: t("Bei 0 Punkten oder weniger ist Schluss."),
   },
 ];
 

@@ -11,6 +11,7 @@ import { db, ref, get, set, update, onValue } from "./config.js";
 import { esc, toast, askConfirm, DEFAULT_AVATAR } from "./ui.js";
 import { isOnline } from "./online.js";
 import { readCache, writeCache } from "./cache.js";
+import { t, decimal, shortDate } from "./i18n.js";
 
 // Ohne 0, O, 1 und I, damit man sich beim Abtippen nicht vertut
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -34,23 +35,17 @@ const isActive = (viewId) =>
   document.getElementById(viewId).classList.contains("active");
 const showCode = (code) => `${code.slice(0, 3)}-${code.slice(3)}`;
 const showAverage = (avg) =>
-  typeof avg === "number" ? avg.toFixed(1).replace(".", ",") : "–";
-const showDate = (time) =>
-  new Date(time).toLocaleDateString("de-DE", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "2-digit",
-  });
+  typeof avg === "number" ? decimal(avg, 1) : "–";
 
 function requireOnline() {
   if (isOnline()) return true;
-  toast("Dafür brauchst du eine Internetverbindung.", "error");
+  toast(t("Dafür brauchst du eine Internetverbindung."), "error");
   return false;
 }
 
 function saveFailed(error) {
   console.error("Freunde: Speichern fehlgeschlagen:", error);
-  toast("Das hat nicht geklappt. Versuche es noch einmal.", "error");
+  toast(t("Das hat nicht geklappt. Versuche es noch einmal."), "error");
 }
 
 function loadFailed(error) {
@@ -180,22 +175,22 @@ async function loadRequests(snap) {
 async function sendRequest(input) {
   const code = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (code.length !== CODE_LENGTH) {
-    toast("Ein Freundescode hat 6 Zeichen, zum Beispiel K7M-4QX.", "error");
+    toast(t("Ein Freundescode hat 6 Zeichen, zum Beispiel K7M-4QX."), "error");
     return;
   }
   if (!requireOnline()) return;
   if (code === ownCode) {
-    toast("Das ist dein eigener Code.", "error");
+    toast(t("Das ist dein eigener Code."), "error");
     return;
   }
   try {
     const id = (await get(ref(db, `friend_codes/${code}`))).val();
     if (!id) {
-      toast("Diesen Code gibt es nicht.", "error");
+      toast(t("Diesen Code gibt es nicht."), "error");
       return;
     }
     if (friends.some((friend) => friend.uid === id)) {
-      toast("Ihr seid schon Freunde.");
+      toast(t("Ihr seid schon Freunde."));
       return;
     }
     input.value = "";
@@ -205,7 +200,7 @@ async function sendRequest(input) {
       return;
     }
     await set(ref(db, `friend_requests/${id}/${uid}`), Date.now());
-    toast("Anfrage gesendet!");
+    toast(t("Anfrage gesendet!"));
   } catch (error) {
     saveFailed(error);
   }
@@ -219,7 +214,7 @@ async function acceptRequest(id) {
       [`friends/${id}/${uid}`]: now,
       [`friend_requests/${uid}/${id}`]: null,
     });
-    toast("Ihr seid jetzt Freunde!");
+    toast(t("Ihr seid jetzt Freunde!"));
   } catch (error) {
     saveFailed(error);
   }
@@ -232,9 +227,9 @@ async function removeFriend() {
   const friend = friends.find(({ uid: id }) => id === openFriendUid);
   if (!friend || !requireOnline()) return;
   const confirmed = await askConfirm(
-    `${friend.name || "Freund"} wirklich entfernen?`,
-    "Entfernen",
-    "Abbrechen",
+    t("{0} wirklich entfernen?", friend.name || t("Freund")),
+    t("Entfernen"),
+    t("Abbrechen"),
   );
   if (!confirmed) return;
   const id = friend.uid;
@@ -246,7 +241,7 @@ async function removeFriend() {
       [`friend_requests/${uid}/${id}`]: null,
       [`friend_requests/${id}/${uid}`]: null,
     });
-    toast(`${friend.name || "Freund"} wurde entfernt.`);
+    toast(t("{0} wurde entfernt.", friend.name || t("Freund")));
     if (isActive("view-friend")) window.showView("view-friends");
   } catch (error) {
     saveFailed(error);
@@ -256,17 +251,17 @@ async function removeFriend() {
 async function shareCode() {
   if (!ownCode) return;
   const link = location.origin + location.pathname;
-  const text = `Mein Freundescode in Dartaris Pro: ${showCode(ownCode)}\n${link}`;
+  const text = t("Mein Freundescode in Dartaris Pro: {0}\n{1}", showCode(ownCode), link);
   try {
     if (navigator.share) {
       await navigator.share({ text });
     } else {
       await navigator.clipboard.writeText(text);
-      toast("Code kopiert!");
+      toast(t("Code kopiert!"));
     }
   } catch (error) {
     if (error.name !== "AbortError") {
-      toast("Teilen ging nicht. Schick den Code einfach selbst.", "error");
+      toast(t("Teilen ging nicht. Schick den Code einfach selbst."), "error");
     }
   }
 }
@@ -277,21 +272,21 @@ const SAFE_PHOTO =
   /^(data:image\/(jpeg|png|webp);base64,|https:\/\/[a-z0-9-]+\.googleusercontent\.com\/)/;
 const avatar = (photo) =>
   `<img class="fr-avatar" alt="" src="${esc(SAFE_PHOTO.test(photo) ? photo : DEFAULT_AVATAR)}" />`;
-const nameOf = (person) => esc(person.name || "Unbekannt");
+const nameOf = (person) => esc(person.name || t("Unbekannt"));
 
 page.innerHTML = `
   <div class="st-card">
-    <div class="st-label">Dein Freundescode</div>
+    <div class="st-label">${t("Dein Freundescode")}</div>
     <div class="fr-code">
       <b id="friends-code">…</b>
-      <button type="button" data-share>Teilen</button>
+      <button type="button" data-share>${t("Teilen")}</button>
     </div>
   </div>
   <form class="st-card">
-    <label class="st-label" for="friends-input">Freund hinzufügen</label>
+    <label class="st-label" for="friends-input">${t("Freund hinzufügen")}</label>
     <div class="fr-add">
-      <input type="text" id="friends-input" placeholder="Code eingeben" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-      <button type="submit" class="gold">Anfragen</button>
+      <input type="text" id="friends-input" placeholder="${t("Code eingeben")}" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+      <button type="submit" class="gold">${t("Anfragen|Knopf")}</button>
     </div>
   </form>
   <div id="friends-lists"></div>`;
@@ -309,11 +304,11 @@ function renderLists() {
       <div class="st-card">
         <div class="fr-person">
           ${avatar(request.photo)}
-          <div><b>${nameOf(request)}</b><span class="st-label">möchte dein Freund sein</span></div>
+          <div><b>${nameOf(request)}</b><span class="st-label">${t("möchte dein Freund sein")}</span></div>
         </div>
         <div class="fr-buttons">
-          <button type="button" data-decline="${esc(request.uid)}">Ablehnen</button>
-          <button type="button" class="gold" data-accept="${esc(request.uid)}">Annehmen</button>
+          <button type="button" data-decline="${esc(request.uid)}">${t("Ablehnen")}</button>
+          <button type="button" class="gold" data-accept="${esc(request.uid)}">${t("Annehmen")}</button>
         </div>
       </div>`,
     )
@@ -324,26 +319,26 @@ function renderLists() {
       (friend) => `
       <button type="button" class="fr-person" data-friend="${esc(friend.uid)}">
         ${avatar(friend.photo)}
-        <span><b>${nameOf(friend)}</b><span class="st-label">Freund seit ${showDate(friend.since)}</span></span>
+        <span><b>${nameOf(friend)}</b><span class="st-label">${t("Freund seit {0}", shortDate(friend.since))}</span></span>
         <span class="fr-average"><b>${showAverage(friend.avg)}</b><span class="st-label">Average</span></span>
       </button>`,
     )
     .join("");
 
   let emptyText =
-    "Teile deinen Code oder gib den eines Freundes ein. Ihr seid verbunden, sobald die Anfrage angenommen ist.";
-  let emptyTitle = "Noch keine Freunde";
+    t("Teile deinen Code oder gib den eines Freundes ein. Ihr seid verbunden, sobald die Anfrage angenommen ist.");
+  let emptyTitle = t("Noch keine Freunde");
   if (hasFailed || (!isOnline() && !friendsLoaded)) {
-    emptyTitle = "Freunde";
+    emptyTitle = t("Freunde");
     emptyText = isOnline()
-      ? "Deine Freunde konnten nicht geladen werden."
-      : "Ohne Internet lassen sich deine Freunde nicht laden.";
+      ? t("Deine Freunde konnten nicht geladen werden.")
+      : t("Ohne Internet lassen sich deine Freunde nicht laden.");
   }
 
   document.getElementById("friends-lists").innerHTML =
-    (requestList ? `<h3>Anfragen</h3>${requestList}` : "") +
+    (requestList ? `<h3>${t("Anfragen")}</h3>${requestList}` : "") +
     (friendList
-      ? `<h3>Freunde</h3><div class="st-card fr-list">${friendList}</div>`
+      ? `<h3>${t("Freunde")}</h3><div class="st-card fr-list">${friendList}</div>`
       : `<h3>${emptyTitle}</h3><div class="st-card st-label">${emptyText}</div>`);
 }
 
@@ -370,11 +365,11 @@ export function openFriend() {
     <div class="st-card fr-profile">
       ${avatar(friend.photo)}
       <b>${nameOf(friend)}</b>
-      <span class="st-label">Freund seit ${showDate(friend.since)}</span>
+      <span class="st-label">${t("Freund seit {0}", shortDate(friend.since))}</span>
     </div>
     <div class="st-card fr-value"><span>Average</span><b>${showAverage(friend.avg)}</b></div>
-    <button type="button" class="primary-gold-btn fr-invite" data-invite>Zum Match einladen</button>
-    <button type="button" class="fr-remove" data-remove>Freund entfernen</button>`;
+    <button type="button" class="primary-gold-btn fr-invite" data-invite>${t("Zum Match einladen")}</button>
+    <button type="button" class="fr-remove" data-remove>${t("Freund entfernen")}</button>`;
 }
 
 page.addEventListener("submit", (event) => {
@@ -399,7 +394,7 @@ detail.addEventListener("click", (event) => {
   if (event.target.closest("[data-invite]")) {
     const friend = friends.find(({ uid: id }) => id === openFriendUid);
     if (friend) {
-      window.openOnlineSetup({ uid: friend.uid, name: friend.name || "Freund" });
+      window.openOnlineSetup({ uid: friend.uid, name: friend.name || t("Freund") });
     }
   }
 });

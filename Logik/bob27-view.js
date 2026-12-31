@@ -10,6 +10,7 @@ import {
   playerStats27,
   winner27,
 } from "./bob27.js";
+import { t } from "./i18n.js";
 
 const settings = { hard: true };
 export const settings27 = () => ({ ...settings });
@@ -24,7 +25,7 @@ export const signed = (points) => String(points).replace("-", "−");
 
 function renderSetup() {
   panel.innerHTML = `
-    <div class="fc-setting-label">Modus</div>
+    <div class="fc-setting-label">${t("Modus")}</div>
     <div class="fc-toggle-row" style="grid-template-columns: 1fr 1fr">
       ${MODES_27.map(
         ({ hard, label }) =>
@@ -45,17 +46,17 @@ renderSetup();
 // --- SPIELERKARTE ---
 export function roundText27({ rounds, out }) {
   const current = rounds.length + (out ? 0 : 1);
-  return `Runde ${Math.min(current, ROUNDS_27)}/${ROUNDS_27}`;
+  return t("Runde {0}/{1}", Math.min(current, ROUNDS_27), ROUNDS_27);
 }
 
 const percent = (part, total) =>
-  total ? `${Math.round((part / total) * 100)} %` : "–";
+  total ? t("{0} %", Math.round((part / total) * 100)) : "–";
 
 export function cardFooter27(player) {
   const { hits, darts, lastField } = playerStats27(player);
   return player.out
-    ? `Aus bei ${doubleLabel(lastField)}`
-    : `Trefferquote ${percent(hits, darts)}`;
+    ? t("Aus bei {0}", doubleLabel(lastField))
+    : t("Trefferquote {0}", percent(hits, darts));
 }
 
 // --- EINGABE ---
@@ -70,12 +71,12 @@ export function inputPanel27(game) {
     .join("");
   return `
     <div class="st-card b27-target">
-      <div class="st-label">Drei Darts auf<br>Treffer <b>+${value}</b> · keiner <b>−${value}</b></div>
+      <div class="st-label">${t("Drei Darts auf")}<br>${t("Treffer|einer")} <b>+${value}</b> ${t("· keiner")} <b>−${value}</b></div>
       <div class="tr-target">${doubleLabel(field)}</div>
     </div>
-    <div class="st-label tr-question">Wie viele getroffen?</div>
+    <div class="st-label tr-question">${t("Wie viele getroffen?")}</div>
     <div class="tr-buttons four">${buttons}</div>
-    <button type="button" class="tr-undo" data-undo ${game.log.length ? "" : "disabled"}>↩ Rückgängig</button>`;
+    <button type="button" class="tr-undo" data-undo ${game.log.length ? "" : "disabled"}>${t("↩ Rückgängig")}</button>`;
 }
 
 // --- ERGEBNIS ---
@@ -83,23 +84,23 @@ export function summary27(game) {
   const winner = winner27(game);
   const solo = game.players.length === 1;
   return {
-    label: solo || winner ? "Spiel beendet" : "Spiel beendet, kein Sieger",
-    title: solo ? game.players[0].name : winner ? winner.name : "Unentschieden",
+    label: solo || winner ? t("Spiel beendet") : t("Spiel beendet, kein Sieger"),
+    title: solo ? game.players[0].name : winner ? winner.name : t("Unentschieden"),
     meta: `Bob's 27 • ${modeLabel27(game.config.hard)}`,
     cards: game.players
       .map((player) => {
         const stats = playerStats27(player);
         const values = [
-          ["Trefferquote", percent(stats.hits, stats.darts)],
-          ["Treffer", `${stats.hits} von ${stats.darts}`],
-          ["Bestes Doppel", stats.bestField ? doubleLabel(stats.bestField) : "–"],
-          ["Gekommen bis", doubleLabel(stats.lastField)],
+          [t("Trefferquote"), percent(stats.hits, stats.darts)],
+          [t("Treffer"), t("{0} von {1}", stats.hits, stats.darts)],
+          [t("Bestes Doppel"), stats.bestField ? doubleLabel(stats.bestField) : "–"],
+          [t("Gekommen bis"), doubleLabel(stats.lastField)],
         ];
         return `
           <div class="summary-player-card ${player === winner ? "is-winner" : ""}">
             <div class="summary-player-header">
               <span class="summary-player-name">${esc(player.name)}</span>
-              <span class="summary-player-legs">${stats.out ? "Ausgeschieden" : `${signed(stats.score)} Punkte`}</span>
+              <span class="summary-player-legs">${stats.out ? t("Ausgeschieden") : t("{0} Punkte", signed(stats.score))}</span>
             </div>
             <div class="summary-stats-grid">
               ${values

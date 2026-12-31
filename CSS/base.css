@@ -219,6 +219,12 @@ body::before {
   }
 }
 
+/* Beide Sprachen stehen in der index.html, denn übersetzt wird erst später */
+:root:lang(de) .loader-text-pro :lang(en),
+:root:lang(en) .loader-text-pro :lang(de) {
+  display: none;
+}
+
 .loader-text-pro {
   margin-top: 50px;
   color: var(--gold);

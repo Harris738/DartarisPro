@@ -11,6 +11,7 @@ import {
   trainingState,
   trainingEntry,
 } from "./training.js";
+import { t } from "./i18n.js";
 
 const container = document.getElementById("training-content");
 const storageKey = (uid) => `fc_training_${uid}`;
@@ -51,7 +52,7 @@ export const hasActiveTraining = () => loadSession() !== null;
 export function trainingStatus() {
   if (!loadSession()) return null;
   const { completed } = trainingState(session.mode, session.log);
-  return `${TRAININGS[session.mode].label} • ${completed} von ${FIELDS.length}`;
+  return t("{0} • {1} von {2}", TRAININGS[session.mode].label, completed, FIELDS.length);
 }
 
 // --- FELDER ALS RASTER ---
@@ -85,7 +86,7 @@ export function sessionGrid(mode, log) {
 
 // --- ANSICHT ---
 const quote = (hits, darts) =>
-  darts ? `${Math.round((hits / darts) * 100)} %` : "–";
+  darts ? t("{0} %", Math.round((hits / darts) * 100)) : "–";
 
 const tile = (label, value) => `
   <div class="st-card">
@@ -97,49 +98,49 @@ const progress = (completed) =>
   `<div class="st-bar"><i style="width:${(completed / FIELDS.length) * 100}%"></i></div>`;
 
 const undoButton = (log) =>
-  `<button type="button" class="tr-undo" data-undo ${log.length ? "" : "disabled"}>↩ Rückgängig</button>`;
+  `<button type="button" class="tr-undo" data-undo ${log.length ? "" : "disabled"}>${t("↩ Rückgängig")}</button>`;
 
 function clockView({ log }, state) {
   // Die Darts der laufenden Aufnahme, nach dem dritten Dart noch die letzten drei
   const start = log.length - (log.length % 3 || (log.length ? 3 : 0));
   const darts = log
     .slice(start)
-    .map((hit) => `<span class="${hit ? "hit" : ""}">${hit ? "Treffer" : "–"}</span>`)
+    .map((hit) => `<span class="${hit ? "hit" : ""}">${hit ? t("Treffer|einer") : "–"}</span>`)
     .join("");
   return `
     <div class="st-card">
-      <div class="st-label tr-center">Nächstes Ziel</div>
+      <div class="st-label tr-center">${t("Nächstes Ziel")}</div>
       <div class="tr-target">${fieldLabel("atc", state.target)}</div>
       <div class="tr-darts">${darts}</div>
       ${progress(state.completed)}
     </div>
     <div class="tr-buttons two">
-      <button type="button" data-input="0">Daneben</button>
-      <button type="button" data-input="1" class="gold">Treffer</button>
+      <button type="button" data-input="0">${t("Daneben")}</button>
+      <button type="button" data-input="1" class="gold">${t("Treffer|einer")}</button>
     </div>
     ${undoButton(log)}
     <div class="st-tiles">
       ${tile("Darts", state.darts)}
-      ${tile("Geschafft", `${state.completed}/${FIELDS.length}`)}
-      ${tile("Quote", quote(state.hits, state.darts))}
+      ${tile(t("Geschafft"), `${state.completed}/${FIELDS.length}`)}
+      ${tile(t("Quote"), quote(state.hits, state.darts))}
     </div>`;
 }
 
 function doublesView({ log }, state) {
   return `
     <div class="st-card">
-      <div class="st-label tr-center">Drei Darts auf</div>
+      <div class="st-label tr-center">${t("Drei Darts auf")}</div>
       <div class="tr-target">${fieldLabel("doubles", state.target)}</div>
       ${progress(state.completed)}
     </div>
-    <div class="st-label tr-question">Wie viele getroffen?</div>
+    <div class="st-label tr-question">${t("Wie viele getroffen?")}</div>
     <div class="tr-buttons four">
       ${[0, 1, 2, 3].map((n) => `<button type="button" data-input="${n}" class="${n ? "gold" : ""}">${n}</button>`).join("")}
     </div>
     ${undoButton(log)}
     <div class="st-card">
       <div class="st-row st-label st-heading">
-        <span>Treffer pro Feld</span><span>gesamt ${quote(state.hits, state.darts)}</span>
+        <span>${t("Treffer pro Feld")}</span><span>${t("gesamt {0}", quote(state.hits, state.darts))}</span>
       </div>
       ${sessionGrid("doubles", log)}
     </div>`;
@@ -150,17 +151,17 @@ function resultView(mode, log) {
   const isClock = mode === "atc";
   return `
     <div class="st-card tr-center">
-      <div class="st-label">Geschafft!</div>
-      <div class="st-hero">${isClock ? `${darts} Darts` : quote(hits, darts)}</div>
-      <div class="st-label">${isClock ? `Trefferquote ${quote(hits, darts)}` : `${hits} Treffer mit ${darts} Darts`}</div>
+      <div class="st-label">${t("Geschafft!")}</div>
+      <div class="st-hero">${isClock ? t("{0} Darts", darts) : quote(hits, darts)}</div>
+      <div class="st-label">${isClock ? t("Trefferquote {0}", quote(hits, darts)) : t("{0} Treffer mit {1} Darts", hits, darts)}</div>
     </div>
     <div class="st-card">
-      <div class="st-label st-heading">${isClock ? "Darts pro Zahl" : "Treffer pro Feld"}</div>
+      <div class="st-label st-heading">${isClock ? t("Darts pro Zahl") : t("Treffer pro Feld")}</div>
       ${sessionGrid(mode, log)}
     </div>
     <div class="tr-buttons two">
-      <button type="button" data-close>Fertig</button>
-      <button type="button" data-again="${mode}" class="gold">Nochmal</button>
+      <button type="button" data-close>${t("Fertig")}</button>
+      <button type="button" data-again="${mode}" class="gold">${t("Nochmal")}</button>
     </div>`;
 }
 
@@ -193,7 +194,7 @@ window.startTraining = (mode) => {
 
 function finish() {
   const { mode, log } = session;
-  const player = currentUser.displayName || "Spieler";
+  const player = currentUser.displayName || t("Spieler");
   queueMatch(currentUser.uid, {
     stats: trainingEntry(currentUser.uid, player, mode, log),
   });
@@ -206,9 +207,9 @@ function finish() {
 window.abortTraining = async () => {
   if (loadSession()?.log.length) {
     const confirmed = await askConfirm(
-      "Training abbrechen? Dieser Durchgang wird nicht gespeichert.",
-      "Training abbrechen",
-      "Weiterspielen",
+      t("Training abbrechen? Dieser Durchgang wird nicht gespeichert."),
+      t("Training abbrechen"),
+      t("Weiterspielen"),
     );
     if (!confirmed) return;
   }

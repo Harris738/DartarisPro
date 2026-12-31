@@ -2,7 +2,7 @@
 //
 // WICHTIG: VERSION bei jeder Veröffentlichung erhöhen, sonst bleibt auf
 // installierten Geräten die alte Version. Neue Dateien in APP_FILES eintragen.
-const VERSION = "3.20.2";
+const VERSION = "3.21.0";
 
 // Nur ändern, wenn sich vorhandene Ansagen in sounds/ geändert haben
 const SOUND_CACHE = "fc-sounds-1";
@@ -65,6 +65,9 @@ const APP_FILES = [
   "Logik/touch.js",
   "Logik/ui.js",
   "Logik/screen.js",
+  "Logik/language.js",
+  "Logik/i18n.js",
+  "Logik/en.js",
   "Logik/account.js",
   "Logik/profile-view.js",
   "icons/icon-32.png",

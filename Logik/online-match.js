@@ -22,6 +22,7 @@ import {
 } from "./config.js";
 import { esc, toast } from "./ui.js";
 import { isOnline, isConnected, onConnectionChange } from "./online.js";
+import { t } from "./i18n.js";
 
 const INVITE_MINUTES = 10; // so lange gilt eine Einladung
 const isExpired = (at) => Date.now() - at > INVITE_MINUTES * 60000;
@@ -34,7 +35,7 @@ const isDenied = (error) =>
 
 function requireOnline() {
   if (isOnline()) return true;
-  toast("Dafür brauchst du eine Internetverbindung.", "error");
+  toast(t("Dafür brauchst du eine Internetverbindung."), "error");
   return false;
 }
 
@@ -141,7 +142,7 @@ export async function sendInvite(friend, ownName, settings) {
   } catch (error) {
     console.error("Einladung fehlgeschlagen:", error);
     if (waiting?.id === id) closeWaiting();
-    toast("Die Einladung konnte nicht gesendet werden.", "error");
+    toast(t("Die Einladung konnte nicht gesendet werden."), "error");
     return;
   }
   if (waiting?.id === id) watchWaiting();
@@ -152,9 +153,9 @@ function showWaiting() {
   writeStorage("fc_invite", waiting);
   waitingModal = openModal(
     waiting.name,
-    `Warte auf ${waiting.name} …`,
+    t("Warte auf {0} …", waiting.name),
     waiting.setup,
-    [{ label: "Einladung zurückziehen", onClick: withdrawInvite }],
+    [{ label: t("Einladung zurückziehen"), onClick: withdrawInvite }],
   );
 }
 
@@ -165,7 +166,7 @@ function watchWaiting() {
   const gone = () => {
     if (!isCurrent()) return;
     closeWaiting();
-    toast("Die Einladung gilt nicht mehr.");
+    toast(t("Die Einladung gilt nicht mehr."));
   };
   stopWaiting = onValue(
     ref(db, `live_matches/${invite.id}`),
@@ -184,7 +185,7 @@ function watchWaiting() {
       } else if (status === "off") {
         closeWaiting();
         remove(ref(db, `live_matches/${invite.id}`)).catch(console.warn);
-        toast(`${invite.name} hat abgelehnt.`);
+        toast(t("{0} hat abgelehnt.", invite.name));
       } else checkWaiting();
     },
     gone,
@@ -193,7 +194,7 @@ function watchWaiting() {
 
 function checkWaiting() {
   if (!waiting || waitingStatus !== "open" || !isExpired(waiting.at)) return;
-  toast(`${waiting.name} hat nicht geantwortet.`);
+  toast(t("{0} hat nicht geantwortet.", waiting.name));
   withdrawInvite();
 }
 
@@ -237,18 +238,18 @@ export function checkInvites() {
   if (shownInvite && (isBusy || shownInvite !== invite?.id)) closeInvite();
   if (!invite || shownInvite) return;
 
-  const name = String(invite.name || "Dein Freund").slice(0, 60);
+  const name = String(invite.name || t("Dein Freund")).slice(0, 60);
   if (isBusy) {
     if (game.isPlaying() || mentionedInvite === invite.id) return;
     mentionedInvite = invite.id;
-    toast(`${name} lädt dich ein. Beende zuerst dein laufendes Spiel.`);
+    toast(t("{0} lädt dich ein. Beende zuerst dein laufendes Spiel.", name));
     return;
   }
   shownInvite = invite.id;
-  inviteModal = openModal(name, `${name} lädt dich ein`, invite.setup, [
-    { label: "Ablehnen", onClick: () => answer(from, invite, "off") },
+  inviteModal = openModal(name, t("{0} lädt dich ein", name), invite.setup, [
+    { label: t("Ablehnen"), onClick: () => answer(from, invite, "off") },
     {
-      label: "Annehmen",
+      label: t("Annehmen"),
       isMain: true,
       onClick: () => answer(from, invite, "on", name),
     },
@@ -274,11 +275,11 @@ async function answer(from, invite, status, name) {
     console.warn("Antwort fehlgeschlagen:", error);
     if (!isDenied(error)) {
       buttons.forEach((button) => (button.disabled = false));
-      toast("Das hat nicht geklappt. Versuche es noch einmal.", "error");
+      toast(t("Das hat nicht geklappt. Versuche es noch einmal."), "error");
       return;
     }
     set(ref(db, `match_invites/${uid}/${from}`), null).catch(console.warn);
-    if (status === "on") toast("Die Einladung gilt nicht mehr.", "error");
+    if (status === "on") toast(t("Die Einladung gilt nicht mehr."), "error");
     closeInvite();
     return;
   }

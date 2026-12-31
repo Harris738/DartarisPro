@@ -92,6 +92,7 @@ import {
 import { tournamentResult } from "./tournament.js";
 import { replayMatch, wonLegDarts } from "./stats.js";
 import { readCache, cachedPhoto } from "./cache.js";
+import { t, decimal, decimalText } from "./i18n.js";
 
 // ---Variablen für das Dart-Spiel---
 let dartGame = null;
@@ -177,18 +178,18 @@ window.openSetup = (game) => {
     .getElementById("counter-setup")
     .classList.toggle("is-online", game === "online");
   document.getElementById("setup-start-btn").innerText =
-    game === "online" ? "Einladung senden" : "Spiel starten";
+    game === "online" ? t("Einladung senden") : t("Spiel starten");
   document.getElementById("setup-title").innerText = {
-    x01: "Match-Setup",
-    170: "170-Setup",
-    121: "121-Setup",
-    bob27: "Bob's 27-Setup",
-    cricket: "Cricket-Setup",
-    tournament: "Turnierspiel",
-    online: `Match gegen ${onlineFriend?.name}`,
+    x01: t("Match-Setup"),
+    170: t("170-Setup"),
+    121: t("121-Setup"),
+    bob27: t("Bob's 27-Setup"),
+    cricket: t("Cricket-Setup"),
+    tournament: t("Turnierspiel"),
+    online: t("Match gegen {0}", onlineFriend?.name),
   }[game];
   document.getElementById("setup-settings-label").innerText =
-    isCricket || game === "170" ? "Legs zum Sieg" : "Spieleinstellungen";
+    isCricket || game === "170" ? t("Legs zum Sieg") : t("Spieleinstellungen");
   // Ohne DartBot sind 4 Spieler möglich, die können schon ausgewählt sein
   if (selectedPlayers.length > getMaxHumanPlayers()) {
     window.toggleDartBot(false);
@@ -207,7 +208,7 @@ const isGameRunning = () =>
 // Von der Freunde-Seite aus
 window.openOnlineSetup = (friend) => {
   if (isGameRunning()) {
-    toast("Beende zuerst dein laufendes Spiel.", "error");
+    toast(t("Beende zuerst dein laufendes Spiel."), "error");
     return;
   }
   onlineFriend = friend;
@@ -218,7 +219,7 @@ window.openOnlineSetup = (friend) => {
 // Vom Spielplan aus. Der Profil-Inhaber wird am Namen erkannt.
 window.openTournamentSetup = (match) => {
   if (isGameRunning()) {
-    toast("Beende zuerst dein laufendes Spiel.", "error");
+    toast(t("Beende zuerst dein laufendes Spiel."), "error");
     return;
   }
   tournamentMatch = match;
@@ -244,22 +245,22 @@ function renderTournamentPanel() {
     `<button type="button" class="fc-pill-btn ${active ? "active" : ""}" data-group="${group}" data-value="${value}">${esc(label)}</button>`;
   document.getElementById("tournament-panel").innerHTML = `
     <div class="tm-event">${esc(eventName)}</div>
-    <div class="tm-players">${esc(p1)} <span>gegen</span> ${esc(p2)}</div>
-    <div class="fc-setting-label">Wer wirft an?</div>
+    <div class="tm-players">${esc(p1)} <span>${t("gegen")}</span> ${esc(p2)}</div>
+    <div class="fc-setting-label">${t("Wer wirft an?")}</div>
     <div class="fc-toggle-row">
       ${button("starter", "p1", p1, tournamentStarter === "p1")}
       ${button("starter", "p2", p2, tournamentStarter === "p2")}
     </div>
-    <div class="fc-setting-label">Wer bist du?</div>
+    <div class="fc-setting-label">${t("Wer bist du?")}</div>
     <div class="fc-toggle-row tm-self">
       ${button("self", "p1", p1, tournamentSelf === "p1")}
       ${button("self", "p2", p2, tournamentSelf === "p2")}
-      ${button("self", "", "Keiner", tournamentSelf === null)}
+      ${button("self", "", t("Keiner"), tournamentSelf === null)}
     </div>
     <p class="tm-note">${
       tournamentSelf
-        ? "Zählt auch für deine Statistik."
-        : "Zählt nur fürs Turnier."
+        ? t("Zählt auch für deine Statistik.")
+        : t("Zählt nur fürs Turnier.")
     }</p>`;
 }
 
@@ -303,7 +304,7 @@ window.toggleDartBot = (forcedState) => {
 
   if (nextState && !dartBotEnabled && selectedPlayers.length >= 4) {
     if (checkbox) checkbox.checked = false;
-    toast("Maximal 4 Spieler inklusive DartBot möglich.", "error");
+    toast(t("Maximal 4 Spieler inklusive DartBot möglich."), "error");
     return;
   }
 
@@ -332,26 +333,26 @@ function updateDartBotUI() {
   const tierEl = document.getElementById("dartbot-tier-label");
   const statusEl = document.getElementById("dartbot-status-text");
 
-  if (badge) badge.innerText = `Stufe ${dartBotLevel}`;
+  if (badge) badge.innerText = t("Stufe {0}", dartBotLevel);
   // Bei 170 sagt der Average wenig, dort zählen die Darts pro Leg. In Cricket
   // gibt es keinen Average, sondern Treffer pro Aufnahme (MPR).
-  const about = (value) => `~${String(value).replace(".", ",")}`;
+  const about = (value) => `~${decimalText(value)}`;
   const mpr = about(CRICKET_MPR[dartBotLevel - 1]);
   const legDarts = DARTS_PER_LEG_170[selectedOutMode][dartBotLevel - 1];
   let strength = `~${cfg.avg} Avg`;
-  if (setupGame === "170") strength = `${about(legDarts)} Darts pro Leg`;
+  if (setupGame === "170") strength = t("{0} Darts pro Leg", about(legDarts));
   if (setupGame === "cricket") strength = `${mpr} MPR`;
   if (avgEl) {
     avgEl.innerText =
       setupGame === "cricket"
-        ? `Ø ${mpr} Treffer pro Aufnahme`
+        ? t("Ø {0} Treffer pro Aufnahme", mpr)
         : `Ø ${strength}`;
   }
   if (tierEl) tierEl.innerText = cfg.label;
   if (statusEl) {
     statusEl.innerText = dartBotEnabled
-      ? `Aktiv • Stufe ${dartBotLevel} (${strength})`
-      : "Deaktiviert • Tippen zum Aktivieren";
+      ? t("Aktiv • Stufe {0} ({1})", dartBotLevel, strength)
+      : t("Deaktiviert • Tippen zum Aktivieren");
   }
 }
 
@@ -446,7 +447,7 @@ auth.onAuthStateChanged((user) => {
       name:
         readCache(user.uid, "profile")?.username ||
         user.displayName ||
-        "Mein Profil",
+        t("Mein Profil"),
       photoURL: cachedPhoto(user.uid) || DEFAULT_AVATAR,
     };
     updateHostData(); // sofort, denn offline antwortet die Datenbank nicht
@@ -499,7 +500,7 @@ function getMaxHumanPlayers() {
 window.triggerAddPlayer = () => {
   if (selectedPlayers.length >= getMaxHumanPlayers()) return;
   editingPlayerIndex = null;
-  openNamePrompt("Spieler hinzufügen", "");
+  openNamePrompt(t("Spieler hinzufügen"), "");
 };
 
 function openNamePrompt(title, nameValue) {
@@ -513,7 +514,7 @@ function openNamePrompt(title, nameValue) {
 
 window.triggerEditPlayer = (index) => {
   editingPlayerIndex = index;
-  openNamePrompt("Name ändern", selectedPlayers[index]);
+  openNamePrompt(t("Name ändern"), selectedPlayers[index]);
 };
 
 window.closeNamePrompt = () => {
@@ -705,7 +706,7 @@ function getCheckout(score) {
 
   if (score > 170 || score < 2) return "";
   if (bogeys.includes(score)) {
-    return "KEIN FINISH MÖGLICH";
+    return t("KEIN FINISH MÖGLICH");
   }
   if (checkouts[score]) return checkouts[score];
 
@@ -737,7 +738,7 @@ function getCheckout(score) {
     }
   }
 
-  return "FINISH MÖGLICH";
+  return t("FINISH MÖGLICH");
 }
 
 function clearBotTimeout() {
@@ -798,8 +799,8 @@ function updateActiveUI(autoScheduleBot = true) {
         card.classList.add("active-turn");
         document.getElementById("current-player-status").innerText =
           player.isBot
-            ? `🤖 ${player.name.toUpperCase()} WIRFT`
-            : `${player.name.toUpperCase()} IST AM ZUG!`;
+            ? t("🤖 {0} WIRFT", player.name.toUpperCase())
+            : t("{0} IST AM ZUG!", player.name.toUpperCase());
       } else {
         card.classList.remove("active-turn");
       }
@@ -929,9 +930,9 @@ function updateMatchTile() {
   const active = window.hasActiveMatch();
   const training = active ? null : trainingStatus();
   const cricket = active ? null : cricketStatus();
-  let title = "Spiel starten";
-  if (active || cricket) title = "Match fortsetzen";
-  else if (training) title = "Training fortsetzen";
+  let title = t("Spiel starten");
+  if (active || cricket) title = t("Match fortsetzen");
+  else if (training) title = t("Training fortsetzen");
   document.getElementById("match-tile-title").innerText = title;
   document.getElementById("match-tile-text").innerText = active
     ? dartGame.players.map((p) => `${p.name} ${signed(p.score)}`).join(" • ")
@@ -1018,7 +1019,7 @@ window.startDartGame = () => {
     return;
   }
   if (selectedPlayers.length === 0) {
-    toast("Bitte füge mindestens einen Spieler hinzu!", "error");
+    toast(t("Bitte füge mindestens einen Spieler hinzu!"), "error");
     return;
   }
 
@@ -1104,9 +1105,9 @@ window.resetDartGame = async () => {
     return;
   }
   const confirmed = await askConfirm(
-    "Match abbrechen? Der Spielstand geht verloren.",
-    "Match abbrechen",
-    "Weiterspielen",
+    t("Match abbrechen? Der Spielstand geht verloren."),
+    t("Match abbrechen"),
+    t("Weiterspielen"),
   );
   if (!confirmed || !window.hasActiveMatch()) return;
   const { config } = dartGame;
@@ -1135,7 +1136,7 @@ window.submitPoints = () => {
   input.value = "";
 
   if (!isPossibleScore(val)) {
-    toast(`${val} Punkte sind mit drei Darts nicht möglich.`, "error");
+    toast(t("{0} Punkte sind mit drei Darts nicht möglich.", val), "error");
     return;
   }
 
@@ -1145,8 +1146,8 @@ window.submitPoints = () => {
   if (isBust(dartGame, val)) {
     toast(
       rest === 0
-        ? `BUST! ${val} kann man nicht mit einem Doppel beenden.`
-        : "BUST! Zu viel geworfen.",
+        ? t("BUST! {0} kann man nicht mit einem Doppel beenden.", val)
+        : t("BUST! Zu viel geworfen."),
       "error",
     );
     bookVisit({ s: val, d: 3, b: 1 });
@@ -1176,8 +1177,8 @@ function submitDarts() {
   if (result.state === "bust") {
     toast(
       result.rest === 0
-        ? "BUST! Der letzte Dart war kein Doppel."
-        : "BUST! Zu viel geworfen.",
+        ? t("BUST! Der letzte Dart war kein Doppel.")
+        : t("BUST! Zu viel geworfen."),
       "error",
     );
   }
@@ -1204,8 +1205,8 @@ function bookVisit(visit, knownMissed = null, countedMissed = null) {
   clearBotTimeout();
   const isCheckout = !visit.b && visit.s === players[0].score;
   document.getElementById("double-attempt-text").innerText = isCheckout
-    ? "Wie viele Darts gingen vor dem Treffer am Doppel vorbei?"
-    : "Wie viele Darts gingen auf ein Doppel-Feld?";
+    ? t("Wie viele Darts gingen vor dem Treffer am Doppel vorbei?")
+    : t("Wie viele Darts gingen auf ein Doppel-Feld?");
   document
     .querySelectorAll("#double-attempt-modal .checkout-options button")
     .forEach((btn, i) => (btn.style.display = i > max ? "none" : ""));
@@ -1331,7 +1332,7 @@ const onlineGame = {
   },
   ended() {
     const name = opponentName();
-    toast(`${name} hat das Match beendet. Es wurde nicht gespeichert.`);
+    toast(t("{0} hat das Match beendet. Es wurde nicht gespeichert.", name));
     leaveOnlineMatch();
   },
 };
@@ -1364,11 +1365,11 @@ function adoptOnlineLog(text, isConflict) {
   updateMatchTile();
   if (isConflict) {
     toast(
-      `${opponentName()} war schneller. Deine letzte Eingabe zählt nicht.`,
+      t("{0} war schneller. Deine letzte Eingabe zählt nicht.", opponentName()),
       "error",
     );
   } else if (log.length < length) {
-    toast(`${opponentName()} hat die letzte Aufnahme zurückgenommen.`);
+    toast(t("{0} hat die letzte Aufnahme zurückgenommen.", opponentName()));
   }
 }
 
@@ -1381,13 +1382,13 @@ function renderOnlineState() {
   let text = "...";
   if (isLocked) {
     text = dartGame.finished
-      ? "Wird übertragen …"
-      : `${opponentName()} gibt ein …`;
+      ? t("Wird übertragen …")
+      : t("{0} gibt ein …", opponentName());
   }
   document.getElementById("points-input").placeholder = text;
   if (onlineInfo() && !matchEnded && !isOnline()) {
     document.getElementById("current-player-status").innerText =
-      "KEINE VERBINDUNG";
+      t("KEINE VERBINDUNG");
   }
 }
 onConnectionChange(() => {
@@ -1396,9 +1397,9 @@ onConnectionChange(() => {
 
 async function quitOnlineMatch() {
   const confirmed = await askConfirm(
-    `Match abbrechen? Es endet auch für ${opponentName()} und wird nicht gespeichert.`,
-    "Match abbrechen",
-    "Weiterspielen",
+    t("Match abbrechen? Es endet auch für {0} und wird nicht gespeichert.", opponentName()),
+    t("Match abbrechen"),
+    t("Weiterspielen"),
   );
   if (!confirmed || !window.hasActiveMatch() || !onlineInfo()) return;
   endLink("off");
@@ -1451,10 +1452,10 @@ async function quit121() {
   const hasResult = dartGame.players[0].attempts.length > 0;
   const confirmed = await askConfirm(
     hasResult
-      ? "Spiel beenden? Dein Ergebnis wird in der Statistik gespeichert."
-      : "Spiel beenden? Es ist noch kein Versuch fertig, gespeichert wird nichts.",
-    hasResult ? "Beenden & speichern" : "Beenden",
-    "Weiterspielen",
+      ? t("Spiel beenden? Dein Ergebnis wird in der Statistik gespeichert.")
+      : t("Spiel beenden? Es ist noch kein Versuch fertig, gespeichert wird nichts."),
+    hasResult ? t("Beenden & speichern") : t("Beenden"),
+    t("Weiterspielen"),
   );
   if (!confirmed || !window.hasActiveMatch()) return;
   if (hasResult) {
@@ -1661,7 +1662,7 @@ function showMatchSummary(winner) {
   const modal = document.getElementById("match-summary-modal");
   if (!modal) return;
 
-  document.getElementById("summary-label").innerText = "Match beendet";
+  document.getElementById("summary-label").innerText = t("Match beendet");
   const isSetMode = dartGame.lengthUnit === "sets";
   const winnerEl = document.getElementById("summary-winner-name");
   const metaEl = document.getElementById("summary-match-meta");
@@ -1673,7 +1674,7 @@ function showMatchSummary(winner) {
   if (winnerEl) winnerEl.innerText = winner.name.toUpperCase();
   if (metaEl)
     metaEl.innerText = is170(dartGame)
-      ? `170 • ${dartGame.targetLegs} ${dartGame.targetLegs === 1 ? "Leg" : "Legs"} zum Sieg • ${outLabel}`
+      ? t("170 • {0} {1} zum Sieg • {2}", dartGame.targetLegs, dartGame.targetLegs === 1 ? "Leg" : "Legs", outLabel)
       : `${modeLabel} • ${dartGame.startScore} • ${outLabel}`;
 
   // Bei 170 zählen statt First 9 und High Score die Darts pro Leg
@@ -1686,20 +1687,20 @@ function showMatchSummary(winner) {
       .map((p, index) => {
         const matchAvg = matchAverage(p).toFixed(2);
         const f9Avg = first9Average(p).toFixed(2);
-        const bestLeg = p.bestLegDarts ? `${p.bestLegDarts} Darts` : "-";
+        const bestLeg = p.bestLegDarts ? t("{0} Darts", p.bestLegDarts) : "-";
         const isWinner = p === winner;
         const legDarts = replay && wonLegDarts(replay, index);
         const values = replay
           ? [
-              ["Bestes Leg", bestLeg],
-              ["Ø Darts pro Leg", legDarts?.toFixed(1).replace(".", ",") ?? "-"],
+              [t("Bestes Leg"), bestLeg],
+              [t("Ø Darts pro Leg"), legDarts ? decimal(legDarts, 1) : "-"],
               ["High Finish", replay.players[index].highFinish ?? "-"],
               ["3-Dart Avg", matchAvg],
             ]
           : [
               ["3-Dart Avg", matchAvg],
               ["First 9 Avg", f9Avg],
-              ["Bestes Leg", bestLeg],
+              [t("Bestes Leg"), bestLeg],
               ["High Score", p.highScore || 0],
             ];
         const scoreLabel = isSetMode ? `${p.sets || 0} Sets` : `${p.legs} Legs`;
@@ -1795,7 +1796,7 @@ window.undoLastMove = () => {
     if (dartGame.finished) return;
     // Nur die eigene letzte Aufnahme, solange der andere nicht geworfen hat
     if (dartGame.log.at(-1)?.p === 1) {
-      toast("Zurücknehmen kannst du nur deine eigene letzte Aufnahme.");
+      toast(t("Zurücknehmen kannst du nur deine eigene letzte Aufnahme."));
       return;
     }
   }
@@ -1806,7 +1807,7 @@ window.undoLastMove = () => {
     dartGame = previous;
     saveMatch();
   } else {
-    toast("Es gibt nichts zum Zurücknehmen.");
+    toast(t("Es gibt nichts zum Zurücknehmen."));
   }
   document.getElementById("points-input").value = "";
   undoDarts();

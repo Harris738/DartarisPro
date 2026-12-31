@@ -4,19 +4,20 @@
 // überworfene Aufnahmen entstehen dadurch von selbst.
 import { minFinishDarts } from "./game.js";
 import { NUMBERS as CRICKET_NUMBERS, dartCode } from "./cricket.js";
+import { t } from "./i18n.js";
 
 // avg: Match-Average gegen einen gleich starken Gegner, in jedem Modus (wird angezeigt)
 export const DARTBOT_LEVELS = {
-  1: { avg: 25, label: "Einsteiger" },
-  2: { avg: 32, label: "Anfänger" },
-  3: { avg: 40, label: "Freizeitspieler" },
-  4: { avg: 48, label: "Hobbyspieler" },
-  5: { avg: 55, label: "Fortgeschritten" },
-  6: { avg: 63, label: "Liga-Spieler" },
-  7: { avg: 72, label: "Starker Spieler" },
-  8: { avg: 82, label: "Halb-Profi" },
-  9: { avg: 93, label: "Profi" },
-  10: { avg: 105, label: "Weltklasse" },
+  1: { avg: 25, label: t("Einsteiger") },
+  2: { avg: 32, label: t("Anfänger") },
+  3: { avg: 40, label: t("Freizeitspieler") },
+  4: { avg: 48, label: t("Hobbyspieler") },
+  5: { avg: 55, label: t("Fortgeschritten") },
+  6: { avg: 63, label: t("Liga-Spieler") },
+  7: { avg: 72, label: t("Starker Spieler") },
+  8: { avg: 82, label: t("Halb-Profi") },
+  9: { avg: 93, label: t("Profi") },
+  10: { avg: 105, label: t("Weltklasse") },
 };
 
 // Streuung in Millimetern für Stufe 1 bis 10. Jeder Modus braucht eigene Werte,

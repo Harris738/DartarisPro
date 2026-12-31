@@ -11,6 +11,7 @@ import {
 } from "./game.js";
 import { TRAININGS, isTraining } from "./training.js";
 import { isCricket, isSoloCricket } from "./cricket.js";
+import { t } from "./i18n.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -20,12 +21,12 @@ export const MODES = [
   { id: "301", label: "301" },
   { id: "701", label: "701" },
   { id: "cricket", label: "Cricket" },
-  { id: "cricket-solo", label: "Cricket solo" },
+  { id: "cricket-solo", label: t("Cricket solo") },
   { id: "170", label: "170" },
   { id: "121", label: "121" },
   ...Object.entries(TRAININGS).map(([id, { label }]) => ({ id, label })),
-  { id: "bob27-easy", label: "Bob's 27 einfach" },
-  { id: "bob27-hard", label: "Bob's 27 schwierig" },
+  { id: "bob27-easy", label: t("Bob's 27 einfach") },
+  { id: "bob27-hard", label: t("Bob's 27 schwierig") },
 ];
 
 // Nur X01 zählt zum Average und hat die Bereiche Scoring und Doppel.

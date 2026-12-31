@@ -8,6 +8,7 @@ import {
   attemptStats,
   winner121,
 } from "./game121.js";
+import { t, decimal } from "./i18n.js";
 
 const settings = { dartsPerCheck: 9, safehouseRule: "three", rounds: 10 };
 let menuOpen = false;
@@ -19,7 +20,7 @@ const panel = document.getElementById("setup-121");
 export const safehouseLabel = (id) =>
   SAFEHOUSE_RULES.find((rule) => rule.id === id).label;
 export const roundsLabel = (rounds) =>
-  rounds ? `${rounds} Runden` : "Unendlich";
+  rounds ? t("{0} Runden", rounds) : t("Unendlich");
 
 function toggleRow(name, values, label = String) {
   const buttons = values
@@ -33,9 +34,9 @@ function toggleRow(name, values, label = String) {
 
 function renderSetup() {
   panel.innerHTML = `
-    <div class="fc-setting-label">Darts pro Check</div>
+    <div class="fc-setting-label">${t("Darts pro Check")}</div>
     ${toggleRow("dartsPerCheck", DARTS_PER_CHECK)}
-    <div class="fc-setting-label">Safehouse-Regel</div>
+    <div class="fc-setting-label">${t("Safehouse-Regel")}</div>
     <div class="safe-menu">
       <button type="button" class="safe-current" data-menu aria-expanded="${menuOpen}">
         ${safehouseLabel(settings.safehouseRule)}
@@ -52,8 +53,8 @@ function renderSetup() {
           : ""
       }
     </div>
-    <div class="fc-setting-label">Runden</div>
-    ${toggleRow("rounds", ROUNDS, (n) => n || "Unendlich")}`;
+    <div class="fc-setting-label">${t("Runden")}</div>
+    ${toggleRow("rounds", ROUNDS, (n) => n || t("Unendlich"))}`;
 }
 
 panel.addEventListener("click", (event) => {
@@ -75,8 +76,8 @@ export function roundText(game, player) {
   const { rounds } = game.config;
   const current = player.attempts.length + 1;
   return rounds
-    ? `Runde ${Math.min(current, rounds)}/${rounds}`
-    : `Runde ${current}`;
+    ? t("Runde {0}/{1}", Math.min(current, rounds), rounds)
+    : t("Runde {0}", current);
 }
 
 export const cardFooter = (player) => `
@@ -84,37 +85,37 @@ export const cardFooter = (player) => `
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></svg>
     Safehouse ${player.safehouse}
   </div>
-  ${player.done ? "170 gecheckt!" : `Finish ${player.target} · ${player.visits.length ? "noch " : ""}${player.dartsLeft} Darts`}`;
+  ${player.done ? t("170 gecheckt!") : (player.visits.length ? t("Finish {0} · noch {1} Darts", player.target, player.dartsLeft) : t("Finish {0} · {1} Darts", player.target, player.dartsLeft))}`;
 
 // --- ERGEBNIS ---
 const percent = (part, total) =>
-  total ? `${Math.round((part / total) * 100)} %` : "-";
+  total ? t("{0} %", Math.round((part / total) * 100)) : "-";
 
 export function summary121(game) {
   const { rounds, dartsPerCheck } = game.config;
   const winner = winner121(game);
   const solo = game.players.length === 1;
   return {
-    label: solo || winner ? "Spiel beendet" : "Spiel beendet, kein Sieger",
-    title: solo ? game.players[0].name : winner ? winner.name : "Unentschieden",
-    meta: `121 • ${roundsLabel(rounds)} • ${dartsPerCheck} Darts pro Check`,
+    label: solo || winner ? t("Spiel beendet") : t("Spiel beendet, kein Sieger"),
+    title: solo ? game.players[0].name : winner ? winner.name : t("Unentschieden"),
+    meta: t("121 • {0} • {1} Darts pro Check", roundsLabel(rounds), dartsPerCheck),
     cards: game.players
       .map((player) => {
         const stats = attemptStats(player.attempts);
         const values = [
-          ["Checks", `${stats.checks} von ${stats.attempts}`],
-          ["Checkquote", percent(stats.checks, stats.attempts)],
+          [t("Checks"), t("{0} von {1}", stats.checks, stats.attempts)],
+          [t("Checkquote"), percent(stats.checks, stats.attempts)],
           [
-            "Ø Darts pro Check",
-            stats.dartsPerCheck?.toFixed(1).replace(".", ",") ?? "-",
+            t("Ø Darts pro Check"),
+            stats.dartsPerCheck ? decimal(stats.dartsPerCheck, 1) : "-",
           ],
-          ["Mit 3 Darts", stats.quickChecks],
+          [t("Mit 3 Darts"), stats.quickChecks],
         ];
         return `
           <div class="summary-player-card ${player === winner ? "is-winner" : ""}">
             <div class="summary-player-header">
               <span class="summary-player-name">${esc(player.name)}</span>
-              <span class="summary-player-legs">${stats.highCheck ? `Höchstes Finish ${stats.highCheck}` : "Kein Check"}</span>
+              <span class="summary-player-legs">${stats.highCheck ? t("Höchstes Finish {0}", stats.highCheck) : t("Kein Check")}</span>
             </div>
             <div class="summary-stats-grid">
               ${values
