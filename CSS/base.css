@@ -55,6 +55,32 @@ body {
   min-height: 100dvh;
 }
 
+/* Installierte iPhone-App: feste Höhe des Geräts statt der gemeldeten, siehe
+   Logik/screen.js. Der eine Punkt mehr ist wichtig: Passt die Seite genau auf
+   den Bildschirm, wechselt iOS ständig zwischen zwei Höhen. Fensterfüllende
+   Elemente (position: fixed) hier ergänzen. */
+.is-ios-app body {
+  min-height: calc(var(--app-height) + 1px);
+}
+.is-ios-app #counter-arena,
+.is-ios-app #view-dashboard,
+.is-ios-app #app-loader,
+.is-ios-app .sidebar,
+.is-ios-app .sidebar-overlay,
+.is-ios-app .modal-overlay,
+.is-ios-app .name-prompt-overlay,
+.is-ios-app .match-summary-overlay,
+.is-ios-app body::before {
+  bottom: auto !important;
+  height: var(--app-height);
+}
+.is-ios-app .match-summary-overlay {
+  box-sizing: border-box; /* hat einen Innenabstand */
+}
+.is-ios-app #board-darts i {
+  height: clamp(84px, var(--app-height) - 700px, 150px);
+}
+
 body::before {
   content: "";
   position: fixed;

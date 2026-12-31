@@ -83,7 +83,10 @@ export function askForm({ title, text, fields, okLabel, isDanger, onSubmit }) {
       buttons.forEach((button) => (button.disabled = false));
     };
     document.body.appendChild(overlay);
-    (form.querySelector("input") || buttons[0]).focus();
+    // Oben ist das Feld immer zu sehen. Ohne preventScroll ruckt das iPhone.
+    (form.querySelector("input") || buttons[0]).focus({
+      preventScroll: window.innerHeight > 600,
+    });
   });
 }
 

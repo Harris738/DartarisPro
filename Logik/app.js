@@ -236,11 +236,6 @@ window.showView = function (viewId) {
     }
   }
 
-  if (!hasStarted) {
-    hasStarted = true;
-    refreshScreenHeight();
-  }
-
   // Match läuft nur weiter, solange die Arena sichtbar ist
   if (viewId === "counter-arena") window.resumeMatch?.();
   else window.pauseMatch?.();
@@ -322,54 +317,6 @@ window.showView = function (viewId) {
   if (overlay) overlay.classList.remove("active");
 };
 
-// --- BILDSCHIRMHÖHE AUF DEM IPHONE ---
-// iOS meldet installierten Apps manchmal eine Höhe ohne die Leiste der Uhrzeit.
-// Eine kurz zu hohe Seite, die sich bewegt, bringt es zum Neurechnen. Das läuft
-// nur einmal nach dem Start und einmal nach jeder Tastatur, denn bei jedem
-// Seitenwechsel kann das Bild flackern.
-const KEYBOARD_MS = 400; // so lange braucht die Tastatur zum Schließen
-let hasStarted = false;
-let hadKeyboard = false;
-let keyboardTimeout = null;
-
-function refreshScreenHeight() {
-  if (!navigator.standalone || window.innerWidth !== screen.width) return;
-  const missing = screen.height - window.innerHeight;
-  // Mehr fehlt nur bei offener Tastatur
-  if (missing <= 0 || missing > 100) return;
-  const { style } = document.body;
-  const position = window.scrollY;
-  style.minHeight = `${screen.height + 1}px`;
-  window.scrollTo(0, position > 0 ? position - 1 : 1);
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      style.minHeight = "";
-      window.scrollTo(0, position);
-    }),
-  );
-}
-
-const isTextField = (element) =>
-  !!element?.matches?.(
-    'textarea, input:not([readonly], [type="range"], [type="file"], [type="checkbox"], [type="radio"])',
-  );
-
-function keyboardChanged() {
-  clearTimeout(keyboardTimeout);
-  keyboardTimeout = setTimeout(() => {
-    if (!hadKeyboard || isTextField(document.activeElement)) return;
-    hadKeyboard = false;
-    refreshScreenHeight();
-  }, KEYBOARD_MS);
-}
-
-document.addEventListener("focusin", ({ target }) => {
-  if (isTextField(target)) hadKeyboard = true;
-});
-document.addEventListener("focusout", keyboardChanged);
-// Verschwindet ein Fenster mit Eingabefeld, meldet der Browser kein focusout
-window.visualViewport?.addEventListener("resize", keyboardChanged);
-
 // --- SEITE FESTHALTEN ---
 // Passt der Inhalt auf den Bildschirm, darf Wischen die Seite nicht bewegen (das
 // iPhone federt sonst nach). Bereiche mit eigenem Scrollen und Schieberegler
@@ -383,8 +330,14 @@ function canScroll(element) {
     if (scrolls(overflowX) && el.scrollWidth > el.clientWidth) return true;
   }
   // Offene Tastatur oder Zoom: Der sichtbare Teil ist kleiner als die Seite
-  const visible = window.visualViewport?.height ?? window.innerHeight;
-  return document.documentElement.scrollHeight > Math.ceil(visible) + 1;
+  let visible = window.visualViewport?.height ?? window.innerHeight;
+  // Auf dem iPhone fehlt manchmal die Leiste der Uhrzeit, siehe screen.js
+  const root = document.documentElement;
+  if (root.classList.contains("is-ios-app")) {
+    const full = parseFloat(root.style.getPropertyValue("--app-height"));
+    if (full - visible <= 100) visible = full;
+  }
+  return root.scrollHeight > Math.ceil(visible) + 1;
 }
 
 document.addEventListener(
