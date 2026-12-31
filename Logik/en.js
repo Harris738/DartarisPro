@@ -62,8 +62,8 @@ export default {
   "beim Ziehen der Darts": "when you pull the darts",
   "{0} von 3": "{0} of 3",
   Übernehmen: "Scores count",
-  "Wähle im Match links neben dem Eingabefeld „Board“ aus.":
-    "During a match, choose “Board” to the left of the score field.",
+  "Im Match ist „Board“ von selbst eingestellt. Umschalten kannst du links neben dem Eingabefeld.":
+    "“Board” is selected automatically during a match. You can switch to the left of the score field.",
   "Dein Gerät hat gerade kein Internet.": "Your device is currently offline.",
   "Ist der Raspberry Pi eingeschaltet und im WLAN? Nach dem Einschalten braucht er etwa eine Minute.":
     "Is the Raspberry Pi switched on and connected to Wi-Fi? It takes about a minute to start.",
@@ -141,6 +141,7 @@ export default {
   "Wirf den nächsten Dart": "Throw your next dart",
   "Board verbunden": "Board connected",
   "Board nicht erreichbar": "Board not reachable",
+  "Board nicht erreichbar, weiter mit „Punkte“.": "Board not reachable, switched to “Points”.",
   "Es steckt keiner mehr? Hier tippen.": "No darts left in the board? Tap here.",
   "Falsch erkannt? Auf den Dart tippen.": "Wrong score? Tap the dart.",
   "Alle daneben? Dann auf OK tippen.": "All missed? Then tap OK.",

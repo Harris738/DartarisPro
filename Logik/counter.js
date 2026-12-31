@@ -63,6 +63,7 @@ import {
   initDartInput,
   isDartInput,
   setDartInput,
+  defaultInput,
   setDartPadLocked,
   clearDarts,
   commitDarts,
@@ -1071,7 +1072,8 @@ function startMatch(config) {
   matchEnded = false;
   pendingScore = null;
   pendingVisit = null;
-  setDartInput("points"); // jedes Match beginnt mit dem Ziffernblock
+  // Mit dem eigenen Board, sonst mit dem Ziffernblock
+  setDartInput(is27(dartGame) ? "points" : defaultInput());
   saveMatch();
 
   document.getElementById("match-summary-modal").style.display = "none";
@@ -1827,6 +1829,8 @@ initDartInput({
     saveMatch();
   },
   isBusy: () => pendingScore !== null || !!pendingVisit,
+  canUseBoard: () => !is27(dartGame),
+  isTyping: () => document.getElementById("points-input").value !== "",
   // Alle Darts gezogen. Ist die Arena nicht offen, wartet die Aufnahme auf OK.
   onPulled: () => {
     if (window.hasActiveMatch() && isArenaVisible()) submitDarts();

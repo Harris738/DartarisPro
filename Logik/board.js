@@ -37,6 +37,28 @@ export function onBoardChange(callback) {
   listeners.push(callback);
 }
 
+// --- BOARD ALS STANDARD IM MATCH ---
+// Solange das Board erreichbar ist, beginnt jedes Match mit der Eingabe „Board“.
+// Wer selbst auf „Punkte“ oder „Darts“ wechselt, bleibt beim Ziffernblock, bis er
+// „Board“ wählt oder das Board neu eingeschaltet wurde.
+const offKey = () => `fc_board_off_${uid}`;
+
+export function setBoardDefault(isOn) {
+  if (isOn) localStorage.removeItem(offKey());
+  else localStorage.setItem(offKey(), String(live?.visit ?? 0));
+}
+
+export function isBoardDefault() {
+  if (!isBoardOnline()) return false;
+  const off = localStorage.getItem(offKey());
+  if (off === null) return true;
+  // Nach dem Einschalten zählt das Board ab der Uhrzeit, also viel höher
+  const gap = live.visit - Number(off);
+  if (gap < 1000 && (gap <= 0 || live.lastVisit)) return false;
+  setBoardDefault(true);
+  return true;
+}
+
 let wasOnline = false; // zuletzt angezeigter Zustand
 
 function changed() {
@@ -117,6 +139,7 @@ async function pair(input) {
     }
     await set(ref(db, `boards/${id}/link`), { owner: uid, code });
     await set(ref(db, `users/${uid}/board`), id);
+    setBoardDefault(true);
     toast(t("Board verbunden!"));
   } catch (error) {
     failed(error);
@@ -223,7 +246,7 @@ function render() {
     </div>
     ${
       online
-        ? `<div class="st-card st-label">${t("Wähle im Match links neben dem Eingabefeld „Board“ aus.")}</div>`
+        ? `<div class="st-card st-label">${t("Im Match ist „Board“ von selbst eingestellt. Umschalten kannst du links neben dem Eingabefeld.")}</div>`
         : `<div class="st-card st-label">${isOnline() ? t("Ist der Raspberry Pi eingeschaltet und im WLAN? Nach dem Einschalten braucht er etwa eine Minute.") : t("Dein Gerät hat gerade kein Internet.")}</div>`
     }
     <button type="button" class="board-btn" data-reset ${online ? "" : "disabled"}>${t("Board ist leer")}</button>

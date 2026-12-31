@@ -21,6 +21,8 @@ import {
   isBoardOnline,
   onBoardChange,
   resetBoard,
+  isBoardDefault,
+  setBoardDefault,
   keepAwake,
 } from "./board.js";
 import { t } from "./i18n.js";
@@ -44,11 +46,16 @@ let getPlayer = () => null; // { score, outMode } oder null, wenn gesperrt
 let onChange = () => {};
 let isBusy = () => false; // offene Abfrage zur letzten Aufnahme
 let onPulled = () => {}; // Darts gezogen, Aufnahme eintragen
+let canUseBoard = () => true; // Bob's 27 hat eine eigene Eingabe
+let isTyping = () => false; // im Ziffernblock steht schon etwas
 
 // Eigenes Board
 let visit = createVisit();
 let fixing = null; // Stelle des Darts, der gerade geändert wird
 let isSyncing = false;
+const OFFLINE_MS = 10000; // so lange darf das Board fehlen, bevor es umschaltet
+let offlineSince = 0;
+let isKept = false; // „Board“ gewählt, obwohl es nicht erreichbar ist
 
 const isBoard = () => input === "board";
 export const isDartInput = () => input !== "points";
@@ -102,7 +109,7 @@ export function commitDarts() {
     const live = boardLive();
     if (isBoard()) commitVisit(visit);
     // Von Hand eingetragen, während die Darts noch stecken
-    else if (live?.darts) visit.done = live.visit;
+    else visit = createVisit(live?.darts ? live.visit : visit.done);
   }
   clearDarts();
 }
@@ -125,14 +132,19 @@ export function setDartPadLocked(isLocked) {
 export function setDartInput(value, boardDone = visit.done) {
   if (typeof value !== "string") value = value ? "darts" : "points";
   input = value;
+  isKept = false;
+  offlineSince = 0;
   visit = createVisit(boardDone);
   closeMenu();
   clearDarts();
   syncBoard();
 }
 
+// Womit ein neues Match beginnt
+export const defaultInput = () => (isBoardDefault() ? "board" : "points");
+
 export function initDartInput(options) {
-  ({ getPlayer, onChange, isBusy, onPulled } = options);
+  ({ getPlayer, onChange, isBusy, onPulled, canUseBoard, isTyping } = options);
   render();
 }
 
@@ -215,8 +227,35 @@ const MESSAGES = {
   lost: t("Eine Aufnahme kam nicht an. Bitte prüfe den Punktestand."),
 };
 
+// Schaltet um, wenn das Board dazukommt oder ausgeschaltet wird, aber nie
+// mitten in einer Aufnahme. visit bleibt dabei stehen: Kommt das Board nach
+// einer kurzen Störung zurück, zählt die gezogene Aufnahme trotzdem.
+function followBoard() {
+  if (!window.hasActiveMatch?.() || !canUseBoard() || isBusy()) return;
+  if (!isBoard()) {
+    const isEmpty = darts.length === 0 && !isTyping();
+    if (!isEmpty || !isBoardDefault() || boardLive().darts) return;
+    input = "board";
+  } else {
+    if (isBoardOnline()) {
+      offlineSince = 0;
+      isKept = false;
+      return;
+    }
+    offlineSince ||= Date.now();
+    if (isKept || visit.entries.length > 0 || fixing !== null) return;
+    if (Date.now() - offlineSince < OFFLINE_MS) return;
+    input = "points";
+    if (isArenaShown()) toast(t("Board nicht erreichbar, weiter mit „Punkte“."));
+  }
+  offlineSince = 0;
+  closeMenu();
+  onChange();
+}
+
 function syncBoard() {
   if (isSyncing) return;
+  followBoard();
   if (isBoard()) {
     const wasDone = visit.done;
     const message = syncVisit(visit, boardLive(), {
@@ -305,6 +344,11 @@ hint.addEventListener("click", () => {
 });
 
 onBoardChange(syncBoard);
+setInterval(() => {
+  if (isBoard() && !isBoardOnline() && !document.hidden) syncBoard();
+}, 2000);
+// Zurück aus einer anderen App braucht die Verbindung einen Moment
+document.addEventListener("visibilitychange", () => (offlineSince = 0));
 
 // --- AUSWAHLMENÜ ---
 function toggleMenu(isOpen) {
@@ -319,7 +363,9 @@ menu.addEventListener("click", (event) => {
   if (!button) return;
   const value = button.dataset.input;
   if (value === input) return closeMenu();
+  setBoardDefault(value === "board"); // zuerst, sonst schaltet followBoard zurück
   setDartInput(value);
+  isKept = value === "board" && !isBoardOnline();
   onChange();
 });
 // Tippen daneben schließt das Menü. Spieltasten melden sich schon beim Berühren.
