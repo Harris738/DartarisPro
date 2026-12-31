@@ -561,4 +561,9 @@ export default {
   "3-Dart-Average": "3-Dart Average",
   "Match|n": "match",
   "Matches|n": "matches",
+  Deutsch: "German",
+  Englisch: "English",
+  "Sprache der App": "App language",
+  "Der Ansager spricht immer Englisch, wie bei großen Turnieren.":
+    "The caller always speaks English, just like at the big tournaments.",
 };

@@ -18,14 +18,16 @@ import { t, LANGUAGE, setLanguage } from "./i18n.js";
 
 const MAX_NAME = 30;
 const MIN_PASSWORD = 6;
-const LANGUAGES = [
-  ["de", "Deutsch"],
-  ["en", "English"],
-];
+// Eigener Name und Name in der gewählten Sprache
+const LANGUAGES = {
+  de: ["Deutsch", t("Deutsch")],
+  en: ["English", t("Englisch")],
+};
 const CHUNK = 200; // so viele Einträge löscht eine Anfrage
 
 const settings = document.getElementById("settings-content");
 const account = document.getElementById("account-content");
+const languages = document.getElementById("language-content");
 
 const hasProvider = (id) =>
   auth.currentUser.providerData.some(({ providerId }) => providerId === id);
@@ -90,13 +92,8 @@ export async function openSettings() {
         <i class="set-arrow"></i>
       </button>
     </div>
-    <h3>${t("Sprache")}</h3>
-    <div class="st-seg set-language" role="group" aria-label="${t("Sprache")}">
-      ${LANGUAGES.map(
-        ([id, label]) =>
-          `<button type="button" lang="${id}" data-language="${id}" aria-pressed="${id === LANGUAGE}">${label}</button>`,
-      ).join("")}
-    </div>
+    <h3>App</h3>
+    ${list(row({ action: "language", icon: "globe", title: t("Sprache"), value: LANGUAGES[LANGUAGE][0] }))}
     <div id="settings-version"></div>`;
   settings.querySelector("img").src =
     document.getElementById("header-profile-img").src;
@@ -134,6 +131,20 @@ export function openAccount() {
     ${list(row({ action: "logout", icon: "logout", title: t("Abmelden") }))}
     ${list(row({ action: "remove", icon: "trash", title: t("Konto löschen"), type: "is-danger" }))}
     <p class="set-note">${t("Beim Löschen verschwinden Profil, Statistiken, Turniere und Freunde für immer.")}</p>`;
+}
+
+export function openLanguages() {
+  const rows = Object.entries(LANGUAGES).map(
+    ([id, [name, translated]]) => `
+    <button type="button" class="set-row" role="radio" data-language="${id}" aria-checked="${id === LANGUAGE}">
+      <span class="set-text"><b lang="${id}">${name}</b>${translated === name ? "" : `<span class="st-label">${translated}</span>`}</span>
+      <i class="set-check"></i>
+    </button>`,
+  );
+  languages.innerHTML = `
+    <h3>${t("Sprache der App")}</h3>
+    <div class="st-card set-list" role="radiogroup" aria-label="${t("Sprache der App")}">${rows.join("")}</div>
+    <p class="set-note">${t("Der Ansager spricht immer Englisch, wie bei großen Turnieren.")}</p>`;
 }
 
 // --- NAME, E-MAIL, PASSWORT ---
@@ -298,6 +309,11 @@ const ACTIONS = {
 };
 
 settings.addEventListener("click", (event) => {
+  if (event.target.closest('[data-action="language"]')) {
+    window.showView("view-language");
+  }
+});
+languages.addEventListener("click", (event) => {
   const { language } = event.target.closest("[data-language]")?.dataset || {};
   if (language) setLanguage(language);
 });

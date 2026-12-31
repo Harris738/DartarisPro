@@ -13,7 +13,7 @@ import {
 } from "./friends.js";
 import { startBoard, openBoard } from "./board.js";
 import { renderProfile } from "./profile-view.js";
-import { openSettings, openAccount } from "./account.js";
+import { openSettings, openAccount, openLanguages } from "./account.js";
 import { hasActiveTraining, openTraining } from "./training-view.js";
 import {
   hasActiveCricket,
@@ -247,6 +247,7 @@ window.showView = function (viewId) {
   if (viewId === "view-profile" && currentUser) renderProfile(statsData());
   if (viewId === "view-settings" && currentUser) openSettings();
   if (viewId === "view-account" && currentUser) openAccount();
+  if (viewId === "view-language") openLanguages();
   if (viewId === "view-training") openTraining();
   if (viewId === "view-cricket") openCricket();
   if (viewId === "view-friends") openFriends();
@@ -278,6 +279,7 @@ window.showView = function (viewId) {
       "view-profile":
         `<span class="gold-part">${t("Mein")}</span><span class="white-part">${t("Profil")}</span>`,
       "view-settings": `<span class="gold-part">${t("Einstellungen")}</span>`,
+      "view-language": `<span class="gold-part">${t("Sprache")}</span>`,
       "view-account":
         `<span class="gold-part">${t("Mein")}</span><span class="white-part">${t("Konto")}</span>`,
       "view-event":
@@ -301,6 +303,7 @@ window.showView = function (viewId) {
     "view-counter",
     "view-friend",
     "view-account",
+    "view-language",
   ].includes(viewId);
   const isPlaying = [
     "counter-arena",
@@ -358,7 +361,7 @@ window.goBack = () => {
     window.leaveSetup();
   } else if (activeView.id === "view-friend") {
     window.showView("view-friends");
-  } else if (activeView.id === "view-account") {
+  } else if (["view-account", "view-language"].includes(activeView.id)) {
     window.showView("view-settings");
   } else {
     window.showView("view-dashboard");

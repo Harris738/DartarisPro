@@ -1,27 +1,31 @@
 /* --- MEIN PROFIL, EINSTELLUNGEN, KONTO --- */
 #view-profile > div,
 #settings-content,
-#account-content {
+#account-content,
+#language-content {
   max-width: 560px;
   margin: 0 auto;
 }
 
 #view-profile .st-card,
 #settings-content .st-card,
-#account-content .st-card {
+#account-content .st-card,
+#language-content .st-card {
   margin: 0 0 12px;
 }
 
 #view-profile h3,
 #settings-content h3,
-#account-content h3 {
+#account-content h3,
+#language-content h3 {
   margin: 16px 2px 8px;
   font-size: 0.98rem;
   font-weight: 600;
   text-align: left;
 }
 #settings-content h3:first-child,
-#account-content h3:first-child {
+#account-content h3:first-child,
+#language-content h3:first-child {
   margin-top: 2px;
 }
 
@@ -113,7 +117,8 @@
 /* Zeilen */
 #view-profile .set-list,
 #settings-content .set-list,
-#account-content .set-list {
+#account-content .set-list,
+#language-content .set-list {
   padding: 0 16px;
 }
 .set-row {
@@ -164,18 +169,19 @@ button.set-row {
 .set-arrow {
   flex: none;
 }
+.set-check {
+  flex: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
 .set-gap {
   height: 10px;
 }
 .set-note {
   margin: 0 4px;
   text-align: left;
-}
-
-/* Sprache */
-.set-language button {
-  flex: 1;
-  min-height: 40px;
 }
 
 /* Fenster zum Ändern: oben, damit die Tastatur nichts verdeckt */

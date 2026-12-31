@@ -32,11 +32,11 @@ export const shortDate = (time) =>
   });
 
 // Neu laden, denn viele Texte entstehen schon beim Start. Laufende Spiele sind
-// gesichert, danach geht es in den Einstellungen weiter.
+// gesichert, danach geht es auf derselben Seite weiter.
 export function setLanguage(language) {
   if (language === LANGUAGE) return;
   localStorage.setItem("fc_language", language);
-  sessionStorage.setItem("fc_open", "view-settings");
+  sessionStorage.setItem("fc_open", "view-language");
   location.reload();
 }
 

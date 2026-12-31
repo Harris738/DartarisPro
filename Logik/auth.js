@@ -23,7 +23,7 @@ import { t } from "./i18n.js";
 export let currentUser = null;
 export let authReady = false; // true, sobald Firebase den Login-Status kennt
 
-// Nach dem Umstellen der Sprache geht es zurück in die Einstellungen
+// Nach dem Umstellen der Sprache geht es zurück zur Auswahl
 export function startView() {
   const view = sessionStorage.getItem("fc_open") || "view-dashboard";
   sessionStorage.removeItem("fc_open");
