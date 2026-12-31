@@ -178,6 +178,21 @@ function hideLoader() {
   }, 200); // Dauer der Ausblendung, siehe index.html
 }
 
+// Profilbild: scharf genug für die Dartscheibe auf dem Dashboard. Es liegt auch
+// bei Freunden auf dem Gerät, deshalb begrenzt (Firebase erlaubt 100.000 Zeichen).
+const PHOTO_SIZE = 400;
+const PHOTO_MAX_LENGTH = 60000;
+
+function compressPhoto(canvas) {
+  let quality = 0.85;
+  let photo = canvas.toDataURL("image/jpeg", quality);
+  while (photo.length > PHOTO_MAX_LENGTH && quality > 0.2) {
+    quality -= 0.1;
+    photo = canvas.toDataURL("image/jpeg", quality);
+  }
+  return photo;
+}
+
 // Profil-Funktionen
 window.handleImageUpload = (input) => {
   const file = input.files[0];
@@ -190,19 +205,19 @@ window.handleImageUpload = (input) => {
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement("canvas");
-      const size = 150;
+      const size = PHOTO_SIZE;
       canvas.width = size;
       canvas.height = size;
       const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
       const scale = Math.max(size / img.width, size / img.height);
       const x = (size - img.width * scale) / 2;
       const y = (size - img.height * scale) / 2;
       ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
-      const compressedBase64 = canvas.toDataURL("image/jpeg", 0.7);
+      const compressedBase64 = compressPhoto(canvas);
       set(ref(db, `users/${auth.currentUser.uid}/photo`), compressedBase64)
         .then(() => {
-          document.getElementById("profile-img-preview").src = compressedBase64;
-          document.getElementById("header-profile-img").src = compressedBase64;
+          showPhoto(compressedBase64);
           statusEl.innerText = "Profilbild gespeichert!";
           statusEl.style.color = "var(--qualify-green)";
         })
