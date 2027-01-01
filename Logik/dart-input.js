@@ -49,6 +49,7 @@ let isBusy = () => false; // offene Abfrage zur letzten Aufnahme
 let onPulled = () => {}; // Darts gezogen, Aufnahme eintragen
 let onClosed = () => {}; // Aufnahme vollständig, die Darts stecken noch
 let onRest = () => {}; // Rest nach jedem Dart
+let onRender = () => {}; // Eingabe hat sich vielleicht geändert
 let canUseBoard = () => true; // Bob's 27 hat eine eigene Eingabe
 let isTyping = () => false; // im Ziffernblock steht schon etwas
 
@@ -94,7 +95,21 @@ function render() {
   if (isBoard()) renderBoard(player);
   if (player) showRest(player);
   if (player && isBoard()) reportClosed(player);
+  onRender();
 }
+
+// Was der Mitspieler auf seinem Gerät sieht, null beim Ziffernblock.
+// Wird eine alte Aufnahme geändert, gilt das wie getippt: ohne neue Ansage.
+export function shownDarts() {
+  if (!isDartInput()) return null;
+  return {
+    input: isBoard() && !waitsForOk(visit) ? "b" : "d",
+    labels: darts.map((dart) => dart.label),
+  };
+}
+
+// Am eigenen Board stecken noch Darts, obwohl der andere dran ist
+export const mustPull = () => isBoard() && !!boardLive()?.darts;
 
 // „Nach jedem Dart“: Der Rest auf der Karte sinkt schon, solange die Darts stecken
 function showRest(player) {
@@ -169,7 +184,7 @@ export function setDartInput(value, boardDone = visit.done) {
 export const defaultInput = () => (isBoardDefault() ? "board" : "points");
 
 export function initDartInput(options) {
-  ({ getPlayer, onChange, isBusy, onPulled, onClosed, onRest, canUseBoard, isTyping } = options);
+  ({ getPlayer, onChange, isBusy, onPulled, onClosed, onRest, onRender, canUseBoard, isTyping } = options);
   render();
 }
 

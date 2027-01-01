@@ -23,7 +23,8 @@ export function createDart(number, times) {
   };
 }
 
-function parseDart(text) {
+// text: „T20/x/y“ vom Board oder nur das Feld
+export function parseDart(text) {
   const [field, x, y] = text.split("/");
   const match = /^([DT]?)(\d{1,2})$/.exec(field);
   let dart = createDart(0, 1);

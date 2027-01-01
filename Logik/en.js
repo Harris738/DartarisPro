@@ -337,6 +337,9 @@ export default {
   "{0} hat die letzte Aufnahme zurückgenommen.": "{0} took back the last visit.",
   "Wird übertragen …": "Sending …",
   "{0} gibt ein …": "{0} is scoring …",
+  "{0} wirft …": "{0} is throwing …",
+  "{0} entfernt die Darts": "{0} is removing the darts",
+  "Live von {0}": "Live from {0}",
   "KEINE VERBINDUNG": "NO CONNECTION",
   "Match abbrechen? Es endet auch für {0} und wird nicht gespeichert.":
     "Quit the match? It also ends for {0} and will not be saved.",

@@ -3,11 +3,12 @@
 // counter.js, von dort kommen die Funktionen in game.
 //
 // match_invites/{an}/{von}: { id, name, setup, at }
-// live_matches/{id}: { a, b, setup, status, log, done }
+// live_matches/{id}: { a, b, setup, status, log, done, throw }
 //   a hat eingeladen, b wurde eingeladen
 //   setup: "501,double,firstto,legs,3"
 //   status: "open" (eingeladen), "on" (läuft), "off" (abgelehnt, abgebrochen)
 //   log: alle Aufnahmen wie in user_stats, Spieler 0 ist immer a
+//   throw: Darts der laufenden Aufnahme, nur zum Zuschauen (shareThrow)
 //   done: wer das Ergebnis schon gespeichert hat. Der Letzte löscht das Match.
 import {
   db,
@@ -28,7 +29,7 @@ const INVITE_MINUTES = 10; // so lange gilt eine Einladung
 const isExpired = (at) => Date.now() - at > INVITE_MINUTES * 60000;
 
 let uid = null;
-let game = null; // { isBusy, isPlaying, start, save, getLog, adopt, synced, ended }
+let game = null; // { isBusy, isPlaying, start, save, getLog, adopt, synced, watch, ended }
 
 const isDenied = (error) =>
   /permission.denied/i.test(`${error?.code} ${error?.message}`);
@@ -309,7 +310,14 @@ const flip = (log, role) =>
 
 export function openLink(online) {
   closeLink();
-  const current = { online, server: null, inFlight: null, isSending: false };
+  const current = {
+    online,
+    server: null,
+    inFlight: null,
+    isSending: false,
+    sentThrow: null,
+    canShare: true,
+  };
   link = current;
   current.stop = onValue(
     ref(db, `live_matches/${online.id}`),
@@ -336,7 +344,40 @@ function receive(current, data) {
   const log = data.log ?? "";
   if (!LOG.test(log)) return;
   current.server = log;
+  current.throw = data.throw;
   syncLog();
+  if (link === current) game.watch();
+}
+
+// --- ZUSCHAUEN ---
+// Die Darts der laufenden Aufnahme: "a.12.b.T20,20" heißt Spieler a, 12 Aufnahmen
+// davor, Eingabe b (eigenes Board) oder d (einzelne Darts). Zählt nie zum Spielstand.
+const THROW = /^([ab])\.(\d{1,4})\.([bd])\.([A-Za-z0-9,]{0,20})$/;
+
+// state: { visits, input, labels } oder null beim Ziffernblock
+export function shareThrow(state) {
+  if (!link || link.server === null || !link.canShare || !isConnected()) return;
+  const current = link;
+  const { id, role } = current.online;
+  const text =
+    state && [role, state.visits, state.input, state.labels.join(",")].join(".");
+  if (text === current.sentThrow) return;
+  current.sentThrow = text;
+  set(ref(db, `live_matches/${id}/throw`), text).catch((error) => {
+    console.warn("Darts nicht gezeigt:", error);
+    // Ohne die neue Regel läuft das Match wie vorher weiter
+    if (isDenied(error)) current.canShare = false;
+    else current.sentThrow = null;
+  });
+}
+
+// Was der andere gerade wirft, oder null
+export function watchThrow(visits) {
+  const match = THROW.exec(link?.throw ?? "");
+  if (!match) return null;
+  const [, role, count, input, labels] = match;
+  if (role === link.online.role || Number(count) !== visits) return null;
+  return { input, labels: labels ? labels.split(",").slice(0, 3) : [] };
 }
 
 // Nach jeder Änderung auf einem der beiden Geräte

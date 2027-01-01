@@ -8,6 +8,7 @@ import {
   isBust,
   isPossibleScore,
   minFinishDarts,
+  dartsVisit,
   maxMissedDoubles,
   matchAverage,
   first9Average,
@@ -72,7 +73,11 @@ import {
   pauseBoard,
   removeDart,
   readDarts,
+  shownDarts,
+  mustPull,
 } from "./dart-input.js";
+import { parseDart } from "./board-input.js";
+import { countsEachDart } from "./board.js";
 import { queueMatch } from "./outbox.js";
 import { encodeBoardDarts } from "./board-stats.js";
 import { isOnline, onConnectionChange } from "./online.js";
@@ -82,6 +87,8 @@ import {
   checkInvites,
   openLink,
   syncLog,
+  shareThrow,
+  watchThrow,
   endLink,
 } from "./online-match.js";
 import { trainingStatus, hasActiveTraining } from "./training-view.js";
@@ -1317,6 +1324,8 @@ function playVisit(visit) {
     return;
   }
 
+  // Die Ansage zum Matchende kommt erst aus synced
+  if (result === "match") earlyCall = heard;
   saveMatch();
   updateActiveUI(false);
   if (onlineInfo()) syncLog();
@@ -1372,8 +1381,9 @@ const onlineGame = {
   adopt: adoptOnlineLog,
   synced() {
     if (!dartGame?.finished || matchEnded) return;
-    finishMatch(dartGame.players[dartGame.log.at(-1).p]);
+    finishMatch(dartGame.players[dartGame.log.at(-1).p], earlyCall);
   },
+  watch: renderLiveThrow,
   ended() {
     const name = opponentName();
     toast(t("{0} hat das Match beendet. Es wurde nicht gespeichert.", name));
@@ -1403,6 +1413,7 @@ function adoptOnlineLog(text, isConflict) {
   document.getElementById("points-input").value = "";
   clearDarts();
   stopCaller();
+  earlyCall = null;
   dartGame = replay(dartGame.config, log);
   saveMatch();
   updateActiveUI(false);
@@ -1434,6 +1445,65 @@ function renderOnlineState() {
     document.getElementById("current-player-status").innerText =
       t("KEINE VERBINDUNG");
   }
+  renderLiveThrow();
+}
+
+// Zeigt die Darts des anderen, solange er mit „Board“ oder „Darts“ wirft
+function renderLiveThrow() {
+  const thrown =
+    window.hasActiveMatch() && onlineInfo() && !dartGame.finished && !isOwnTurn()
+      ? watchThrow(dartGame.log.length)
+      : null;
+  document.getElementById("counter-arena").classList.toggle("is-live", !!thrown);
+  if (!thrown) return;
+
+  const { activePlayerIndex, players, outMode } = dartGame;
+  const { score } = players[activePlayerIndex];
+  const darts = thrown.labels.map(parseDart);
+  const { state, visit } = dartsVisit({ score, outMode }, darts);
+  const isBoard = thrown.input === "b";
+  const isClosed = state !== "open";
+
+  document.querySelectorAll("#live-darts i").forEach((slot, i) => {
+    const label = darts[i]?.label ?? "–";
+    slot.innerText = label;
+    slot.classList.toggle("is-empty", !darts[i]);
+    slot.classList.toggle("is-long", label.length > 3);
+    slot.classList.toggle("is-ring", /^[DTB]/.test(label));
+  });
+  document.getElementById("points-input").placeholder = darts.reduce(
+    (sum, dart) => sum + dart.points,
+    0,
+  );
+  const name = opponentName();
+  document.querySelector("#live-view .board-state span").innerText = t("Live von {0}", name);
+  let text = t("{0} gibt ein …", name);
+  if (mustPull()) text = t("Zieh deine Darts");
+  else if (isBoard) text = isClosed ? t("{0} entfernt die Darts", name) : t("{0} wirft …", name);
+  document.getElementById("live-next").innerText = text;
+
+  if (!isBoard) return;
+  if (countsEachDart()) {
+    const rest = state === "bust" ? score : score - visit.s;
+    renderScore(activePlayerIndex, rest, isClosed ? 3 : 3 - darts.length);
+  }
+  // Ansage wie beim Werfer, sobald alle Darts stecken
+  if (darts.length === 0) earlyCall = null;
+  else if (isClosed && isArenaVisible()) announceEarly(visit);
+}
+
+// Erst nach dem Eintragen senden, sonst verschwinden die Darts beim anderen kurz
+let liveTimeout = null;
+function refreshLiveThrow() {
+  if (liveTimeout || !window.hasActiveMatch() || !onlineInfo()) return;
+  liveTimeout = setTimeout(() => {
+    liveTimeout = null;
+    if (!window.hasActiveMatch() || !onlineInfo()) return;
+    if (isOwnTurn()) {
+      const shown = shownDarts();
+      shareThrow(shown && { visits: dartGame.log.length, ...shown });
+    } else renderLiveThrow();
+  }, 50);
 }
 onConnectionChange(() => {
   if (window.hasActiveMatch() && onlineInfo()) updateActiveUI(false);
@@ -1870,6 +1940,7 @@ initDartInput({
     const { activePlayerIndex, players } = dartGame;
     renderScore(activePlayerIndex, rest ?? players[activePlayerIndex].score, dartsLeft);
   },
+  onRender: refreshLiveThrow,
   // Alle Darts gezogen. Ist die Arena nicht offen, wartet die Aufnahme auf OK.
   onPulled: () => {
     if (window.hasActiveMatch() && isArenaVisible()) submitDarts();
