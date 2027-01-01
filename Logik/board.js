@@ -59,6 +59,30 @@ export function isBoardDefault() {
   return true;
 }
 
+// --- PUNKTE ABZIEHEN ---
+// "visit": wie im Turnier erst mit der Aufnahme, "dart": sofort nach jedem Dart.
+// Gilt pro Gerät.
+const COUNT_KEY = "fc_board_count";
+export const countsEachDart = () => localStorage.getItem(COUNT_KEY) === "dart";
+
+const COUNT_OPTIONS = {
+  visit: [t("Nach der Aufnahme"), t("Du rechnest selbst, abgezogen wird beim Ziehen")],
+  dart: [t("Nach jedem Dart"), t("Dein Rest und der Checkout-Weg stimmen sofort")],
+};
+
+function countOptions() {
+  const chosen = countsEachDart() ? "dart" : "visit";
+  const rows = Object.entries(COUNT_OPTIONS).map(
+    ([id, [title, detail]]) => `
+    <button type="button" class="set-row" role="radio" data-count="${id}" aria-checked="${id === chosen}">
+      <span class="set-text"><b>${title}</b><span class="st-label">${detail}</span></span>
+      <i class="set-check"></i>
+    </button>`,
+  );
+  return `<h3>${t("Punkte abziehen")}</h3>
+    <div class="st-card set-list" role="radiogroup" aria-label="${t("Punkte abziehen")}">${rows.join("")}</div>`;
+}
+
 let wasOnline = false; // zuletzt angezeigter Zustand
 
 function changed() {
@@ -244,6 +268,7 @@ function render() {
       ${row("Board", online ? (STATUS[live.status] ?? "–") : "–")}
       ${row(t("Übernehmen"), t("beim Ziehen der Darts"))}
     </div>
+    ${countOptions()}
     ${
       online
         ? `<div class="st-card st-label">${t("Im Match ist „Board“ von selbst eingestellt. Umschalten kannst du links neben dem Eingabefeld.")}</div>`
@@ -264,4 +289,9 @@ page.addEventListener("submit", (event) => {
 page.addEventListener("click", (event) => {
   if (event.target.closest("[data-reset]")) resetBoard();
   else if (event.target.closest("[data-unpair]")) unpair();
+  const option = event.target.closest("[data-count]");
+  if (option) {
+    localStorage.setItem(COUNT_KEY, option.dataset.count);
+    render();
+  }
 });

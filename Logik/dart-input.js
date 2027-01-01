@@ -23,6 +23,7 @@ import {
   resetBoard,
   isBoardDefault,
   setBoardDefault,
+  countsEachDart,
   keepAwake,
 } from "./board.js";
 import { t } from "./i18n.js";
@@ -46,6 +47,8 @@ let getPlayer = () => null; // { score, outMode } oder null, wenn gesperrt
 let onChange = () => {};
 let isBusy = () => false; // offene Abfrage zur letzten Aufnahme
 let onPulled = () => {}; // Darts gezogen, Aufnahme eintragen
+let onClosed = () => {}; // Aufnahme vollständig, die Darts stecken noch
+let onRest = () => {}; // Rest nach jedem Dart
 let canUseBoard = () => true; // Bob's 27 hat eine eigene Eingabe
 let isTyping = () => false; // im Ziffernblock steht schon etwas
 
@@ -89,6 +92,28 @@ function render() {
   const isClosed = player && dartsVisit(player, darts).state !== "open";
   pad.classList.toggle("is-full", !!isClosed && !isBoard());
   if (isBoard()) renderBoard(player);
+  if (player) showRest(player);
+  if (player && isBoard()) reportClosed(player);
+}
+
+// „Nach jedem Dart“: Der Rest auf der Karte sinkt schon, solange die Darts stecken
+function showRest(player) {
+  if (!isBoard() || !countsEachDart() || darts.length === 0) {
+    onRest(null, 3);
+    return;
+  }
+  const { state, visit: result } = dartsVisit(player, darts);
+  const rest = state === "bust" ? player.score : player.score - result.s;
+  onRest(rest, state === "open" ? 3 - darts.length : 3);
+}
+
+// Ansage, sobald alle Darts erkannt sind. Nicht beim Ändern und nicht nach
+// Rückgängig, dort kommt sie wie bisher mit OK.
+function reportClosed(player) {
+  if (darts.length === 0) return onClosed(null);
+  if (fixing !== null || waitsForOk(visit) || isBusy() || !isArenaShown()) return;
+  const { state, visit: result } = dartsVisit(player, darts);
+  if (state !== "open") onClosed(result);
 }
 
 function closeFix() {
@@ -144,7 +169,7 @@ export function setDartInput(value, boardDone = visit.done) {
 export const defaultInput = () => (isBoardDefault() ? "board" : "points");
 
 export function initDartInput(options) {
-  ({ getPlayer, onChange, isBusy, onPulled, canUseBoard, isTyping } = options);
+  ({ getPlayer, onChange, isBusy, onPulled, onClosed, onRest, canUseBoard, isTyping } = options);
   render();
 }
 
@@ -284,14 +309,12 @@ function boardText(player) {
   if (!player) {
     return isStuck ? t("Zieh deine Darts") : t("Gleich geht es weiter");
   }
-  const { state, visit: result } = dartsVisit(player, darts);
+  const { state } = dartsVisit(player, darts);
   if (waitsForOk(visit)) return t("Aufnahme prüfen und auf OK tippen");
   if (!isBoardOnline()) return t("Darts selbst antippen, dann OK");
   if (boardStatus() === "clear") return t("Bitte alle Darts ziehen");
   if (isStuck && visit.done === live.visit) return t("Zieh die Darts");
-  if (state === "finish") return t("Check! Zieh die Darts, um {0} zu übernehmen", result.s);
-  if (state === "bust") return t("Überworfen! Zieh die Darts");
-  if (state === "score") return t("Zieh die Darts, um {0} zu übernehmen", result.s);
+  if (state !== "open") return t("Bitte Darts entfernen");
   return darts.length ? t("Wirf den nächsten Dart") : t("Wirf deinen ersten Dart");
 }
 

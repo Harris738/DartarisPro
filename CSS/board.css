@@ -100,6 +100,11 @@
   opacity: 0.4;
 }
 
+/* Erklärung zur Auswahl, auf schmalen Handys in zwei Zeilen */
+#board-content .set-text .st-label {
+  white-space: normal;
+}
+
 /* --- EIGENES BOARD: IM MATCH --- */
 #board-view,
 #board-fix {

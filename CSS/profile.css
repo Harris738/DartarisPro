@@ -17,7 +17,8 @@
 #view-profile h3,
 #settings-content h3,
 #account-content h3,
-#language-content h3 {
+#language-content h3,
+#board-content h3 {
   margin: 16px 2px 8px;
   font-size: 0.98rem;
   font-weight: 600;
@@ -118,7 +119,8 @@
 #view-profile .set-list,
 #settings-content .set-list,
 #account-content .set-list,
-#language-content .set-list {
+#language-content .set-list,
+#board-content .set-list {
   padding: 0 16px;
 }
 .set-row {

@@ -124,27 +124,54 @@ function isCheckableFinish(score) {
   return minFinishDarts(score, dartGame.outMode) !== null;
 }
 
-function announceScoreAndNext(
-  scoredPoints,
-  isBust,
-  nextPlayer,
-  afterDone = null,
-) {
-  const queue = [];
+function scoreCall(points, isBust) {
+  if (isBust) return { file: "no_score.mp3", fallbackText: "No score." };
+  return {
+    file: `${points}.mp3`,
+    fallbackText: points === 180 ? "One hundred and eighty!" : `${points}.`,
+  };
+}
 
-  if (isBust) {
-    queue.push({ file: "no_score.mp3", fallbackText: "No score." });
+// name: "leg", "set" oder "match"
+const gameShotCall = (name) => ({
+  file: `game_shot_${name}.mp3`,
+  fallbackText: `Game shot, and the ${name}!`,
+});
+
+// Mit dem eigenen Board kommt die Ansage schon, wenn alle Darts erkannt sind.
+// earlyCall: Datei der Ansage zu den Darts, die gerade stecken
+let earlyCall = null;
+
+function announceEarly(visit) {
+  // An einer Kopie ausprobieren, was die Aufnahme bewirkt
+  const game = replay(dartGame.config, dartGame.log);
+  let call = scoreCall(visit.s, !!visit.b);
+  if (is121(game)) {
+    if (applyVisit121(game, visit) === "check") {
+      call = gameShotCall(game.finished ? "match" : "leg");
+    }
   } else {
-    queue.push({
-      file: `${scoredPoints}.mp3`,
-      fallbackText:
-        scoredPoints === 180 ? "One hundred and eighty!" : `${scoredPoints}.`,
-    });
+    const result = applyVisit(game, visit);
+    if (["leg", "set", "match"].includes(result)) call = gameShotCall(result);
   }
+  if (call.file === earlyCall) return;
+  earlyCall = call.file; // nach einer Korrektur wird neu angesagt
+  enqueueCaller([call], true);
+}
 
-  if (nextPlayer) queue.push(...requireCalls(nextPlayer));
+// more: was danach kommt. heard: schon angesagt, dann fehlt nur noch der Rest
+function announceVisit(call, more, heard, afterDone = null) {
+  const isHeard = heard === call.file;
+  enqueueCaller(isHeard ? more : [call, ...more], !isHeard, afterDone);
+}
 
-  enqueueCaller(queue, true, afterDone);
+function announceScoreAndNext(points, isBust, nextPlayer, afterDone, heard) {
+  announceVisit(
+    scoreCall(points, isBust),
+    nextPlayer ? requireCalls(nextPlayer) : [],
+    heard,
+    afterDone,
+  );
 }
 
 function requireCalls(player) {
@@ -750,6 +777,35 @@ function clearBotTimeout() {
 }
 
 // --- UI LOGIK ---
+// Sonst mit drei Darts angezeigt, mit zweien geht es nur so
+const TWO_DART_PATHS = { 110: "T20 Bull", 107: "T19 Bull", 104: "T18 Bull", 101: "T17 Bull" };
+
+// Mitten in der Aufnahme nur Wege, für die die Darts noch reichen
+function checkoutPath(score, dartsLeft) {
+  if (is27(dartGame)) return "";
+  const path = getCheckout(score);
+  if (dartsLeft === 3) return path;
+  const needed = minFinishDarts(score, dartGame.outMode);
+  if (needed === null || needed > dartsLeft) return "";
+  const fits = path === "SINGLE OUT" || path.split(" ").length <= dartsLeft;
+  return fits ? path : (TWO_DART_PATHS[score] ?? "");
+}
+
+// Punktestand und Checkout-Weg auf der Karte eines Spielers
+function renderScore(index, score, dartsLeft) {
+  const scoreEl = document.getElementById(`score-p${index + 1}`);
+  if (!scoreEl) return;
+  scoreEl.innerText = signed(score);
+  scoreEl.classList.toggle("is-long", scoreEl.innerText.length > 3);
+  const path = checkoutPath(score, dartsLeft);
+  const coDisplay = document.getElementById(`co-p${index + 1}`);
+  if (coDisplay) {
+    coDisplay.innerText = path;
+    coDisplay.classList.toggle("is-long", path.length > 16);
+    coDisplay.style.display = path ? "inline-block" : "none";
+  }
+}
+
 function updateActiveUI(autoScheduleBot = true) {
   const isSetMode = dartGame.lengthUnit === "sets";
 
@@ -769,9 +825,7 @@ function updateActiveUI(autoScheduleBot = true) {
         footer.innerText = `3-Dart Avg. ${matchAverage(player).toFixed(2)}`;
         legCount.innerText = player.legs;
       }
-      const scoreEl = document.getElementById(`score-p${pNum}`);
-      scoreEl.innerText = signed(player.score);
-      scoreEl.classList.toggle("is-long", scoreEl.innerText.length > 3);
+      renderScore(index, player.score, 3);
       card.classList.toggle("is-out", !!player.out);
 
       const setWrap = document.getElementById(`set-wrap-p${pNum}`);
@@ -786,14 +840,6 @@ function updateActiveUI(autoScheduleBot = true) {
         } else {
           nameTag.innerText = player.name;
         }
-      }
-
-      const path = is27(dartGame) ? "" : getCheckout(player.score);
-      const coDisplay = document.getElementById(`co-p${pNum}`);
-      if (coDisplay) {
-        coDisplay.innerText = path;
-        coDisplay.classList.toggle("is-long", path.length > 16);
-        coDisplay.style.display = path ? "inline-block" : "none";
       }
 
       if (index === dartGame.activePlayerIndex) {
@@ -971,6 +1017,7 @@ function endMatchSession() {
   dartGame = null;
   pendingScore = null;
   pendingVisit = null;
+  earlyCall = null;
 }
 
 function setupArena() {
@@ -1072,6 +1119,7 @@ function startMatch(config) {
   matchEnded = false;
   pendingScore = null;
   pendingVisit = null;
+  earlyCall = null;
   // Mit dem eigenen Board, sonst mit dem Ziffernblock
   setDartInput(is27(dartGame) ? "points" : defaultInput());
   saveMatch();
@@ -1252,18 +1300,20 @@ window.confirmCheckout = (checkoutDarts) => {
 // --- 3. AUFNAHME VERBUCHEN (Mensch und Bot) ---
 function playVisit(visit) {
   clearBotTimeout();
+  const heard = earlyCall;
+  earlyCall = null;
   commitDarts();
   const player = dartGame.players[dartGame.activePlayerIndex];
   if (!player.isBot) showBotDarts([]);
   if (is121(dartGame)) {
-    play121Visit(visit);
+    play121Visit(visit, heard);
     return;
   }
   const result = applyVisit(dartGame, visit);
 
   // Ein Match von zwei Geräten endet erst, wenn beide denselben Stand haben
   if (result === "match" && !onlineInfo()) {
-    finishMatch(player);
+    finishMatch(player, heard);
     return;
   }
 
@@ -1274,16 +1324,7 @@ function playVisit(visit) {
   const continueMatch = () => scheduleBotTurnIfNeeded();
 
   if (result === "leg" || result === "set") {
-    enqueueCaller(
-      [
-        {
-          file: `game_shot_${result}.mp3`,
-          fallbackText: `Game shot, and the ${result}!`,
-        },
-      ],
-      true,
-      continueMatch,
-    );
+    announceVisit(gameShotCall(result), [], heard, continueMatch);
   } else {
     const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
     announceScoreAndNext(
@@ -1292,6 +1333,7 @@ function playVisit(visit) {
       // Bei zwei Geräten hört jeder "You require" nur für den eigenen Rest
       isOwnTurn() ? nextPlayer : null,
       continueMatch,
+      heard,
     );
   }
 }
@@ -1419,7 +1461,7 @@ function leaveOnlineMatch() {
 }
 
 // --- TRAININGSSPIEL 121 ---
-function play121Visit(visit) {
+function play121Visit(visit, heard) {
   const result = applyVisit121(dartGame, visit);
   const { finished } = dartGame;
   if (finished) {
@@ -1433,19 +1475,13 @@ function play121Visit(visit) {
     ? null
     : dartGame.players[dartGame.activePlayerIndex];
   if (result === "check") {
-    const name = finished ? "match" : "leg";
-    enqueueCaller(
-      [
-        {
-          file: `game_shot_${name}.mp3`,
-          fallbackText: `Game shot, and the ${name}!`,
-        },
-        ...(next ? requireCalls(next) : []),
-      ],
-      true,
+    announceVisit(
+      gameShotCall(finished ? "match" : "leg"),
+      next ? requireCalls(next) : [],
+      heard,
     );
   } else {
-    announceScoreAndNext(visit.s, !!visit.b, next);
+    announceScoreAndNext(visit.s, !!visit.b, next, null, heard);
   }
 }
 
@@ -1573,7 +1609,7 @@ function stats27() {
 const matchModeLabel = () =>
   `${dartGame.lengthMode === "bestof" ? "Best of" : "First to"} ${dartGame.targetLegs} ${dartGame.lengthUnit === "sets" ? "Sets" : "Legs"}`;
 
-function finishMatch(winner) {
+function finishMatch(winner, heard = null) {
   matchEnded = true;
   // Erst in die Warteschlange, dann das laufende Match löschen
   if (currentUser) {
@@ -1591,15 +1627,7 @@ function finishMatch(winner) {
   if (onlineInfo()) endLink("done");
   stopAudioKeepAlive();
   updateActiveUI(false);
-  enqueueCaller(
-    [
-      {
-        file: "game_shot_match.mp3",
-        fallbackText: "Game shot, and the match!",
-      },
-    ],
-    true,
-  );
+  announceVisit(gameShotCall("match"), [], heard);
   showMatchSummary(winner);
 }
 
@@ -1831,6 +1859,17 @@ initDartInput({
   isBusy: () => pendingScore !== null || !!pendingVisit,
   canUseBoard: () => !is27(dartGame),
   isTyping: () => document.getElementById("points-input").value !== "",
+  // Darts am eigenen Board: Aufnahme vollständig, noch stecken die Darts.
+  // null: keine Darts mehr, die nächste Ansage gehört zu einer neuen Aufnahme
+  onClosed: (visit) => {
+    if (visit) announceEarly(visit);
+    else earlyCall = null;
+  },
+  // Rest nach den bisherigen Darts, wenn jeder Dart sofort zählt
+  onRest: (rest, dartsLeft) => {
+    const { activePlayerIndex, players } = dartGame;
+    renderScore(activePlayerIndex, rest ?? players[activePlayerIndex].score, dartsLeft);
+  },
   // Alle Darts gezogen. Ist die Arena nicht offen, wartet die Aufnahme auf OK.
   onPulled: () => {
     if (window.hasActiveMatch() && isArenaVisible()) submitDarts();
