@@ -509,6 +509,12 @@ textarea:focus {
   border-color: var(--danger);
 }
 
+.fc-confirm-detail {
+  margin: 0;
+  color: var(--muted, #aaa);
+  line-height: 1.45;
+}
+
 .fc-confirm-actions {
   display: flex;
   gap: 10px;

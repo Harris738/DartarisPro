@@ -90,6 +90,58 @@
   cursor: pointer;
 }
 
+.survey-card {
+  display: grid;
+  gap: 10px;
+}
+
+.survey-card > b {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.survey-card .board-row {
+  margin-top: 0;
+}
+
+.survey-card .is-good {
+  color: #5fc27a;
+}
+
+.survey-card .is-bad {
+  color: #ff8a7a;
+}
+
+.survey-card .st-label {
+  line-height: 1.45;
+}
+
+.survey-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--well);
+}
+
+/* Läuft nach geschätzter Zeit und wartet kurz vor dem Ende auf das Board */
+.survey-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--metal);
+  transform-origin: left;
+  animation: survey-run 20s ease-out both;
+}
+
+@keyframes survey-run {
+  from {
+    transform: scaleX(0.03);
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
+
 .board-btn.is-quiet {
   border-color: transparent;
   background: none;

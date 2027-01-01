@@ -44,6 +44,40 @@ export default {
   "Verbindung getrennt.": "Board disconnected.",
   "Steckt wirklich kein Dart mehr im Board?": "Are there really no darts left in the board?",
   "Board ist leer": "Board is empty",
+  "wird vermessen": "calibrating",
+  "Kameras neu vermessen": "Recalibrate cameras",
+  "Noch einmal vermessen": "Calibrate again",
+  "Vermessen geht erst, wenn dein laufendes Match beendet ist.":
+    "You can calibrate once your current match is finished.",
+  "Ist das Board leer und hängt alles fest?":
+    "Is the board empty and everything mounted firmly?",
+  "Nur nötig, wenn du Kameras, Lichtring oder Board abgebaut hast. Bleib kurz vom Board weg.":
+    "Only needed after taking down the cameras, light ring or board. Stay clear of the board for a moment.",
+  Vermessen: "Calibrate",
+  "Kameras werden vermessen …": "Calibrating cameras …",
+  "Dauert etwa eine halbe Minute. Bitte nicht vor das Board stellen.":
+    "Takes about half a minute. Please don't stand in front of the board.",
+  "Alle Kameras sind vermessen": "All cameras are calibrated",
+  "Steck zur Kontrolle ein paar Darts und schau, ob die Felder stimmen.":
+    "Stick a few darts in the board and check that the segments are right.",
+  "Im Board steckt noch etwas": "There is still something in the board",
+  "Zieh alle Darts und vermiss noch einmal. Bis dahin gilt die alte Vermessung.":
+    "Pull all darts and calibrate again. Until then the old calibration applies.",
+  "Das Board hat nicht geantwortet": "The board did not respond",
+  "Prüfe, ob der Raspberry Pi läuft, und versuche es noch einmal.":
+    "Check that the Raspberry Pi is running and try again.",
+  "Eine Kamera passt noch nicht": "One camera isn't right yet",
+  "{0} Kameras passen noch nicht": "{0} cameras aren't right yet",
+  "Das Vermessen hat nicht geklappt": "Calibration failed",
+  "Prüfe, ob sie fest im Halter sitzt und das ganze Board sieht. Bis dahin gilt die alte Vermessung.":
+    "Check that it sits firmly in its holder and sees the whole board. Until then the old calibration applies.",
+  "Prüfe, ob sie fest im Halter sitzen und das ganze Board sehen. Bis dahin gilt die alte Vermessung.":
+    "Check that they sit firmly in their holders and see the whole board. Until then the old calibration applies.",
+  "Versuche es noch einmal. Bis dahin gilt die alte Vermessung.":
+    "Please try again. Until then the old calibration applies.",
+  "Kamera bei der {0}": "Camera near {0}",
+  passt: "good",
+  "bitte prüfen": "please check",
   "Das Board beginnt neu.": "The board is starting over.",
   "Darts stecken": "Darts in the board",
   "Hand im Bild": "Hand in view",

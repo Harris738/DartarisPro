@@ -5,8 +5,10 @@
 //
 // board_codes/{code}: ID des Boards, nur solange es nicht verbunden ist
 // boards/{id}/code: derselbe Code, nur für das Board lesbar
-// boards/{id}/link: { owner, code, reset }, reset = „Board ist leer“
-// boards/{id}/live: { visit, darts, lastVisit, lastDarts, status, cams, at }
+// boards/{id}/link: { owner, code, reset, survey }, reset = „Board ist leer“,
+//   survey = „Kameras neu vermessen“, beides die Uhrzeit der Anfrage
+// boards/{id}/live: { visit, darts, lastVisit, lastDarts, status, cams, at, survey }
+//   survey gibt es erst nach einer Anfrage, siehe surveyState()
 // users/{uid}/board: ID des eigenen Boards
 import { db, ref, get, update, set, onValue } from "./config.js";
 import { esc, toast, askConfirm } from "./ui.js";
@@ -133,7 +135,9 @@ function connect(id) {
 }
 
 setInterval(() => {
-  if (isBoardOnline() !== wasOnline) changed();
+  if (isBoardOnline() !== wasOnline || surveyState()?.state !== shownSurvey) {
+    changed();
+  }
 }, 2000);
 onConnectionChange(changed);
 
@@ -205,6 +209,98 @@ export async function resetBoard() {
   }
 }
 
+// --- KAMERAS NEU VERMESSEN ---
+// Nach einem Umbau misst das Board selbst nach, wo es in den Bildern liegt.
+// Antwort in live.survey: „Anfrage.Stand.Kameras“, zum Beispiel
+// „1798798000000.bad.9:1,18:0,15:1“: run läuft, ok, bad oder darts (es steckt
+// noch etwas). Die Kameras heißen nach der Zahl, neben der sie hängen.
+const SURVEY_START_MS = 20000; // so lange darf das Board bis zur ersten Antwort brauchen
+const SURVEY_MAX_MS = 120000;
+let survey = null; // { id, at }, Anfrage von diesem Gerät
+let shownSurvey;
+
+function surveyState() {
+  if (!survey) return undefined;
+  const [id, state, cams = ""] = String(live?.survey ?? "").split(".");
+  const isMine = id === String(survey.id);
+  if (isMine && state !== "run") {
+    const list = cams.split(",").map((cam) => cam.split(":"));
+    return { state, cams: list.filter(([field, ok]) => Number(field) && ok) };
+  }
+  const waited = Date.now() - survey.at;
+  return { state: waited > (isMine ? SURVEY_MAX_MS : SURVEY_START_MS) ? "silent" : "run" };
+}
+
+const isMatchOpen = () => !!localStorage.getItem(`fc_match_${uid}`);
+
+async function startSurvey() {
+  if (!boardId || !requireOnline()) return;
+  const confirmed = await askConfirm(
+    t("Ist das Board leer und hängt alles fest?"),
+    t("Vermessen"),
+    t("Abbrechen"),
+    t("Nur nötig, wenn du Kameras, Lichtring oder Board abgebaut hast. Bleib kurz vom Board weg."),
+  );
+  if (!confirmed) return;
+  const id = Date.now();
+  try {
+    await update(ref(db, `boards/${boardId}/link`), { survey: id });
+    survey = { id, at: Date.now() };
+    changed();
+    document.getElementById("survey-card")?.scrollIntoView({ block: "nearest" });
+  } catch (error) {
+    failed(error);
+  }
+}
+
+function surveyCard(result) {
+  if (!result) return "";
+  const { state, cams = [] } = result;
+  const bad = cams.filter(([, ok]) => ok !== "1").length;
+  const [title, text] = {
+    run: [
+      t("Kameras werden vermessen …"),
+      t("Dauert etwa eine halbe Minute. Bitte nicht vor das Board stellen."),
+    ],
+    ok: [
+      t("Alle Kameras sind vermessen"),
+      t("Steck zur Kontrolle ein paar Darts und schau, ob die Felder stimmen."),
+    ],
+    darts: [
+      t("Im Board steckt noch etwas"),
+      t("Zieh alle Darts und vermiss noch einmal. Bis dahin gilt die alte Vermessung."),
+    ],
+    silent: [
+      t("Das Board hat nicht geantwortet"),
+      t("Prüfe, ob der Raspberry Pi läuft, und versuche es noch einmal."),
+    ],
+  }[state] ?? [
+    bad === 1
+      ? t("Eine Kamera passt noch nicht")
+      : bad
+        ? t("{0} Kameras passen noch nicht", bad)
+        : t("Das Vermessen hat nicht geklappt"),
+    bad === 1
+      ? t("Prüfe, ob sie fest im Halter sitzt und das ganze Board sieht. Bis dahin gilt die alte Vermessung.")
+      : bad
+        ? t("Prüfe, ob sie fest im Halter sitzen und das ganze Board sehen. Bis dahin gilt die alte Vermessung.")
+        : t("Versuche es noch einmal. Bis dahin gilt die alte Vermessung."),
+  ];
+  const rows = bad || state === "ok" ? cams : [];
+  return `
+    <div class="st-card survey-card" id="survey-card" role="status">
+      <b>${title}</b>
+      <div class="st-label">${text}</div>
+      ${state === "run" ? `<div class="survey-bar"><i style="animation-delay:${survey.at - Date.now()}ms"></i></div>` : ""}
+      ${rows
+        .map(
+          ([field, ok]) =>
+            `<div class="board-row"><span>${t("Kamera bei der {0}", Number(field))}</span><b class="${ok === "1" ? "is-good" : "is-bad"}">${ok === "1" ? t("passt") : t("bitte prüfen")}</b></div>`,
+        )
+        .join("")}
+    </div>`;
+}
+
 // --- BILDSCHIRM ANLASSEN ---
 // Mit dem Board tippt niemand mehr, sonst ginge das Handy im Match aus
 export async function keepAwake(isOn) {
@@ -241,6 +337,7 @@ const STATUS = {
   hand: t("Hand im Bild"),
   clear: t("bitte leeren"),
   error: t("Kamera fehlt"),
+  measure: t("wird vermessen"),
 };
 export const boardStatus = () => live?.status;
 
@@ -259,6 +356,10 @@ function render() {
     return;
   }
   const online = isBoardOnline();
+  const result = surveyState();
+  shownSurvey = result?.state;
+  const isMeasuring = shownSurvey === "run";
+  const isLocked = isMatchOpen();
   const row = (label, value) =>
     `<div class="board-row"><span>${label}</span><b>${esc(value)}</b></div>`;
   page.innerHTML = `
@@ -268,17 +369,22 @@ function render() {
       ${row("Board", online ? (STATUS[live.status] ?? "–") : "–")}
       ${row(t("Übernehmen"), t("beim Ziehen der Darts"))}
     </div>
+    ${surveyCard(result)}
     ${countOptions()}
     ${
       online
         ? `<div class="st-card st-label">${t("Im Match ist „Board“ von selbst eingestellt. Umschalten kannst du links neben dem Eingabefeld.")}</div>`
         : `<div class="st-card st-label">${isOnline() ? t("Ist der Raspberry Pi eingeschaltet und im WLAN? Nach dem Einschalten braucht er etwa eine Minute.") : t("Dein Gerät hat gerade kein Internet.")}</div>`
     }
-    <button type="button" class="board-btn" data-reset ${online ? "" : "disabled"}>${t("Board ist leer")}</button>
+    <button type="button" class="board-btn" data-reset ${online && !isMeasuring ? "" : "disabled"}>${t("Board ist leer")}</button>
+    <button type="button" class="board-btn" data-survey ${online && !isMeasuring && !isLocked ? "" : "disabled"}>${result && !isMeasuring && result.state !== "ok" ? t("Noch einmal vermessen") : t("Kameras neu vermessen")}</button>
+    ${online && isLocked ? `<p class="st-label">${t("Vermessen geht erst, wenn dein laufendes Match beendet ist.")}</p>` : ""}
     <button type="button" class="board-btn is-quiet" data-unpair>${t("Verbindung trennen")}</button>`;
 }
 
 export function openBoard() {
+  // Ein altes Ergebnis nicht noch einmal zeigen
+  if (surveyState()?.state !== "run") survey = null;
   render();
 }
 
@@ -288,6 +394,7 @@ page.addEventListener("submit", (event) => {
 });
 page.addEventListener("click", (event) => {
   if (event.target.closest("[data-reset]")) resetBoard();
+  else if (event.target.closest("[data-survey]")) startSurvey();
   else if (event.target.closest("[data-unpair]")) unpair();
   const option = event.target.closest("[data-count]");
   if (option) {

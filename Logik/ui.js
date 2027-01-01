@@ -92,8 +92,13 @@ export function askForm({ title, text, fields, okLabel, isDanger, onSubmit }) {
   });
 }
 
-// Rückfrage im App-Design. Liefert true oder false.
-export function askConfirm(message, okLabel = t("Ja"), cancelLabel = t("Nein")) {
+// Rückfrage im App-Design, detail ist eine kurze Erklärung. Liefert true oder false.
+export function askConfirm(
+  message,
+  okLabel = t("Ja"),
+  cancelLabel = t("Nein"),
+  detail = "",
+) {
   return new Promise((resolve) => {
     const overlay = document.createElement("div");
     overlay.className = "modal-overlay fc-confirm";
@@ -101,6 +106,7 @@ export function askConfirm(message, okLabel = t("Ja"), cancelLabel = t("Nein")) 
     overlay.innerHTML = `
       <div class="modal-content" role="dialog" aria-modal="true">
         <h3>${esc(message)}</h3>
+        ${detail ? `<p class="fc-confirm-detail">${esc(detail)}</p>` : ""}
         <div class="fc-confirm-actions">
           <button type="button" class="fc-modal-cancel">${esc(cancelLabel)}</button>
           <button type="button" class="fc-modal-ok">${esc(okLabel)}</button>
